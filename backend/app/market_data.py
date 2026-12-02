@@ -15,6 +15,7 @@ from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.constants import DEFAULT_DIR
 
 FEEDS = {
     "XAUUSD": ("Gold API", "USD per troy ounce", "spot", "https://api.gold-api.com/price/XAU"),
@@ -22,7 +23,6 @@ FEEDS = {
     "BTCUSD": ("Binance.US", "USD per BTC", "last trade", "https://api.binance.us/api/v3/trades?symbol=BTCUSD&limit=1"),
     "ETHUSD": ("Binance.US", "USD per ETH", "last trade", "https://api.binance.us/api/v3/trades?symbol=ETHUSD&limit=1"),
 }
-DEFAULT_DIR = Path(__file__).resolve().parents[2] / "data" / "market"
 
 
 def utc(value):

@@ -6,7 +6,7 @@ from typing import List
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
-from app.market_data import DEFAULT_DIR
+from app.constants import DEFAULT_DIR
 
 
 class Settings(BaseSettings):
