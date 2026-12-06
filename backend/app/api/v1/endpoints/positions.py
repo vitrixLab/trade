@@ -1,4 +1,10 @@
-"""Position state endpoint (read-only)."""
+"""Position state endpoint (read-only).
+
+All records in this endpoint are illustrative/development fixtures. They are
+not durable, not broker-synchronized, and not authoritative portfolio truth.
+Replace the in-memory store with database persistence before any production
+use.
+"""
 
 from fastapi import APIRouter, Depends
 from typing import List
@@ -7,10 +13,12 @@ from app.core.security import require_researcher
 
 router = APIRouter()
 
-# In-memory position store for development. Replace with database persistence.
+# In-memory position store for development. Illustrative fixtures only — not a
+# durable position ledger or broker-synchronized state.
 _position_store: dict = {}
 
-# Seed with one illustrative position
+# Seed with one illustrative position. evidence_status=user_reported,
+# provenance_status=unverified; not independently verified against any broker.
 _position_store["INSTR-PSE-MER-001"] = {
     "schema_version": "1.0.0",
     "instrument_id": "INSTR-PSE-MER-001",
@@ -45,13 +53,18 @@ _position_store["INSTR-PSE-MER-001"] = {
 
 @router.get("/positions", summary="Retrieve current position state")
 async def get_positions(user: dict = Depends(require_researcher)):
-    """Return current position state. Read-only research access."""
+    """Return current position state. Read-only research access.
+
+    Every returned position is an illustrative development fixture
+    (illustrative=true). None are durable or broker-verified.
+    """
     results: List[dict] = list(_position_store.values())
 
     return {
         "schema_version": "1.0.0",
+        "illustrative": True,
         "data": results,
         "count": len(results),
         "research_only": True,
-        "evidence_note": "All positions are user-reported unless evidence_status=verified.",
+        "evidence_note": "All positions are user-reported illustrative fixtures unless evidence_status=verified.",
     }

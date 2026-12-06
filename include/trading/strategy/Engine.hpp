@@ -53,7 +53,10 @@ private:
     risk::Manager& risk_;
 
     [[nodiscard]] double stopDistance(double price) const;
-    [[nodiscard]] double computeVWAP(double high, double low, double close) const;
+    // Computes the typical price (H+L+C)/3. This is NOT volume-weighted average price.
+    // True session VWAP must be computed externally from per-bar price × volume and
+    // supplied via MarketData.vwap; this helper exists only as a typical-price proxy.
+    [[nodiscard]] double computeTypicalPrice(double high, double low, double close) const;
 };
 
 } // namespace trading::strategy
