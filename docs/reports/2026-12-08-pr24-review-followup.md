@@ -2,8 +2,8 @@
 
 **Repository:** `vitrixLab/trade`
 **Branch:** `fix/research-contracts-and-auth-matrix` (PR [#24](https://github.com/vitrixLab/trade/pull/24))
-**Reviewed commit:** `e2db8e1` ("Validate the endpoint authorization inventory against FastAPI")
-**Review comment:** vitrixLab, "Code review — follow-up required" (COMMENTED)
+**Reviewed head:** `f9a543a` (`docs(reports): add PR 24 review follow-up report`)
+**Review:** COMMENTED review by `vitrixLab`
 **Report date:** 8 December 2026
 
 > **Numbering note.** PR #14 upstream is already merged ("SaaS workspace plan: production
@@ -14,128 +14,129 @@
 
 ## Executive summary
 
-The review comment raised three items. On the reviewed commit:
+The review raised three items. This report distinguishes documentation defects from runtime
+behavior after inspecting the current PR head.
 
-| # | Review item | Priority | Status |
+| # | Review item | Priority | Current status |
 | --- | --- | --- | --- |
 | 1 | Make development authentication an explicit, fail-closed opt-in | P1 | **Open** |
-| 2 | Keep the VWAP field contract distinct from typical price | P2 | **Open** |
-| 3 | Make fixture provenance consistent at the record level | P2 | **Partial** |
+| 2 | Keep the VWAP field contract distinct from typical price and reject invalid values | P2 | **Partial** |
+| 3 | Make fixture provenance consistent at the record level | P2 | **Open** |
 
-Nothing regressed, and several things improved since the comment was written (see
-"Improvements landed"). My recommendation remains: **hold the merge** until items 1 and 2
-are resolved and item 3 has contract tests.
+**Merge recommendation:** hold for items 1 and 3. Item 2's invalid-value runtime guard is
+already present, but its header comment and regression coverage need correction.
 
 ## Findings
 
-### 1. [P1] Development authentication is still not an explicit opt-in
+### 1. [P1] Development authentication is not an explicit opt-in
 
-**Current code:** `backend/app/core/security.py`
+**Code:** `backend/app/core/security.py`; settings: `backend/app/core/config.py`.
 
-```python
-if settings.ENVIRONMENT == "development" and settings.DEBUG and credentials is None:
-    return {"sub": "dev-user", "role": "researcher"}
-```
+The current bypass grants a synthetic researcher when `ENVIRONMENT=development`,
+`DEBUG=true`, and no bearer credential is supplied. The four existing tests cover
+development/debug combinations and staging/production modes, but there is no dedicated
+`ENABLE_DEV_AUTH` setting.
 
-**Assessment:** The bypass is correctly narrowed to development plus debug, and
-`backend/tests/test_endpoint_auth_matrix.py::test_debug_research_access_requires_development_mode`
-proves the four mode/debug combinations (development/true → 200, development/false → 401,
-staging/true → 401, production/false → 401). That test is a real improvement.
+A deployment misconfigured as development with debug enabled can therefore expose
+researcher endpoints anonymously. `require_researcher` also still accepts `dev-user`,
+although the bypass returns `role: researcher`; that allowance is currently unnecessary.
 
-The review's core request is still unmet: there is no dedicated `ENABLE_DEV_AUTH` setting
-defaulting to false. `ENVIRONMENT` and `DEBUG` are both ordinary configuration values; a
-single misconfigured deployment exposes researcher endpoints to anonymous callers. The
-current guard also has no test for "development + debug but the opt-in flag is absent",
-because no such flag exists.
+**Required code change:**
+- Add `ENABLE_DEV_AUTH: bool = False`.
+- Require the flag together with development mode and debug mode.
+- Fail configuration validation if the flag is enabled outside development.
+- Remove the unused `dev-user` role allowance.
+- Test flag absent/false/true across development, staging, and production.
 
-**Minor inconsistency:** `require_researcher` still accepts the `"dev-user"` role, but the
-bypass now returns `role: "researcher"`, so `"dev-user"` is dead allowance.
+**Documentation action:** add `docs/SECURITY_AUTHENTICATION.md` describing the actual
+behavior, operational mitigation, and acceptance criteria. Documentation does not replace
+the required code change.
 
-**Recommendation:**
-- Add `ENABLE_DEV_AUTH: bool = False` to `Settings`.
-- Require `ENABLE_DEV_AUTH and ENVIRONMENT == "development" and DEBUG` for the bypass, and
-  refuse it when `ENVIRONMENT` is staging/production regardless of the flag.
-- Remove `"dev-user"` from `require_researcher` or make the bypass return it consistently.
-- Add tests for flag false/true in each environment.
+### 2. [P2] VWAP documentation is inaccurate; invalid-value guard already exists
 
-### 2. [P2] `MarketData.vwap` still documents typical price as a fallback
+**Code:** `include/trading/strategy/Engine.hpp` and
+`src/trading/strategy/Engine.cpp`.
 
-**Current code:** `include/trading/strategy/Engine.hpp:26`
+The header still says:
 
 ```cpp
 double vwap{0.0};  // precomputed VWAP (or typical price if not available)
 ```
 
-**Assessment:** Unchanged. This contradicts the clarified helper at lines 56–59
-(`computeTypicalPrice` is explicitly *not* VWAP). The default of `0.0` makes the risk
-concrete: `evaluate()` compares `currentPrice` with `data.vwap`, so a missing VWAP is
-silently treated as zero and a positive price produces a long signal as if price were
-above VWAP. There is no regression test for missing or invalid VWAP
-(`tests/TradingFrameworkTests.cpp` only exercises populated values).
+That comment is incorrect. The typical-price helper was renamed to
+`computeTypicalPrice` and correctly documented as distinct from VWAP.
 
-**Recommendation:**
-- Document `vwap` as true session VWAP only.
-- Define and implement explicit behavior for missing/invalid VWAP: reject the input, or
-  mark the indicator unavailable and emit no signal.
-- Add a regression test with `vwap = 0` / absent data.
+**Correction to the earlier assessment:** the current `Engine::evaluate` validation
+already rejects non-finite and non-positive `data.vwap` before comparing current price
+with VWAP. Thus a default `vwap=0.0` does **not** produce a long signal in this revision.
+The earlier report's claim that zero VWAP silently passes into signal generation was
+incorrect.
 
-### 3. [P2] Fixture provenance is only labelled at the top level
+The remaining gaps are:
+- The `MarketData.vwap` field comment still suggests a typical-price fallback.
+- The C4 plan still says the engine computes VWAP, which conflicts with the actual design:
+  true session VWAP is supplied by market data.
+- There is no dedicated regression test for zero, negative, NaN, or infinite VWAP.
 
-**Current code:** `backend/app/api/v1/endpoints/orders.py`, `positions.py`
+**Documentation action:** update `docs/plan/c4-strategy-engine.md` with the true session
+VWAP producer contract, invalid-input behavior, and test acceptance criteria. The C++
+header comment and regression tests remain code changes.
 
-Good: the response now has `"illustrative": true`, the docstrings say the fixtures are not
-durable or broker-verified, and each record's `source` block has
-`provenance_status: "unverified"` and a `license_note` of "Illustrative fixture only; not
-broker-verified."
+### 3. [P2] Fixture provenance is inconsistent inside records
 
-Still misleading: each record's nested `quality` block says:
+**Code:** `backend/app/api/v1/endpoints/orders.py` and `positions.py`.
 
-```json
-"freshness": "current",
-"confidence": 0.5
-```
+The top-level responses are marked `illustrative: true`, and each record's source block
+says `provenance_status: unverified`. However, each nested quality block still contains
+`freshness: current` and `confidence: 0.5`. These values imply current observation and a
+measured confidence score despite the record being an unverified illustrative fixture.
 
-`freshness: "current"` is exactly the kind of live-observation language the review flagged,
-and `confidence: 0.5` implies a measured quality rather than an arbitrary placeholder.
-There are also no response-contract tests for either endpoint (the only tests that touch
-`/orders` or `/positions` are authorization checks in `test_account.py` and
-`test_endpoint_auth_matrix.py`).
+There are no dedicated response-contract tests asserting the top-level and nested
+provenance fields for both endpoints.
 
-**Recommendation:**
-- Replace nested values with explicit fixture language (for example
-  `freshness: "illustrative"`, `provenance_status: "unverified"`, or drop `confidence`).
-- Add response-contract tests asserting both the top-level `illustrative` flag and the
-  nested provenance/freshness values for `/orders` and `/positions`.
+**Required code change:**
+- Use an explicit fixture freshness value (for example, `illustrative`) or omit freshness.
+- Remove confidence unless it is computed by a defined, documented method.
+- Add endpoint tests asserting the top-level `illustrative` flag and record-level source
+  and quality contract for both `/orders` and `/positions`.
 
-## Improvements landed since the review comment
+A documentation contract can prevent future ambiguity, but the response payload and tests
+must also be changed.
 
-- **Authorization inventory corrected and tested.** The previous matrix contained routes
-  that did not exist and missed 15 real ones. It now matches `app.openapi()` operation for
-  operation (24 operations plus the hidden local test-admin login), and
-  `test_endpoint_auth_matrix.py` fails on drift and checks the researcher requirement
-  across all eight bearer endpoints. This closes the earlier accuracy finding.
-- **AI task contracts covered.** `backend/tests/test_ai_tasks.py` now asserts the
-  `not_implemented` / null-output responses.
-- **Typical-price helper renamed** with accurate documentation.
+## Documentation review and changes
 
-## Independent verification
+- Added `docs/SECURITY_AUTHENTICATION.md`: records the current anonymous development
+  bypass, warns against exposing it, and specifies fail-closed opt-in acceptance criteria.
+- Updated `docs/plan/c4-strategy-engine.md`: removes the inaccurate claim that the engine
+  computes VWAP and defines true session VWAP, invalid-data handling, and regression cases.
+- Corrected this report so it no longer claims that zero VWAP can currently produce a signal.
 
-Run on the reviewed commit with the production `.env` moved aside and temporary SQLite
-(the repository's documented command):
+## Existing improvements
+
+- The authorization inventory is checked against FastAPI OpenAPI operations.
+- Research-role authorization is tested across the bearer-protected endpoints.
+- The unfinished AI Celery tasks return `not_implemented` with null output rather than
+  fabricated success.
+- The typical-price helper is named and documented accurately.
+- Order and position responses are labelled illustrative at the top level.
+
+## Independent verification recorded for the reviewed commit
 
 | Suite | Result |
 | --- | --- |
-| Backend `unittest discover -s tests` | 58 ran: **57 passed**, 1 pre-existing import error (`test_gold_paper`: `usgold` deps absent here; with them the PR's 64 total is consistent) |
-| `test_endpoint_auth_matrix` + `test_ai_tasks` | **4 passed** |
-| `trading_framework_tests` | **41/41 passed** |
-| `manifest_foundation_tests` | **13/13 passed** |
-| C++ total | **54 passed**, matching the PR description |
+| Backend `unittest discover -s tests` | 58 ran: 57 passed, 1 import error in `test_gold_paper` because `usgold` dependencies were absent in that environment |
+| `test_endpoint_auth_matrix` + `test_ai_tasks` | 4 passed |
+| `trading_framework_tests` | 41/41 passed |
+| `manifest_foundation_tests` | 13/13 passed |
+| C++ total | 54 passed, matching the PR description |
 
-## Recommended actions before merge
+These are the previously recorded results; the documentation-only commit does not claim
+that tests were rerun.
 
-1. P1: add `ENABLE_DEV_AUTH` (default false), tighten the bypass, remove the dead
-   `dev-user` allowance, and test the flag across environments.
-2. P2: correct the `MarketData.vwap` contract, handle missing VWAP explicitly, add a
-   regression test.
-3. P2: replace nested `freshness`/`confidence` placeholder values and add response-contract
-   tests for `/orders` and `/positions`.
+## Required actions before merge
+
+1. **P1 authentication:** implement the explicit opt-in and fail-closed configuration/tests.
+2. **P2 VWAP:** correct the C++ header comment and add invalid-VWAP regression tests. The
+   runtime rejection already exists.
+3. **P2 fixtures:** correct nested freshness/confidence values and add response-contract
+   tests for orders and positions.
