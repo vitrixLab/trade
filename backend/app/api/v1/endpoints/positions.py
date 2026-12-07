@@ -44,9 +44,8 @@ _position_store["INSTR-PSE-MER-001"] = {
         "license_note": "Illustrative fixture only; not broker-verified.",
     },
     "quality": {
-        "freshness": "current",
+        "freshness": "unknown",
         "issues": ["User-reported; not independently verified against broker position report"],
-        "confidence": 0.5,
     },
 }
 

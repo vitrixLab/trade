@@ -13,6 +13,7 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <limits>
 
 // ---------------------------------------------------------------------------
 // Helper: build a UTC time_point from a known date/hour/minute
@@ -296,9 +297,11 @@ namespace {
 class MockAIClient : public trading::ai_filter::IAIClient {
 public:
     trading::ai_filter::RegimeOutput fixedOutput;
+    int calls{0};
 
     std::optional<trading::ai_filter::RegimeOutput> getMarketRegime(
         const std::string&, double, double, const std::string&) override {
+        ++calls;
         return fixedOutput;
     }
 };
@@ -429,4 +432,27 @@ TEST_F(StrategyEngineTest, GC_SignalUsesDifferentStopDistanceThanMNQ) {
     EXPECT_NE(mnqStopDist, gcStopDist)
         << "GC stop distance (" << gcStopDist
         << ") should differ from MNQ stop distance (" << mnqStopDist << ")";
+}
+
+TEST_F(StrategyEngineTest, InvalidVWAPIsRejectedBeforeAnyAIRequest) {
+    trading::config::AssetSpec spec = trading::config::specFor(registry, "MNQ");
+    trading::strategy::Engine engine(spec, mockAI, mgr);
+    const double invalid[] = {0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
+                              std::numeric_limits<double>::infinity()};
+    for (double vwap : invalid) {
+        auto data = longBiasData;
+        data.vwap = vwap;
+        std::string reason;
+        EXPECT_FALSE(engine.evaluate(data, &reason).has_value());
+        EXPECT_EQ(mockAI.calls, 0);
+    }
+}
+
+TEST_F(StrategyEngineTest, ValidSessionVWAPReachesAIAndCanProduceSignal) {
+    trading::config::AssetSpec spec = trading::config::specFor(registry, "MNQ");
+    trading::strategy::Engine engine(spec, mockAI, mgr);
+    auto signal = engine.evaluate(longBiasData);
+    ASSERT_TRUE(signal.has_value());
+    EXPECT_EQ(signal->side, trading::strategy::SignalSide::Long);
+    EXPECT_EQ(mockAI.calls, 1);
 }

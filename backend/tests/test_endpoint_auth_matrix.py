@@ -41,13 +41,14 @@ class EndpointAuthMatrixTests(unittest.TestCase):
                     with self.subTest(operation=key):
                         self.assertEqual(client.request(method, path).status_code, 403)
 
-    def test_debug_research_access_requires_development_mode(self):
-        with TestClient(app) as client:
-            for mode, debug, expected in (
-                ("development", True, 200),
-                ("development", False, 401),
-                ("staging", True, 401),
-                ("production", False, 401),
+    def test_dev_research_access_is_explicitly_opt_in_and_local_only(self):
+        with TestClient(app, client=("127.0.0.1", 12345)) as client:
+            for mode, debug, enabled, expected in (
+                ("development", True, False, 401),
+                ("development", False, True, 401),
+                ("development", True, True, 200),
+                ("staging", True, True, 401),
+                ("production", False, True, 401),
             ):
-                with self.subTest(mode=mode, debug=debug), patch.multiple(settings, ENVIRONMENT=mode, DEBUG=debug):
+                with self.subTest(mode=mode, debug=debug, enabled=enabled), patch.multiple(settings, ENVIRONMENT=mode, DEBUG=debug, ENABLE_DEV_AUTH=enabled):
                     self.assertEqual(client.get("/api/v1/positions").status_code, expected)

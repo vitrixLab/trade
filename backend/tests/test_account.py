@@ -14,7 +14,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.v1.endpoints.account import CHALLENGE, LEGACY_SESSION, SESSION, google_keys
 from app.core.config import settings
-from app.db.accounts import metadata, sessions
+from app.db.accounts import challenges, metadata, sessions
 from app.db.session import get_db
 from app.main import app
 
@@ -88,6 +88,47 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/auth/session", headers={"Cookie": f"{SESSION}={session}"}).status_code, 401)
         self.assertEqual(self.login(self.challenge(), email="new@example.test").json()["workspaces"], first_workspace)
         self.assertEqual(self.login(self.challenge(), sub="google-2", email="new@example.test").json()["workspaces"], [])
+
+
+    def test_missing_and_expired_challenges_are_rejected(self):
+        nonce = self.challenge()
+        token = jwt.encode(
+            dict(iss="https://accounts.google.com", sub="google-1", aud="web-client",
+                 email="demo@example.test", email_verified=True, iat=int(time.time()),
+                 exp=int(time.time()) + 120, nonce=nonce),
+            self.key, algorithm="RS256", headers={"kid": "test"},
+        )
+        self.client.cookies.delete(CHALLENGE)
+        self.assertEqual(self.client.post("/api/v1/auth/google", json={"credential": token}).status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
+
+        nonce = self.challenge()
+        token = jwt.encode(
+            dict(iss="https://accounts.google.com", sub="google-1", aud="web-client",
+                 email="demo@example.test", email_verified=True, iat=int(time.time()),
+                 exp=int(time.time()) + 120, nonce=nonce),
+            self.key, algorithm="RS256", headers={"kid": "test"},
+        )
+        with self.db.begin() as db:
+            db.execute(update(challenges).values(expires=1))
+        self.assertEqual(self.client.post("/api/v1/auth/google", json={"credential": token}).status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
+
+    def test_jwks_connection_failure_is_sanitized_503_without_session(self):
+        nonce = self.challenge()
+        token = jwt.encode(
+            dict(iss="https://accounts.google.com", sub="google-1", aud="web-client",
+                 email="demo@example.test", email_verified=True, iat=int(time.time()),
+                 exp=int(time.time()) + 120, nonce=nonce),
+            self.key, algorithm="RS256", headers={"kid": "test"},
+        )
+        from jwt.exceptions import PyJWKClientConnectionError
+        with patch.object(google_keys, "get_signing_key_from_jwt",
+                          side_effect=PyJWKClientConnectionError("sensitive upstream detail")):
+            response = self.client.post("/api/v1/auth/google", json={"credential": token})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("sensitive upstream detail", response.text)
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
 
     def test_rejects_unverified_tokens_and_expired_sessions(self):
         nonce = self.challenge()

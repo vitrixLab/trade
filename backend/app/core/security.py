@@ -3,7 +3,7 @@
 Research-only posture: bearer JWT placeholder. Replace with your provider.
 """
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
 
@@ -16,7 +16,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 # FastAPI serves the schema and interactive documentation separately.
 # All /auth and /workspaces POSTs also require the configured frontend Origin.
 # Workspace roles below require a session and active membership in that workspace.
-# The debug researcher identity is available only in development with DEBUG enabled.
+# The synthetic researcher requires explicit opt-in, DEBUG, and a loopback client.
 RESEARCH_BEARER_ACCESS = "bearer JWT with researcher, admin or dev-user role"
 ENDPOINT_AUTH_MATRIX: dict[str, str] = {
     "GET /healthz": "public",
@@ -50,14 +50,15 @@ ENDPOINT_AUTH_MATRIX: dict[str, str] = {
 
 
 async def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
 ):
-    """Validate bearer token. Placeholder — replace with your auth provider.
-
-    In development (DEBUG=True) with no token, returns a dummy authenticated
-    researcher for debugging. All other modes require a bearer credential.
-    """
-    if settings.ENVIRONMENT == "development" and settings.DEBUG and credentials is None:
+    """Validate bearer token; anonymous researcher access is local-only and opt-in."""
+    # Trust the ASGI peer address, not spoofable forwarding headers.
+    peer = request.client.host if request.client else None
+    if (settings.ENABLE_DEV_AUTH and settings.ENVIRONMENT == "development"
+            and settings.DEBUG and peer in {"127.0.0.1", "::1"}
+            and credentials is None):
         return {"sub": "dev-user", "role": "researcher"}
 
     if credentials is None:

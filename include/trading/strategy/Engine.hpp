@@ -23,7 +23,7 @@ struct TradeSignal {
 struct MarketData {
     std::string symbol;
     double currentPrice{0.0};
-    double vwap{0.0};         // precomputed VWAP (or typical price if not available)
+    double vwap{0.0};         // true session VWAP from market data; <= 0 means unavailable/invalid
     double high{0.0};          // session high
     double low{0.0};           // session low
     double close{0.0};

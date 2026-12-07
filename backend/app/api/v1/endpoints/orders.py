@@ -46,9 +46,8 @@ _order_store["ORD-20261120-001"] = {
         "license_note": "Illustrative fixture only; not broker-verified.",
     },
     "quality": {
-        "freshness": "current",
+        "freshness": "unknown",
         "issues": ["User-reported; not independently verified against broker order book"],
-        "confidence": 0.5,
     },
 }
 
