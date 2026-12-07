@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-from app.core.config import settings
+from app.core.config import Settings, settings
 from app.core.security import ENDPOINT_AUTH_MATRIX, RESEARCH_BEARER_ACCESS, bearer_scheme, get_current_user
 from app.main import app
 
@@ -41,6 +41,11 @@ class EndpointAuthMatrixTests(unittest.TestCase):
                     with self.subTest(operation=key):
                         self.assertEqual(client.request(method, path).status_code, 403)
 
+    def test_dev_auth_configuration_is_rejected_outside_development(self):
+        for mode in ("staging", "production"):
+            with self.subTest(mode=mode), self.assertRaises(ValueError):
+                Settings(ENVIRONMENT=mode, ENABLE_DEV_AUTH=True)
+
     def test_dev_research_access_is_explicitly_opt_in_and_local_only(self):
         with TestClient(app, client=("127.0.0.1", 12345)) as client:
             for mode, debug, enabled, expected in (
@@ -52,3 +57,6 @@ class EndpointAuthMatrixTests(unittest.TestCase):
             ):
                 with self.subTest(mode=mode, debug=debug, enabled=enabled), patch.multiple(settings, ENVIRONMENT=mode, DEBUG=debug, ENABLE_DEV_AUTH=enabled):
                     self.assertEqual(client.get("/api/v1/positions").status_code, expected)
+            with patch.multiple(settings, ENVIRONMENT="development", DEBUG=True, ENABLE_DEV_AUTH=True):
+                with TestClient(app, client=("192.0.2.10", 12345)) as remote:
+                    self.assertEqual(remote.get("/api/v1/positions").status_code, 401)
