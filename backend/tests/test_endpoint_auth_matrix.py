@@ -1,6 +1,8 @@
+import os
 import unittest
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings, settings
@@ -41,22 +43,32 @@ class EndpointAuthMatrixTests(unittest.TestCase):
                     with self.subTest(operation=key):
                         self.assertEqual(client.request(method, path).status_code, 403)
 
+    def test_dev_auth_defaults_off(self):
+        with patch.dict(os.environ, clear=True):
+            config = Settings(_env_file=None, ENVIRONMENT="development", DEBUG=True)
+        self.assertFalse(config.ENABLE_DEV_AUTH)
+
     def test_dev_auth_configuration_is_rejected_outside_development(self):
         for mode in ("staging", "production"):
-            with self.subTest(mode=mode), self.assertRaises(ValueError):
-                Settings(ENVIRONMENT=mode, ENABLE_DEV_AUTH=True)
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "ENABLE_DEV_AUTH"):
+                Settings(_env_file=None, ENVIRONMENT=mode, ENABLE_DEV_AUTH=True)
 
-    def test_dev_research_access_is_explicitly_opt_in_and_local_only(self):
-        with TestClient(app, client=("127.0.0.1", 12345)) as client:
-            for mode, debug, enabled, expected in (
-                ("development", True, False, 401),
-                ("development", False, True, 401),
-                ("development", True, True, 200),
-                ("staging", True, True, 401),
-                ("production", False, True, 401),
+
+class DevelopmentResearchAccessTests(unittest.IsolatedAsyncioTestCase):
+    async def test_dev_research_access_is_explicitly_opt_in_and_local_only(self):
+        for peer, mode, debug, enabled, expected in (
+            ("127.0.0.1", "development", True, False, 401),
+            ("127.0.0.1", "development", False, True, 401),
+            ("127.0.0.1", "development", True, True, 200),
+            ("::1", "development", True, True, 200),
+            ("192.0.2.10", "development", True, True, 401),
+            ("127.0.0.1", "staging", True, True, 401),
+            ("127.0.0.1", "production", False, True, 401),
+        ):
+            with self.subTest(peer=peer, mode=mode, debug=debug, enabled=enabled), patch.multiple(
+                settings, ENVIRONMENT=mode, DEBUG=debug, ENABLE_DEV_AUTH=enabled
             ):
-                with self.subTest(mode=mode, debug=debug, enabled=enabled), patch.multiple(settings, ENVIRONMENT=mode, DEBUG=debug, ENABLE_DEV_AUTH=enabled):
-                    self.assertEqual(client.get("/api/v1/positions").status_code, expected)
-            with patch.multiple(settings, ENVIRONMENT="development", DEBUG=True, ENABLE_DEV_AUTH=True):
-                with TestClient(app, client=("192.0.2.10", 12345)) as remote:
-                    self.assertEqual(remote.get("/api/v1/positions").status_code, 401)
+                transport = httpx.ASGITransport(app=app, client=(peer, 12345))
+                async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
+                    response = await client.get("/api/v1/positions")
+                self.assertEqual(response.status_code, expected, response.text)

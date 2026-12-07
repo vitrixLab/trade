@@ -12,7 +12,13 @@
 > (`Hopkins-Talent-Group/trade`, "Publish the PythonAnywhere backend ZIP and Google login
 > setup guide") is unrelated.
 
-## Executive summary
+## Follow-up on 8 December 2026
+
+Commits `8bd2ccc` and `3aeea03` addressed the three findings below. Local research access now requires explicit opt-in, order and position fixtures report unknown freshness and omit confidence, and C++ tests cover invalid VWAP inputs before any AI call. Existing signed tokens retain the legacy `dev-user` role. The subsequent test correction exercises the local and remote client addresses with HTTPX's ASGI transport on the pinned CI stack. Google challenge and signing-key regressions are covered locally. Issue #25 still requires verification on the deployed worker. [Implementation comment](https://github.com/vitrixLab/trade/pull/24#issuecomment-7496718268)
+
+After the test correction, all 69 backend tests passed on the CI dependencies with SQLite, and all 56 C++ tests passed locally.
+
+## Findings at the reviewed revision
 
 The review raised three items. This report distinguishes documentation defects from runtime
 behavior after inspecting the current PR head.
@@ -133,7 +139,7 @@ must also be changed.
 These are the previously recorded results; the documentation-only commit does not claim
 that tests were rerun.
 
-## Required actions before merge
+## Actions requested at the reviewed revision
 
 1. **P1 authentication:** implement the explicit opt-in and fail-closed configuration/tests.
 2. **P2 VWAP:** correct the C++ header comment and add invalid-VWAP regression tests. The

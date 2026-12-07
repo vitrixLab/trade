@@ -171,14 +171,11 @@ Rollback if valid sign-in regresses, invalid credentials are accepted, sensitive
 
 ## 4. Findings carried forward from PR #24 review
 
-The PR #24 review identified a specific Google-authentication test-coverage gap that this plan must close. The PR adds an endpoint authorization inventory and tests that compare it with OpenAPI and enforce researcher-role access. Those tests do **not** exercise the Google credential-verification implementation.
+The backend account tests exercise signed login, invalid token claims and signatures, challenge replay, and session creation. PR #24 added checks that missing or expired challenges return 401 and that a Google signing-key connection failure returns a sanitized 503. Each new failure case leaves the caller without an authenticated session. [Implementation comment](https://github.com/vitrixLab/trade/pull/24#issuecomment-7496718268)
 
-Accordingly:
+The production investigation still requires the following checks.
 
-- Do not treat PR #24's reported backend test totals, or a passing authorization-matrix test, as evidence that Google Sign-In works or that the production 503 is fixed.
-- Preserve the documented route contract: `POST /api/v1/auth/google/challenge` may be public when Google sign-in is configured; `POST /api/v1/auth/google` must validate both the Google ID token and its matching one-time challenge.
-- Add focused backend tests for valid and invalid ID tokens; signature, audience, issuer, expiry, and nonce validation; missing, expired, and replayed challenge cookies; and successful session creation.
-- Assert failure classification: JWKS/network/key-service unavailability produces a sanitized 503; invalid credentials or claims produce 401. Unexpected programming errors must not be silently relabelled as authentication failures.
+- Confirm the running worker accepts a valid credential with its matching one-time challenge and classifies failures correctly. Invalid credentials should return 401. Signing-key service outages should return a sanitized 503. Preserve unexpected exceptions in sanitized diagnostics.
 - Test cookie attributes and challenge consumption, and verify diagnostics never contain ID tokens, cookies, nonce values, authorization headers, or secrets.
 - Keep production-worker verification separate from CLI diagnostics. A successful CLI JWKS request does not establish that the running web worker uses the same interpreter, virtualenv, dependencies, source revision, settings, or network path.
 
