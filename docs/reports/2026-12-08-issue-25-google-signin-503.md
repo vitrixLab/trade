@@ -1,115 +1,283 @@
 # Issue #25 review: Google Sign-In verification 503
 
-**Repository:** `vitrixLab/trade`
-**Issue:** [#25](https://github.com/vitrixLab/trade/issues/25) — "Fix Google Sign-In verification 503 on PythonAnywhere and audit GIS popup integration"
-**State:** OPEN, no comments
-**Report date:** 8 December 2026
-**Scope:** Code-level synthesis of the issue against the current branch (`fix/research-contracts-and-auth-matrix`, `f9a543a`). The PythonAnywhere worker and Web-tab configuration are not reachable from this machine, so worker-runtime claims remain hypotheses, not findings.
+**Repository:** `vitrixLab/trade`  
+**Issue:** [#25 — Fix Google Sign-In verification 503 on PythonAnywhere and audit GIS popup integration](https://github.com/vitrixLab/trade/issues/25)  
+**State:** OPEN  
+**Report date:** 8 December 2026  
+**Reviewed branch:** `fix/research-contracts-and-auth-matrix`  
+**Reviewed commit:** `e61ecb72ad500d2a3e3ad5b38db3b9fdfcfa1fb4`  
+**Scope:** Code-level review of the issue and the current PR branch. The PythonAnywhere web worker, Web-tab configuration, and production response headers were not accessible. Worker-runtime explanations remain hypotheses until verified.
 
 ## Executive assessment
 
-The 503 is not a Google credential-validation failure. In the verifier, a 503 is raised only when the JWKS endpoint cannot be reached (`PyJWKClientConnectionError`) or when `GOOGLE_CLIENT_ID` is missing. Signature, audience, issuer, expiry and required-claim failures all map to 401. Since the challenge endpoint returned the client ID and nonce, the client ID is configured, which leaves **JWKS retrieval from the web worker** as the failure boundary.
+The production 503 is most strongly associated with the backend's Google JSON Web Key Set (JWKS) retrieval path, rather than ordinary Google ID-token claim validation.
 
-The successful JWKS fetch in the PythonAnywhere Bash CLI proves that shell can reach `googleapis.com`; it does not prove the WSGI worker can, because the two processes may differ in proxy environment, CA bundle, DNS path, interpreter or code revision. The issue is right to keep that distinction.
+In `backend/app/api/v1/endpoints/account.py`, the verifier has two relevant HTTP 503 paths:
 
-The two frontend warnings are separate defects and, on the current code, are explainable without being the cause.
+- `GOOGLE_CLIENT_ID` is missing.
+- `google_keys.get_signing_key_from_jwt()` raises `PyJWKClientConnectionError`.
+
+JWT decoding and claim-validation errors raised as `PyJWTError` map to HTTP 401.
+
+The production challenge request returned the configured Google Client ID and a nonce. This makes a missing client ID less likely for the affected application runtime and points to JWKS retrieval as the leading failure boundary. It does **not** prove which exception occurred in the web worker: the worker traceback has not been captured.
+
+The successful JWKS retrieval from the PythonAnywhere Bash CLI proves that the CLI process could reach Google's JWKS endpoint at the time of testing. It does not prove that the web worker uses the same interpreter, environment, network path, source revision, or runtime configuration.
+
+The GIS initialization and COOP warnings should be investigated independently. Neither is evidence of the backend cause of the 503.
+
+**Conclusion:** Keep Issue #25 open. The next milestone is a sanitized diagnostic reproduction in the actual PythonAnywhere worker, followed by a fix for the demonstrated cause.
 
 ## Evidence
 
-### Confirmed by the issue (production observations)
+### Production observations recorded in Issue #25
 
-- Challenge `POST /api/v1/auth/google/challenge` → 200 with client ID and nonce; challenge cookie is HttpOnly, Secure, SameSite=Lax, Path `/api/v1/auth`, Max-Age 600.
-- Credential `POST /api/v1/auth/google` → 503, UI shows "Google verification is temporarily unavailable."
-- Deployed verifier maps `PyJWKClientConnectionError` → 503 and `PyJWTError` → 401, with `PyJWKClient(..., timeout=15)`.
-- CLI: curl to Google JWKS → 200; PyJWT 2.15.1 `get_jwk_set(refresh=True)` retrieved two keys. `requests`/`urllib3` are not installed.
-- Error-log grep for Google/JWKS/timeout terms found nothing (inconclusive; log path/worker logging unconfirmed).
+- `POST /api/v1/auth/google/challenge` returns HTTP 200 with a client ID and nonce.
+- The challenge response sets `trade_google_challenge` with `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/api/v1/auth`, and `Max-Age=600`.
+- `POST /api/v1/auth/google` returns HTTP 503 and the UI displays "Google verification is temporarily unavailable."
+- `GET /api/v1/auth/session` returns HTTP 401 while logged out; this is expected.
+- The deployed verifier uses `PyJWKClient(..., timeout=15)`.
+- PythonAnywhere Bash CLI curl and PyJWT tests successfully retrieved Google's JWKS document; PyJWT 2.15.1 reported two keys.
+- `requests` and `urllib3` were absent from the CLI environment, but direct PyJWT retrieval succeeded without them.
+- A grep of the previously inspected error log found no Google/JWKS-related matches. This is inconclusive because the actual Web-tab error-log path and worker logging configuration were not confirmed.
 
-### Independently verified in code
+### Backend code findings
 
 | Observation | Location |
-| --- | --- |
-| 503 only for unconfigured client ID or `PyJWKClientConnectionError`; 401 for `PyJWTError` | `backend/app/api/v1/endpoints/account.py:127-143` |
-| Nonce equality is enforced later by consuming the challenge row | `account.py:183-186` |
-| Single module-level `PyJWKClient` with a 15 s timeout; first fetch is synchronous in the login request | `account.py:23` |
-| 503 mapping is tested and the upstream detail is not leaked to the client | `backend/tests/test_account.py:126-133` |
-| Invalid/reused/expired nonces are covered as 401s | `backend/tests/test_account.py` |
-| GIS `initialize()` runs in an effect keyed on `[sdkReady, challenge, onCredential]`; cleanup only clears the button DOM | `frontend/app/account/google-sign-in.tsx:41-51` |
-| The parent remounts `GoogleSignIn` with a retry counter as its React key after a failed Google POST | `frontend/app/account/account-panel.tsx` (compiled: `jsx(GoogleSignIn, { onCredential }, retry)`) |
-| No COOP/COEP response headers are configured by the Next.js app | `frontend/next.config.js` (rewrites only) |
+|---|---|
+| Missing client ID and `PyJWKClientConnectionError` map to 503; `PyJWTError` maps to 401 | `backend/app/api/v1/endpoints/account.py` |
+| Signing key is fetched before JWT decoding | `account.py` |
+| JWT verification requires RS256, configured audience, accepted Google issuer, and required claims | `account.py` |
+| Challenge nonce is compared and consumed during challenge-row processing | `account.py` |
+| Module-level JWKS client uses a 15-second timeout | `account.py` |
+| JWKS connection failure is tested; upstream detail is not returned to the client | `backend/tests/test_account.py` |
+| Missing, expired, and invalid challenge conditions have regression coverage | `backend/tests/test_account.py` |
+
+### Frontend code findings
+
+| Observation | Location |
+|---|---|
+| GIS initialization runs in an effect keyed by SDK readiness, challenge, and credential callback | `frontend/app/account/google-sign-in.tsx` |
+| Cleanup clears the button container but does not reset global GIS initialization | `google-sign-in.tsx` |
+| Parent increments a retry counter and uses it as the GIS component's React key, causing a remount after a failed credential submission | `frontend/app/account/account-panel.tsx` |
+| Parent credential callback is memoized; callback identity changes are not established as the ordinary cause of repeated initialization | `account-panel.tsx` |
+| Next.js configuration enables React Strict Mode and rewrites API requests; it does not configure COOP/COEP headers | `frontend/next.config.js` |
 
 ## Findings
 
-### 1. Failure boundary is JWKS retrieval, not token validation
+### 1. JWKS retrieval is the leading failure boundary
 
-`verify_google` fetches the signing key before decoding. A 503 therefore means the key fetch raised `PyJWKClientConnectionError`, not that the token was rejected. Any investigation that focuses on Google client IDs, redirect URIs or token contents is looking in the wrong place. The nonce, audience and issuer checks would produce 401, and the nonce is in fact checked at the challenge-row consumption step.
+The verifier obtains the signing key before attempting JWT decoding:
 
-### 2. The verifier has no diagnostics
+```python
+key = google_keys.get_signing_key_from_jwt(credential)
+claims = jwt.decode(...)
+```
 
-There is no logging around the key fetch. The client sees a generic 503 and the operator sees nothing in the application log, which is exactly why the root cause is still unconfirmed. The issue's requested "narrowly scoped, sanitized diagnostics" is the highest-value next change.
+A `PyJWKClientConnectionError` during key retrieval produces HTTP 503. Signature, audience, issuer, expiry, and required-claim failures raised during decoding produce HTTP 401.
 
-### 3. Worker versus CLI environment is the leading explanation
+The successful challenge request demonstrates that the challenge endpoint could read the configured client ID. This makes a missing client ID less likely than a JWKS connection failure for the subsequent credential request.
 
-`PyJWKClient` uses `urllib`, so the missing `requests`/`urllib3` is irrelevant. What can differ between the worker and the CLI shell:
+**Evidence qualification:** The 503 response and code mapping strongly indicate the JWKS connection-error path, but the actual worker exception must be captured before declaring the precise cause.
 
-- `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` presence (PythonAnywhere may route outbound traffic differently per process),
-- CA bundle (`SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` is irrelevant to urllib; `ssl.get_default_verify_paths()` matters),
-- DNS and outbound allowlist behavior in the worker,
-- the worker's interpreter, virtualenv, source checkout and PyJWT version.
+### 2. JWKS failure diagnostics are missing
 
-The reported 37.84 s browser finish is consistent with retries or a hanging connection before the 15 s client timeout surfaces.
+The verifier currently returns a generic 503 without useful server-side diagnostic context. Operators therefore cannot distinguish DNS, connection, timeout, TLS/certificate, upstream HTTP, or runtime-configuration failures.
 
-### 4. The "initialize() called multiple times" warning is explainable
+Add narrowly scoped diagnostics around key retrieval. Log only safe metadata, such as:
 
-The effect re-runs whenever `onCredential` changes identity, and after a failed Google POST the parent increments a retry counter used as the component's React key, remounting it. React StrictMode also double-invokes effects in development. The cleanup does not call `google.accounts.id.cancel()`. This is a real lifecycle defect but a consequence of the retry loop, not the cause of the 503.
+- Correlation ID and elapsed milliseconds.
+- Exception class and, if safely available, cause class.
+- Presence (not values) of relevant proxy environment variables.
+- Whether a custom CA path is configured (not the path or file contents unless reviewed as safe).
+- A deployment/runtime identifier where available.
 
-### 5. COOP is unproven and currently unconfigured
+Do not log Google credentials, raw ID tokens, challenge nonces, challenge cookies, session cookies, client secrets, raw environment values, or unsanitized exception representations. Exception messages and `repr()` output may contain URLs or request details and should not be logged indiscriminately.
 
-The app sets no `Cross-Origin-Opener-Policy` header. The browser warning therefore needs to be compared with the actual response headers first; blindly adding a policy could break the GIS popup. `same-origin-allow-popups` is a candidate only if measurements show our own COOP is severing `window.opener`.
+Keep the client-facing 503 generic.
 
-## Hypothesis ranking for the 503
+### 3. Worker-versus-CLI discrepancy is the leading operational hypothesis
 
-| Rank | Hypothesis | Confidence | How to confirm or refute |
-| --- | --- | --- | --- |
-| 1 | Worker cannot reach the Google JWKS endpoint (proxy/CA/DNS path differs from CLI) | Medium-high | Log exception class and cause in the worker; print proxy variable names and CA path presence; reproduce inside worker |
-| 2 | Worker runs different code, venv or interpreter than expected | Medium | `pa website get`, `sys.executable`, `sys.path[0]`, PyJWT version, source revision |
-| 3 | Transient Google/network failure at request time | Medium | Retry with diagnostics; correlate timestamps |
-| 4 | A verifier code defect | Low | Happy path works with a fetched JWK set; mapping is tested |
+The CLI test establishes connectivity for the CLI process only. Differences to check in the actual web worker include:
 
-**Ruled out as causes of the 503:** JWT signature/audience/issuer/expiry/nonce rejection (those are 401), missing `requests` (urllib is used), COOP (browser-level), repeated GIS initialization (frontend-only).
+- Python executable, virtualenv, and installed PyJWT/cryptography versions.
+- Source directory and deployed revision.
+- Environment variables and settings-loading behavior.
+- `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` presence.
+- Python's default SSL certificate paths and any configured CA bundle.
+- DNS resolution and outbound-network behavior.
+- PythonAnywhere Web-tab startup and WSGI/ASGI configuration.
 
-## Recommended next steps
+`PyJWKClient` uses Python's standard-library URL retrieval path. The absence of `requests` or `urllib3` is not a supported explanation for this failure.
 
-1. **Add sanitized diagnostics** in `verify_google`: on `PyJWKClientConnectionError`, log the exception class, a truncated `repr(exc)` / `repr(exc.__cause__)`, elapsed milliseconds, whether proxy environment variable *names* are set, and whether a CA file is configured. Never log the credential, nonce, cookies or secrets.
-2. **Record worker runtime facts** once: interpreter, PyJWT version, source path/revision, proxy variable names, CA path presence, and database driver (the same reconciliation the SQLite report requested).
-3. **Reload and reproduce** the browser sign-in, then correlate the logged exception with the request time.
-4. **Only then fix the cause.** Do not raise the timeout or suppress the 503. If the fetch is flaky rather than blocked, consider caching and a bounded startup warm-up that degrades to 503 rather than blocking.
-5. **Frontend lifecycle:** guard `initialize()` with a ref keyed by `client_id`/`nonce`, call `google.accounts.id.cancel()` in cleanup if available, and avoid remounting the GIS component just to retry; reset state instead.
-6. **Cookie/header hygiene:** the fetches are same-origin through the Next rewrite, so cookies are sent by default, but making `credentials: "include"` explicit documents the intent for both challenge and credential requests.
-7. **COOP:** capture actual headers first, reproduce the warning, and change policy only if the popup flow is demonstrably broken.
+The reported browser duration of approximately 37.84 seconds is an observation only. It does not establish retries, a 37-second backend timeout, or a direct relationship with the configured 15-second JWKS timeout.
 
-## Acceptance-criteria status
+### 4. GIS initialization has a lifecycle weakness, separate from the 503
 
-| Criterion | Status |
-| --- | --- |
-| Challenge 200 and challenge cookie set | ✅ Observed |
-| Browser posts credential with the challenge cookie | ⚠️ Not evidenced end to end |
-| Valid ID token passes signature/audience/issuer/expiry/nonce | ✅ Code path exists; nonce checked at row consumption |
-| Successful login creates a session cookie | ✅ Code path; not evidenced in production |
-| Session endpoint 200 after login, 401 only when unauthenticated | ✅ Code/tests; production 401 while logged out is expected |
-| Invalid/expired/wrong-audience/wrong-nonce → 401; JWKS outage → diagnosable 503 | ⚠️ Mapping is correct and tested, but the 503 is not diagnosable yet |
-| No credentials/tokens/cookies/nonces in logs | ⚠️ No logs at all today; keep it that way when adding diagnostics |
-| GIS initialization warning eliminated or explained | ⚠️ Explained in code; not yet fixed |
-| Popup messaging works without COOP errors | ❌ Not measured |
-| Automated tests for verifier mapping, nonce/cookie, frontend init | ⚠️ Verifier mapping and nonce exist; frontend init coverage is limited to e2e stubs |
-| Deployment verification and rollback documented | ⚠️ Runbook exists; issue-specific rollback not documented |
+The GIS SDK initialization is performed inside a React effect. Two concrete causes can lead to repeated initialization:
 
-## Verification performed for this report
+1. React Strict Mode can replay effects during development.
+2. After a failed credential POST, the parent increments the retry counter used as the component's React key, remounting the GIS component while the page-level SDK remains loaded.
 
-- Read `account.py`, `google-sign-in.tsx`, `account-panel.tsx` (compiled), `next.config.js`, and the account tests on the current branch.
-- Grepped for COOP/COEP headers: none configured.
-- Cross-checked the issue's production observations against the code paths that could produce each status code.
-- No production configuration, database or code was changed.
+The parent callback is memoized, so the current code does not establish that callback identity changes during ordinary renders.
+
+The cleanup clears the button DOM but does not reset global GIS initialization. Before adding a call to `google.accounts.id.cancel()`, verify its documented semantics and whether it is appropriate for the active popup/button flow.
+
+**Recommendation:** Avoid remounting the entire GIS component merely to retry backend submission. Separate the SDK lifecycle from credential submission retries, and ensure each retry obtains a fresh challenge.
+
+This is a valid frontend defect, but it does not explain the backend's JWKS exception mapping.
+
+### 5. COOP behavior is not established by Next.js configuration alone
+
+The inspected `next.config.js` does not configure COOP or COEP. Hosting infrastructure, a CDN, or a reverse proxy may still add response headers.
+
+Capture the actual production response headers and reproduce the popup behavior before changing policy. Do not add `Cross-Origin-Opener-Policy: same-origin-allow-popups` solely to silence a console warning. First establish that the application's own policy is breaking popup communication.
+
+A browser COOP warning is not evidence that the backend credential verification request failed because of COOP.
+
+### 6. Challenge-cookie transport needs end-to-end verification
+
+The backend requires the challenge cookie when processing the Google credential. The frontend uses same-origin relative URLs through the Next.js rewrite.
+
+For same-origin `fetch`, the default credentials mode is `same-origin`, so same-origin cookies are already included. Explicit `credentials: "include"` may document intent, but it is not a demonstrated fix.
+
+Verify in browser network evidence and safe backend diagnostics that the credential request includes the expected cookie. Do not copy, log, or expose its value.
+
+## Hypothesis ranking
+
+| Rank | Hypothesis | Confidence | Confirmation |
+|---|---|---|---|
+| 1 | Web worker encounters a JWKS retrieval connection failure | Medium-high | Capture exception class and safe cause metadata in the worker |
+| 2 | Worker uses a different interpreter, virtualenv, source revision, or environment from the CLI | Medium | Compare worker runtime facts with CLI facts |
+| 3 | Transient Google/network failure at request time | Medium-low | Correlate sanitized logs across controlled reproductions |
+| 4 | Verifier implementation defect | Low | Reproduce against a controlled JWKS response and valid test token |
+
+These are investigation priorities, not measured probabilities.
+
+**Not supported as explanations for the observed 503:**
+
+- Invalid signature, audience, issuer, expiry, or required claims: these are handled by the `PyJWTError`/401 path.
+- Missing `requests` or `urllib3`: not required for the tested PyJWT retrieval path.
+- COOP: a browser popup concern, not an explanation for the backend JWKS connection-error mapping.
+- Repeated GIS initialization: a frontend lifecycle concern, not an explanation for the backend 503.
+
+## Recommended remediation sequence
+
+### Phase 1 — Instrument the actual worker safely
+
+Add narrowly scoped diagnostics around JWKS retrieval. Record exception type, safe cause type, elapsed time, correlation ID, and carefully selected environment-presence indicators. Do not log raw exception representations, tokens, cookies, nonces, secrets, or environment values.
+
+### Phase 2 — Reconcile PythonAnywhere runtime
+
+Inspect the Web tab and establish:
+
+1. Application type and Python version.
+2. Configured virtualenv.
+3. Source/code directory.
+4. WSGI or ASGI startup configuration.
+5. Actual error-log path.
+6. Reload time and worker state.
+7. Runtime interpreter and PyJWT version.
+8. Source revision or deployment identifier.
+9. Relevant environment and database configuration.
+
+Compare these with the successful CLI environment. Do not assume shell working directory, virtualenv, or `.env` loading behavior matches the web worker.
+
+### Phase 3 — Reproduce and isolate
+
+- Trigger a fresh browser sign-in after diagnostics are deployed.
+- Correlate the credential POST with the worker log using a request/correlation ID.
+- Identify whether the failure is DNS, connection, timeout, TLS, HTTP, or another cause.
+- Verify JWKS retrieval using the actual worker runtime.
+- Verify challenge-cookie presence without exposing its value.
+- Confirm both requests reach the expected backend routes.
+
+Do not manually start a second production server as a substitute for the configured PythonAnywhere worker.
+
+### Phase 4 — Fix only the demonstrated backend cause
+
+Correct the virtualenv/startup configuration, CA configuration, proxy/network path, or other setting only when the evidence identifies it.
+
+Do not blindly increase the timeout, suppress the 503, install unrelated packages, or change Google Cloud OAuth settings without evidence.
+
+Consider JWKS caching or bounded startup warm-up only after understanding the existing retrieval behavior. Any warm-up must fail safely and must not prevent unrelated application functionality from serving.
+
+### Phase 5 — Stabilize the GIS lifecycle
+
+- Avoid remounting the GIS component after every failed backend request.
+- Separate SDK loading/initialization from credential submission retries.
+- Ensure initialization corresponds to the active challenge.
+- Use documented GIS cancellation behavior only where appropriate.
+- Preserve obsolete-callback protection.
+- Test retries, unmount/remount, and Strict Mode.
+- Ensure each retry obtains a fresh challenge and the previous challenge cannot be reused.
+
+### Phase 6 — Verify popup headers and session lifecycle
+
+- Capture actual production COOP/COEP headers.
+- Reproduce and diagnose the popup warning.
+- Change policy only if measured behavior requires it.
+- Verify challenge-cookie transport, successful session creation, and authenticated session retrieval.
+
+## Acceptance criteria
+
+| Criterion | Current status | Required outcome |
+|---|---|---|
+| Challenge endpoint returns 200 | Observed | Continue to pass |
+| Challenge cookie has expected attributes | Observed | Continue to pass |
+| Credential POST includes challenge cookie | Not evidenced end to end | Verify in browser and backend |
+| Valid ID token passes signature and claim validation | Code/tests exist | Verify controlled real sign-in |
+| Nonce is matched and consumed once | Code/tests exist | Preserve regression coverage |
+| Successful login creates a session | Code/tests exist | Verify production session creation |
+| Session endpoint returns authenticated account | Not evidenced in production | Verify after successful sign-in |
+| Invalid JWT claims return 401 | Tested | Preserve |
+| JWKS connection failure returns 503 | Tested | Preserve |
+| Worker-side 503 is diagnosable | Not implemented | Add sanitized diagnostics |
+| Sensitive authentication data is absent from logs | Not demonstrated | Audit and test redaction |
+| Worker and CLI runtime differences are understood | Not verified | Record and reconcile facts |
+| GIS initialization lifecycle is stable | Not yet fixed | Test retries, remounts, Strict Mode |
+| Popup messaging works | Not measured | Verify in supported browsers |
+| COOP/COEP policy is understood | Not measured | Capture production headers |
+| Deployment and rollback are documented | Existing runbook; issue-specific verification incomplete | Add targeted deployment and rollback steps |
+
+## Verification performed
+
+The review covered the current PR branch and the referenced commit, including:
+
+- `backend/app/api/v1/endpoints/account.py`
+- `backend/tests/test_account.py`
+- `frontend/app/account/google-sign-in.tsx`
+- `frontend/app/account/account-panel.tsx`
+- `frontend/next.config.js`
+- Issue #25 and its recorded production observations
+
+The review confirmed the verifier's exception mapping, nonce processing, module-level JWKS client, existing connection-failure test, GIS effect and retry-key remount, and the absence of COOP/COEP configuration in the inspected Next.js configuration.
+
+No production configuration, database, OAuth credentials, or deployed code was changed.
 
 ## Evidence limitations
 
-The worker traceback, Web-tab configuration and real response headers were not available. Everything about the worker runtime in this report is a ranked hypothesis; the code-level facts are verified.
+The following remain unavailable or unverified:
+
+- Actual PythonAnywhere worker traceback.
+- Actual worker interpreter, virtualenv, installed packages, and source revision.
+- Actual worker proxy, DNS, and CA configuration.
+- PythonAnywhere Web-tab startup and WSGI/ASGI configuration.
+- Actual production COOP/COEP response headers.
+- Browser evidence confirming the challenge cookie on the credential POST.
+- A successful production Google login and resulting authenticated session.
+
+Accordingly, worker-runtime discrepancy remains the leading operational hypothesis, not a confirmed root cause.
+
+## Final recommendation
+
+Keep Issue #25 open. The next meaningful milestone is a diagnostic reproduction in the actual PythonAnywhere web worker, not another speculative configuration change.
+
+1. Capture sanitized JWKS failure diagnostics from the worker.
+2. Reconcile worker runtime and configuration with the successful CLI environment.
+3. Reproduce the failure and identify its cause.
+4. Implement and test the narrow backend fix.
+5. Stabilize the GIS initialization and retry lifecycle.
+6. Verify challenge-cookie transport, session creation, and popup behavior.
+7. Document deployment verification and rollback.
+
+This keeps the backend incident, frontend lifecycle defect, and popup security-header investigation separate and evidence-driven.
