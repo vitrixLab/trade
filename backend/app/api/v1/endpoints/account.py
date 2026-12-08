@@ -42,11 +42,11 @@ def _elapsed_ms(start: float) -> int:
 
 
 def _proxy_variables_present() -> bool:
-    return any(os.environ.get(name) for name in _PROXY_ENVIRONMENT_VARIABLES)
+    return any(name in os.environ for name in _PROXY_ENVIRONMENT_VARIABLES)
 
 
 def _custom_certificate_authority_present() -> bool:
-    return any(os.environ.get(name) for name in _CERTIFICATE_AUTHORITY_ENVIRONMENT_VARIABLES)
+    return any(name in os.environ for name in _CERTIFICATE_AUTHORITY_ENVIRONMENT_VARIABLES)
 
 
 def _jwks_failure_reason_code(exc: BaseException) -> str:
@@ -82,13 +82,20 @@ def _jwks_failure_reason_code(exc: BaseException) -> str:
                     return "ssl-hostname-mismatch"
                 return "ssl-other"
             if isinstance(reason, OSError):
-                name = errno.errorcode.get(getattr(reason, "errno", None))
-                if name:
+                number = getattr(reason, "errno", None)
+                name = errno.errorcode.get(number)
+                if name in {"ECONNREFUSED", "ETIMEDOUT", "ENETUNREACH", "EHOSTUNREACH",
+                            "ECONNRESET", "ECONNABORTED", "EPIPE"}:
                     return name
                 return "os-error"
             return "url-error"
         current = getattr(current, "__cause__", None) or getattr(current, "cause", None)
     return "unknown"
+
+
+def _auth_error(status_code: int, detail: str, correlation_id: str) -> HTTPException:
+    """Build an auth error carrying only a safe opaque request identifier."""
+    return HTTPException(status_code, detail, headers={"X-Request-ID": correlation_id})
 
 
 def _log_auth_event(correlation_id: str, stage: str, outcome: str,
@@ -220,8 +227,9 @@ def challenge(request: Request, response: Response, db: Session = Depends(get_db
 
 def verify_google(credential: str, correlation_id: str | None = None):
     if not settings.GOOGLE_CLIENT_ID:
-        _log_auth_event(correlation_id or _correlation_id(), "jwks", "not-configured")
-        raise HTTPException(503, "Google sign-in has not been configured.")
+        correlation_id = correlation_id or _correlation_id()
+        _log_auth_event(correlation_id, "jwks", "not-configured")
+        raise _auth_error(503, "Google sign-in has not been configured.", correlation_id)
     correlation_id = correlation_id or _correlation_id()
     # Stage 1: retrieve and select the Google signing key from the JWKS endpoint.
     jwks_start = time.monotonic()
@@ -230,7 +238,7 @@ def verify_google(credential: str, correlation_id: str | None = None):
     except PyJWKClientConnectionError as exc:
         _log_auth_event(correlation_id, "jwks", "connection-failure",
                         _elapsed_ms(jwks_start), _jwks_failure_reason_code(exc))
-        raise HTTPException(503, "Google verification is temporarily unavailable.") from None
+        raise _auth_error(503, "Google verification is temporarily unavailable.", correlation_id) from None
     # Stage 2: verify the signature and decode the claims.
     decode_start = time.monotonic()
     try:
@@ -240,7 +248,7 @@ def verify_google(credential: str, correlation_id: str | None = None):
     except PyJWTError as exc:
         _log_auth_event(correlation_id, "jwt-decode", "rejected",
                         _elapsed_ms(decode_start), type(exc).__name__)
-        raise HTTPException(401, "Google could not verify this sign-in.") from None
+        raise _auth_error(401, "Google could not verify this sign-in.", correlation_id) from None
     # Stage 3: enforce the application's claim policy after decoding.
     claims_start = time.monotonic()
     if (claims.get("email_verified") is not True or not isinstance(claims["email"], str)
@@ -248,7 +256,7 @@ def verify_google(credential: str, correlation_id: str | None = None):
             or not isinstance(claims["nonce"], str)):
         _log_auth_event(correlation_id, "claims", "rejected",
                         _elapsed_ms(claims_start), "claims-policy")
-        raise HTTPException(401, "A verified Google account is required.")
+        raise _auth_error(401, "A verified Google account is required.", correlation_id)
     return claims
 
 
@@ -284,10 +292,11 @@ def start_browser_session(db: Session, user_id: str, request: Request, response:
 @router.post("/google", dependencies=[Depends(from_frontend)])
 def google_login(body: GoogleCredential, request: Request, response: Response, db: Session = Depends(get_db)):
     correlation_id = _correlation_id()
+    response.headers["X-Request-ID"] = correlation_id
     challenge_key = request.cookies.get(CHALLENGE)
     if not challenge_key:
         _log_auth_event(correlation_id, "challenge", "missing-cookie")
-        raise HTTPException(401, "Restart Google sign-in.")
+        raise _auth_error(401, "Restart Google sign-in.", correlation_id)
     claims = verify_google(body.credential, correlation_id)
     now = int(time.time())
     with db.begin():
@@ -295,7 +304,7 @@ def google_login(body: GoogleCredential, request: Request, response: Response, d
                               challenges.c.nonce == claims["nonce"], challenges.c.expires > now))
         if consumed.rowcount != 1:
             _log_auth_event(correlation_id, "challenge", "not-consumed")
-            raise HTTPException(401, "Google sign-in expired. Try again.")
+            raise _auth_error(401, "Google sign-in expired. Try again.", correlation_id)
         user_id = resolve_identity(db, claims["sub"], claims["email"])
         view = start_browser_session(db, user_id, request, response)
     _log_auth_event(correlation_id, "session", "created")
