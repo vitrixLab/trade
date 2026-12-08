@@ -234,7 +234,7 @@ The backend generates and logs an opaque correlation ID, but the reviewed Google
 
 **Recommended change:** Return a safe opaque request/correlation identifier (for example, `X-Request-ID`) on the Google credential endpoint response, including handled 401/503 responses where practical. Use one identifier consistently for the request and logs. Add tests that assert the header is present and matches the log event. Do not include tokens, nonce values, cookies, email addresses, or exception messages in the header.
 
-**Status:** Review finding; implementation and tests pending.
+**Implemented in P0:** The Google credential endpoint now returns an opaque 16-character hexadecimal X-Request-ID on success and handled 401/503 paths, using the same identifier as the sanitized structured log event. Tests assert header/log correlation and header presence. The header contains no user or authentication material.
 
 ### F2 — Environment-variable presence should test membership, not truthiness
 
@@ -242,7 +242,7 @@ The reviewed helpers use `os.environ.get(name)` truthiness to indicate proxy and
 
 **Recommended change:** Use `name in os.environ` for presence-only telemetry. Keep values entirely out of logs. Add tests for absent, present-empty, and present-nonempty variables, restoring the test environment after each case.
 
-**Status:** Review finding; implementation and tests pending.
+**Implemented in P0:** Proxy and custom-CA telemetry now uses environment-name membership checks, so present-but-empty variables are detected. Values are never read or logged. Tests cover absent, present-empty, and present-nonempty cases.
 
 ### F3 — Keep TLS reason classification bounded and document the complete code set
 
@@ -250,7 +250,7 @@ The reviewed TLS mapper inspects the text of an `ssl.SSLError` to distinguish ce
 
 **Recommended change:** Add table-driven tests for the supported exception types and assert that arbitrary exception text, URLs, paths, and credential-like values never appear in logs or returned reason fields. Do not log raw exception strings.
 
-**Status:** Review finding; verify/refine implementation and documentation.
+**Implemented/refined in P0:** TLS inspection remains scoped to ssl.SSLError and fixed TLS categories. OS errors now return only an explicit allow-list (ECONNREFUSED, ETIMEDOUT, ENETUNREACH, EHOSTUNREACH, ECONNRESET, ECONNABORTED, EPIPE) or os-error. HTTP failures return http-<status>; timeouts return timeout; unclassified URL/exception cases return url-error or unknown. Tests cover representative categories and ensure arbitrary exception text/private paths are not returned.
 
 ### Review scope and non-findings
 
@@ -295,3 +295,25 @@ This is a dependency-based schedule, not a promise of calendar completion. Durat
 | P5 — COOP/COEP audit | Pending response-header evidence | Capture actual headers and reproduce popup warning |
 | P6 — release and rollback | Blocked by P3–P5 and approval | Stage, approve, deploy, verify, retain rollback |
 
+
+
+## 11. P0 completion — PR #24 diagnostics refinements (8 December 2026)
+
+P0 changes have been applied on the existing PR branch:
+
+- Added X-Request-ID to Google credential success and handled 401/503 responses, using the same opaque identifier as sanitized log events.
+- Changed proxy/custom-CA telemetry to environment-name membership checks; values are never read or logged.
+- Bounded OS errno reason codes to an explicit allow-list plus os-error; retained TLS classification only for ssl.SSLError and fixed TLS categories.
+- Added regression coverage for response/log correlation, success/failure headers, environment-variable presence, and bounded reason codes.
+
+**Verification:** These changes are committed to the PR branch, but GitHub's file-write operation does not execute tests. Run in a clean checkout:
+```bash
+cd backend
+.venv/bin/python -m pytest -q tests/test_account.py
+.venv/bin/python -m pytest -q
+```
+Do not merge or deploy until those checks pass. P0 improves diagnostics only and does not establish the production 503 root cause.
+
+## 12. P1 operator evidence runbook
+
+P1 is prepared but remains blocked until an authorized PythonAnywhere operator can inspect the Web tab and worker logs. Follow docs/google/pythonanywhere-p1-evidence-checklist.md and attach only sanitized evidence. Do not create a public diagnostic endpoint, dump the process environment, expose secrets, or reload/change the application during evidence collection.
