@@ -22,7 +22,9 @@ from app.api.v1.endpoints.account import (
     CHALLENGE,
     LEGACY_SESSION,
     SESSION,
+    _custom_certificate_authority_present,
     _jwks_failure_reason_code,
+    _proxy_variables_present,
     google_keys,
 )
 from app.core.config import settings
@@ -272,6 +274,42 @@ class AccountTests(unittest.TestCase):
             with self.subTest(expected=expected):
                 self.assertEqual(_jwks_failure_reason_code(exc), expected)
 
+    def test_environment_presence_detects_empty_and_nonempty_values(self):
+        names = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+                 "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
+        for name in names:
+            with patch.dict("os.environ", {name: ""}, clear=False):
+                if name in names[:3]:
+                    self.assertTrue(_proxy_variables_present())
+                else:
+                    self.assertTrue(_custom_certificate_authority_present())
+            with patch.dict("os.environ", {name: "sensitive-value"}, clear=False):
+                if name in names[:3]:
+                    self.assertTrue(_proxy_variables_present())
+                else:
+                    self.assertTrue(_custom_certificate_authority_present())
+
+    def test_environment_presence_is_false_when_names_are_absent(self):
+        names = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
+                 "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
+        with patch.dict("os.environ", {}, clear=True):
+            self.assertFalse(_proxy_variables_present())
+            self.assertFalse(_custom_certificate_authority_present())
+
+    def test_reason_code_mapper_bounds_os_errors_and_url_errors(self):
+        cases = [
+            (_make_connection_error(ConnectionRefusedError(errno.ECONNREFUSED, "private")), "ECONNREFUSED"),
+            (_make_connection_error(OSError(9999, "private path /secret")), "os-error"),
+            (_make_connection_error(URLError(None)), "url-error"),
+            (_make_connection_error(ssl.SSLError("private certificate path")), "ssl-other"),
+        ]
+        for exc, expected in cases:
+            with self.subTest(expected=expected):
+                actual = _jwks_failure_reason_code(exc)
+                self.assertEqual(actual, expected)
+                self.assertNotIn("private", actual)
+                self.assertNotIn("/secret", actual)
+
     def test_jwks_connection_failure_returns_503_with_sanitized_log(self):
         nonce = self.challenge()
         token = self._issue_token(nonce)
@@ -279,6 +317,7 @@ class AccountTests(unittest.TestCase):
         with patch.object(google_keys, "get_signing_key_from_jwt", side_effect=exc):
             response, records = self._post_credential(token)
         self.assertEqual(response.status_code, 503)
+        self.assertRegex(response.headers.get("X-Request-ID", ""), r"^[0-9a-f]{16}$")
         self.assertNotIn("fetch failed", response.text)
         self.assertNotIn("sensitive upstream detail", response.text)
         jwks_records = [r for r in records if getattr(r, "stage", None) == "jwks"]
@@ -288,6 +327,7 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(record.reason, "ECONNREFUSED")
         self.assertGreaterEqual(record.duration_ms, 0)
         self.assertTrue(record.correlation_id)
+        self.assertEqual(response.headers.get("X-Request-ID"), record.correlation_id)
         self.assertNoSensitiveInLogs(records, token, nonce)
         # A failed verification leaves no authenticated session.
         self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
@@ -337,6 +377,7 @@ class AccountTests(unittest.TestCase):
         self.client.cookies.delete(CHALLENGE)
         response, records = self._post_credential(token)
         self.assertEqual(response.status_code, 401)
+        self.assertRegex(response.headers.get("X-Request-ID", ""), r"^[0-9a-f]{16}$")
         challenge_records = [r for r in records if getattr(r, "stage", None) == "challenge"]
         self.assertTrue(any(getattr(r, "outcome", None) == "missing-cookie" for r in challenge_records))
         self.assertNoSensitiveInLogs(records, token, nonce)
@@ -355,6 +396,7 @@ class AccountTests(unittest.TestCase):
         token = self._issue_token(nonce)
         response, records = self._post_credential(token)
         self.assertEqual(response.status_code, 200, response.text)
+        self.assertRegex(response.headers.get("X-Request-ID", ""), r"^[0-9a-f]{16}$")
         session_records = [r for r in records if getattr(r, "stage", None) == "session"]
         self.assertEqual(len(session_records), 1)
         self.assertEqual(session_records[0].outcome, "created")
