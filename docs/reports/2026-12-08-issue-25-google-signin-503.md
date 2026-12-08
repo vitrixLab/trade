@@ -44,11 +44,11 @@ The GIS initialization and COOP warnings should be investigated independently. N
 
 | Observation | Location |
 |---|---|
-| Missing client ID and `PyJWKClientConnectionError` map to 503; `PyJWTError` maps to 401 | `backend/app/api/v1/endpoints/account.py` |
-| Signing key is fetched before JWT decoding | `account.py` |
-| JWT verification requires RS256, configured audience, accepted Google issuer, and required claims | `account.py` |
-| Challenge nonce is compared and consumed during challenge-row processing | `account.py` |
-| Module-level JWKS client uses a 15-second timeout | `account.py` |
+| Missing client ID and `PyJWKClientConnectionError` map to 503; `PyJWTError` maps to 401 | `backend/app/api/v1/endpoints/account.py` (`verify_google`) |
+| Signing key is fetched before JWT decoding | `account.py` (`verify_google`) |
+| JWT verification requires RS256, configured audience, accepted Google issuer, and required claims | `account.py` (`verify_google`) |
+| Challenge nonce is compared and consumed during challenge-row processing | `account.py` (`google_login`) |
+| Module-level JWKS client uses a 15-second timeout | `account.py` (module import) |
 | JWKS connection failure is tested; upstream detail is not returned to the client | `backend/tests/test_account.py` |
 | Missing, expired, and invalid challenge conditions have regression coverage | `backend/tests/test_account.py` |
 
@@ -56,10 +56,10 @@ The GIS initialization and COOP warnings should be investigated independently. N
 
 | Observation | Location |
 |---|---|
-| GIS initialization runs in an effect keyed by SDK readiness, challenge, and credential callback | `frontend/app/account/google-sign-in.tsx` |
-| Cleanup clears the button container but does not reset global GIS initialization | `google-sign-in.tsx` |
-| Parent increments a retry counter and uses it as the GIS component's React key, causing a remount after a failed credential submission | `frontend/app/account/account-panel.tsx` |
-| Parent credential callback is memoized; callback identity changes are not established as the ordinary cause of repeated initialization | `account-panel.tsx` |
+| GIS initialization runs in an effect keyed by SDK readiness, challenge, and credential callback | `frontend/app/account/google-sign-in.tsx` (`GoogleSignIn`) |
+| Cleanup clears the button container but does not reset global GIS initialization | `google-sign-in.tsx` (`GoogleSignIn`) |
+| Parent increments a retry counter and uses it as the GIS component's React key, causing a remount after a failed credential submission | `frontend/app/account/account-panel.tsx` (`AccountPanel`) |
+| Parent credential callback is memoized; callback identity changes are not established as the ordinary cause of repeated initialization | `account-panel.tsx` (`AccountPanel`) |
 | Next.js configuration enables React Strict Mode and rewrites API requests; it does not configure COOP/COEP headers | `frontend/next.config.js` |
 
 ## Findings
@@ -86,12 +86,13 @@ The verifier currently returns a generic 503 without useful server-side diagnost
 Add narrowly scoped diagnostics around key retrieval. Log only safe metadata, such as:
 
 - Correlation ID and elapsed milliseconds.
-- Exception class and, if safely available, cause class.
-- Presence (not values) of relevant proxy environment variables.
-- Whether a custom CA path is configured (not the path or file contents unless reviewed as safe).
+- Exception class name and, if safely available, cause class name (for example `PyJWKClientConnectionError` / `URLError`).
+- A bounded reason code derived from a whitelist, never raw message text: `errno` name when present (for example `ECONNREFUSED`, `ETIMEDOUT`), an SSL error category (for example certificate-verify, hostname-mismatch, other), or the upstream HTTP status if a response was received.
+- Presence (not values) of `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`.
+- Whether a custom CA path is configured (boolean; not the path or file contents unless reviewed as safe).
 - A deployment/runtime identifier where available.
 
-Do not log Google credentials, raw ID tokens, challenge nonces, challenge cookies, session cookies, client secrets, raw environment values, or unsanitized exception representations. Exception messages and `repr()` output may contain URLs or request details and should not be logged indiscriminately.
+Do not log Google credentials, raw ID tokens, challenge nonces, challenge cookies, session cookies, client secrets, raw environment values, or unsanitized exception representations. Exception messages and `repr()` output may contain URLs or request details and should not be logged indiscriminately; map them to the whitelisted reason code instead.
 
 Keep the client-facing 503 generic.
 
@@ -164,7 +165,7 @@ These are investigation priorities, not measured probabilities.
 
 ### Phase 1 — Instrument the actual worker safely
 
-Add narrowly scoped diagnostics around JWKS retrieval. Record exception type, safe cause type, elapsed time, correlation ID, and carefully selected environment-presence indicators. Do not log raw exception representations, tokens, cookies, nonces, secrets, or environment values.
+Add narrowly scoped diagnostics around JWKS retrieval. Record exception type, safe cause type, a whitelisted reason code (errno name, SSL error category, or upstream HTTP status), elapsed time, correlation ID, proxy variable presence, CA-path presence and a runtime identifier. Do not log raw exception representations, tokens, cookies, nonces, secrets, or environment values.
 
 ### Phase 2 — Reconcile PythonAnywhere runtime
 
