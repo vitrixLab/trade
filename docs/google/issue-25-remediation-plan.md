@@ -223,3 +223,75 @@ Update this section as work proceeds. Every new finding should include timestamp
 - [Google Identity Services documentation](https://developers.google.com/identity/gsi/web)
 - [PyJWT documentation](https://pyjwt.readthedocs.io/)
 - [PythonAnywhere help documentation](https://help.pythonanywhere.com/)
+
+## 9. Independent review findings — PR #24 diagnostics refinement
+
+Review of the diagnostics implementation at PR head `5bc6da5435b05ca78a75f5149c69a64475c4d9fe` identified three follow-up refinements. These are code-review findings, not evidence of the production root cause.
+
+### F1 — Correlation ID is not yet returned to the browser
+
+The backend generates and logs an opaque correlation ID, but the reviewed Google-login response path does not expose it in a response header. This prevents an operator from reliably matching a browser-observed 503 to the corresponding sanitized worker event.
+
+**Recommended change:** Return a safe opaque request/correlation identifier (for example, `X-Request-ID`) on the Google credential endpoint response, including handled 401/503 responses where practical. Use one identifier consistently for the request and logs. Add tests that assert the header is present and matches the log event. Do not include tokens, nonce values, cookies, email addresses, or exception messages in the header.
+
+**Status:** Review finding; implementation and tests pending.
+
+### F2 — Environment-variable presence should test membership, not truthiness
+
+The reviewed helpers use `os.environ.get(name)` truthiness to indicate proxy and custom-CA variable presence. An environment variable that exists but is empty is therefore reported as absent.
+
+**Recommended change:** Use `name in os.environ` for presence-only telemetry. Keep values entirely out of logs. Add tests for absent, present-empty, and present-nonempty variables, restoring the test environment after each case.
+
+**Status:** Review finding; implementation and tests pending.
+
+### F3 — Keep TLS reason classification bounded and document the complete code set
+
+The reviewed TLS mapper inspects the text of an `ssl.SSLError` to distinguish certificate-verification and hostname-mismatch cases. Raw messages are not logged, which is correct, but string matching should remain confined to that known exception class and return only fixed allow-listed categories. The remediation documentation should enumerate every possible output, including errno names, `os-error`, `http-<status>`, `timeout`, `ssl-certificate-verify`, `ssl-hostname-mismatch`, `ssl-other`, `url-error`, and `unknown`.
+
+**Recommended change:** Add table-driven tests for the supported exception types and assert that arbitrary exception text, URLs, paths, and credential-like values never appear in logs or returned reason fields. Do not log raw exception strings.
+
+**Status:** Review finding; verify/refine implementation and documentation.
+
+### Review scope and non-findings
+
+- The diagnostics and deterministic auth tests are valuable code-side progress; the PR workflow run for the reviewed commit completed successfully.
+- The current implementation does not establish the production root cause. The actual PythonAnywhere worker configuration and request-correlated traceback are still required.
+- GIS repeated initialization, challenge-cookie transport, and COOP/COEP popup behavior remain separate browser-side investigations. No causal link to the backend 503 has been established.
+- Do not merge or deploy solely because code-side tests pass.
+
+## 10. Phase scheduling framework and execution gates
+
+This is a dependency-based schedule, not a promise of calendar completion. Durations are working estimates after the required access/evidence is available. The schedule owner should record the actual start/end timestamps and blockers in the change log. Phases 5 and 6 may proceed in parallel with Phases 1–4 if browser access is available.
+
+| Priority / phase | Target window (working time) | Owner / required input | Deliverable | Dependency / exit gate |
+|---|---:|---|---|---|
+| P0 — Review refinements (F1–F3) | 0.5–1 day | Backend maintainer; PR branch access | Correlation header, env-presence tests, bounded reason-code tests/docs | Complete when tests prove correlation across response/logs and no sensitive values are emitted |
+| P1 — Worker evidence (Phase 1) | 0.5 day after PythonAnywhere access | PythonAnywhere operator | Web-tab runtime configuration, deployed revision, reload state, actual error-log path and sanitized traceback | Blocked until authorized Web-tab/worker access; CLI evidence is not a substitute |
+| P2 — Runtime comparison (Phase 2) | 0.5 day after P1 | Backend maintainer + operator | CLI/worker interpreter, venv, package, source, settings-presence and JWKS comparison | Complete when discrepancy is demonstrated or ruled out using worker-side evidence |
+| P3 — Root-cause correction (Phase 4) | 0.5–1 day after P2 | Backend maintainer | Minimal code/config correction, regression tests, rollback note | Must be driven by the demonstrated worker failure; no speculative timeout/dependency/config changes |
+| P4 — GIS/request audit (Phase 5) | 0.5 day; can parallelize | Frontend maintainer + browser operator | Initialization lifecycle fix, request route/credentials/cookie-presence evidence, retry behavior | Browser confirms one intended GIS initialization and correct challenge-cookie transport without exposing values |
+| P5 — Popup/header audit (Phase 6) | 0.25–0.5 day; can parallelize | Frontend/deployment operator | Captured COOP/COEP headers, popup-mode reproduction, minimal justified change or documented non-blocking result | Change policy only after reproducible evidence; preserve required isolation controls |
+| P6 — Staging, production verification and rollback (Phase 7) | 0.5–1 day after P3–P5 | Release owner + operator | CI results, staging/browser evidence, approved deployment, rollback checkpoint and post-deploy verification | Explicit deployment approval; valid sign-in and session check succeed; invalid credentials remain 401; JWKS outage remains diagnosable 503 |
+
+### Scheduling rules
+
+1. **Start now:** P0 is actionable entirely within PR #24 and does not require production access.
+2. **Unblock P1:** Assign a named PythonAnywhere operator and obtain authorized Web-tab access. Until then P1/P2/P3/P6 remain blocked; do not schedule them as if CLI access were equivalent.
+3. **Parallel work:** P4 and P5 can proceed while P1/P2 are being arranged, but their findings must remain separate from the backend 503 unless a reproducible causal chain is found.
+4. **Evidence before change:** P3 begins only after P1/P2 establish the worker-side cause. Production settings, dependencies, database, and worker reloads remain unchanged during evidence collection.
+5. **Release gate:** P6 requires P0–P5 exit criteria, passing relevant automated tests, an explicit deployment approval, a recorded pre-deploy revision, and a tested rollback trigger.
+6. **Daily checkpoint while active:** Record owner, phase, status (`not started`, `in progress`, `blocked`, `complete`), next action, evidence link, and blocker. Escalate access blockers rather than silently shifting target dates.
+7. **Completion is evidence-based:** Close Issue #25 only after a production browser sign-in creates a valid session, the session endpoint confirms it, invalid credentials are rejected, sanitized worker diagnostics correlate to the request, and rollback evidence is recorded.
+
+### Current schedule snapshot (2026-12-08)
+
+| Workstream | Status | Next action |
+|---|---|---|
+| P0 — F1–F3 review refinements | Ready; not yet implemented | Apply focused backend/test/doc changes on PR #24 |
+| P1 — PythonAnywhere worker evidence | Blocked | Obtain Web-tab and worker-log access from deployment operator |
+| P2 — CLI/worker comparison | Blocked by P1 | Capture the same runtime dimensions inside the worker |
+| P3 — Root-cause correction | Blocked by P1/P2 | Fix only the confirmed discrepancy/failure |
+| P4 — GIS/request audit | Pending browser evidence | Verify initialization count, request credentials, cookie presence and retry lifecycle |
+| P5 — COOP/COEP audit | Pending response-header evidence | Capture actual headers and reproduce popup warning |
+| P6 — release and rollback | Blocked by P3–P5 and approval | Stage, approve, deploy, verify, retain rollback |
+
