@@ -1,4 +1,5 @@
 import errno
+import io
 import logging
 import socket
 import ssl
@@ -23,11 +24,13 @@ from app.api.v1.endpoints.account import (
     LEGACY_SESSION,
     SESSION,
     _custom_certificate_authority_present,
+    _log_auth_event,
     _jwks_failure_reason_code,
     _proxy_variables_present,
     google_keys,
 )
 from app.core.config import settings
+from app.core.auth_logging import configure_auth_logging
 
 _AUTH_LOGGER = "app.api.v1.endpoints.account"
 
@@ -240,6 +243,32 @@ class AccountTests(unittest.TestCase):
                        email="demo@example.test", email_verified=True, iat=now, exp=now + 120, nonce=nonce)
         payload.update(claims)
         return jwt.encode(payload, self.key, algorithm="RS256", headers={"kid": "test"})
+
+    def test_auth_diagnostics_are_formatted_to_dedicated_stream(self):
+        stream = io.StringIO()
+        configure_auth_logging(stream)
+        self.addCleanup(configure_auth_logging)
+
+        logger = logging.getLogger(_AUTH_LOGGER)
+        self.assertEqual(logger.getEffectiveLevel(), logging.INFO)
+        self.assertFalse(logger.propagate)
+        _log_auth_event("0123456789abcdef", "jwks", "connection-failure",
+                        37, "ECONNREFUSED")
+
+        output = stream.getvalue()
+        for field in (
+            "google.auth.verify",
+            "correlation_id=0123456789abcdef",
+            "stage=jwks",
+            "outcome=connection-failure",
+            "duration_ms=37",
+            "proxy_present=",
+            "custom_ca_present=",
+            "reason=ECONNREFUSED",
+        ):
+            self.assertIn(field, output)
+        self.assertNotIn("credential", output)
+        self.assertNotIn("nonce", output)
 
     def _auth_logger(self):
         return logging.getLogger(_AUTH_LOGGER)
