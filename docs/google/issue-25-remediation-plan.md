@@ -287,8 +287,8 @@ This is a dependency-based schedule, not a promise of calendar completion. Durat
 
 | Workstream | Status | Next action |
 |---|---|---|
-| P0 — F1–F3 review refinements | Ready; not yet implemented | Apply focused backend/test/doc changes on PR #24 |
-| P1 — PythonAnywhere worker evidence | Blocked | Obtain Web-tab and worker-log access from deployment operator |
+| P0 — F1–F3 review refinements | Implemented on PR #24 branch; GitHub Actions Integration tests in progress | Review CI result, run focused/full backend tests if needed, then request review |
+| P1 — PythonAnywhere worker evidence | Prepared; blocked on authorized operator access | Follow docs/google/pythonanywhere-p1-evidence-checklist.md and capture Web-tab/worker-log evidence |
 | P2 — CLI/worker comparison | Blocked by P1 | Capture the same runtime dimensions inside the worker |
 | P3 — Root-cause correction | Blocked by P1/P2 | Fix only the confirmed discrepancy/failure |
 | P4 — GIS/request audit | Pending browser evidence | Verify initialization count, request credentials, cookie presence and retry lifecycle |
