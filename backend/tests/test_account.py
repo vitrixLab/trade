@@ -1,19 +1,47 @@
+import errno
+import logging
+import socket
+import ssl
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from jwt.exceptions import PyJWKClientConnectionError
 from pydantic import SecretStr
 from sqlalchemy import create_engine, update
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1.endpoints.account import CHALLENGE, LEGACY_SESSION, SESSION, google_keys
+from app.api.v1.endpoints.account import (
+    CHALLENGE,
+    LEGACY_SESSION,
+    SESSION,
+    _jwks_failure_reason_code,
+    google_keys,
+)
 from app.core.config import settings
+
+_AUTH_LOGGER = "app.api.v1.endpoints.account"
+
+
+def _make_connection_error(reason: BaseException) -> PyJWKClientConnectionError:
+    """Build a PyJWKClientConnectionError mirroring the real PyJWT chain:
+
+    PyJWKClientConnectionError <- URLError|HTTPError, as raised by the JWKS
+    client when the upstream fetch fails. HTTPError passes through unchanged
+    so its status code survives as the failure's cause.
+    """
+    inner = reason if isinstance(reason, URLError) else URLError(reason)
+    try:
+        raise PyJWKClientConnectionError("fetch failed") from inner
+    except PyJWKClientConnectionError as outer:
+        return outer
 from app.db.accounts import challenges, metadata, sessions
 from app.db.session import get_db
 from app.main import app
@@ -122,7 +150,6 @@ class AccountTests(unittest.TestCase):
                  exp=int(time.time()) + 120, nonce=nonce),
             self.key, algorithm="RS256", headers={"kid": "test"},
         )
-        from jwt.exceptions import PyJWKClientConnectionError
         with patch.object(google_keys, "get_signing_key_from_jwt",
                           side_effect=PyJWKClientConnectionError("sensitive upstream detail")):
             response = self.client.post("/api/v1/auth/google", json={"credential": token})
@@ -204,3 +231,135 @@ class AccountTests(unittest.TestCase):
                                                     json=credentials).status_code, 404)
                         self.assertEqual(client.get("/api/v1/auth/session").status_code, 401)
             self.assertEqual(client.get("/api/v1/auth/session").status_code, 401)
+
+    def _issue_token(self, nonce: str, **claims) -> str:
+        now = int(time.time())
+        payload = dict(iss="https://accounts.google.com", sub="google-1", aud="web-client",
+                       email="demo@example.test", email_verified=True, iat=now, exp=now + 120, nonce=nonce)
+        payload.update(claims)
+        return jwt.encode(payload, self.key, algorithm="RS256", headers={"kid": "test"})
+
+    def _auth_logger(self):
+        return logging.getLogger(_AUTH_LOGGER)
+
+    def assertNoSensitiveInLogs(self, records, token: str, nonce: str = ""):
+        for record in records:
+            text = record.getMessage()
+            text += "|" + "|".join(str(value) for value in record.__dict__.values() if isinstance(value, str))
+            self.assertNotIn(token, text)
+            if nonce:
+                self.assertNotIn(nonce, text)
+
+    def _post_credential(self, token: str):
+        logger = self._auth_logger()
+        with self.assertLogs(logger, level="INFO") as captured, patch.object(logger, "propagate", False):
+            response = self.client.post("/api/v1/auth/google", json={"credential": token})
+        return response, captured.records
+
+    def test_jwks_failure_reason_codes_are_whitelisted(self):
+        cases = [
+            (_make_connection_error(ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused")), "ECONNREFUSED"),
+            (_make_connection_error(socket.timeout()), "timeout"),
+            (_make_connection_error(ssl.SSLError("certificate verify failed")), "ssl-certificate-verify"),
+            (_make_connection_error(ssl.SSLError("hostname 'www.googleapis.com' doesn't match 'example.invalid'")),
+             "ssl-hostname-mismatch"),
+            (_make_connection_error(ssl.SSLError("decryption failed or bad record mac")), "ssl-other"),
+            (_make_connection_error(
+                HTTPError("https://www.googleapis.com/oauth2/v3/certs", 502, "Bad Gateway", {}, None)), "http-502"),
+            (PyJWKClientConnectionError("no underlying cause"), "unknown"),
+        ]
+        for exc, expected in cases:
+            with self.subTest(expected=expected):
+                self.assertEqual(_jwks_failure_reason_code(exc), expected)
+
+    def test_jwks_connection_failure_returns_503_with_sanitized_log(self):
+        nonce = self.challenge()
+        token = self._issue_token(nonce)
+        exc = _make_connection_error(ConnectionRefusedError(errno.ECONNREFUSED, "Connection refused"))
+        with patch.object(google_keys, "get_signing_key_from_jwt", side_effect=exc):
+            response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("fetch failed", response.text)
+        self.assertNotIn("sensitive upstream detail", response.text)
+        jwks_records = [r for r in records if getattr(r, "stage", None) == "jwks"]
+        self.assertEqual(len(jwks_records), 1)
+        record = jwks_records[0]
+        self.assertEqual(record.outcome, "connection-failure")
+        self.assertEqual(record.reason, "ECONNREFUSED")
+        self.assertGreaterEqual(record.duration_ms, 0)
+        self.assertTrue(record.correlation_id)
+        self.assertNoSensitiveInLogs(records, token, nonce)
+        # A failed verification leaves no authenticated session.
+        self.assertEqual(self.client.get("/api/v1/auth/session").status_code, 401)
+
+    def test_rejected_google_credentials_return_401_with_sanitized_logs(self):
+        nonce = self.challenge()
+        cases = [
+            (dict(aud="wrong-audience"), "InvalidAudienceError"),
+            (dict(iss="https://example.com"), "InvalidIssuerError"),
+            (dict(exp=1), "ExpiredSignatureError"),
+        ]
+        for claim_overrides, expected_reason in cases:
+            with self.subTest(reason=expected_reason):
+                token = self._issue_token(nonce, **claim_overrides)
+                response, records = self._post_credential(token)
+                self.assertEqual(response.status_code, 401)
+                decode_records = [r for r in records if getattr(r, "stage", None) == "jwt-decode"]
+                self.assertTrue(any(getattr(r, "reason", None) == expected_reason for r in decode_records),
+                                f"expected {expected_reason}, got {[getattr(r, 'reason', None) for r in decode_records]}")
+                self.assertNoSensitiveInLogs(records, token, nonce)
+
+    def test_invalid_google_signature_returns_401_with_sanitized_log(self):
+        nonce = self.challenge()
+        with patch.object(self, "key", rsa.generate_private_key(public_exponent=65537, key_size=2048)):
+            token = self._issue_token(nonce)
+            response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 401)
+        decode_records = [r for r in records if getattr(r, "stage", None) == "jwt-decode"]
+        self.assertTrue(any(getattr(r, "reason", None) == "InvalidSignatureError" for r in decode_records))
+        self.assertNoSensitiveInLogs(records, token, nonce)
+
+    def test_missing_nonce_claim_returns_401_with_sanitized_log(self):
+        self.challenge()  # Ensure a challenge cookie exists so rejection is about the claim, not the cookie.
+        now = int(time.time())
+        payload = dict(iss="https://accounts.google.com", sub="google-1", aud="web-client",
+                       email="demo@example.test", email_verified=True, iat=now, exp=now + 120)
+        token = jwt.encode(payload, self.key, algorithm="RS256", headers={"kid": "test"})
+        response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 401)
+        decode_records = [r for r in records if getattr(r, "stage", None) == "jwt-decode"]
+        self.assertTrue(any(getattr(r, "reason", None) == "MissingRequiredClaimError" for r in decode_records))
+        self.assertNoSensitiveInLogs(records, token)
+
+    def test_missing_challenge_cookie_returns_401_with_sanitized_log(self):
+        nonce = self.challenge()
+        token = self._issue_token(nonce)
+        self.client.cookies.delete(CHALLENGE)
+        response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 401)
+        challenge_records = [r for r in records if getattr(r, "stage", None) == "challenge"]
+        self.assertTrue(any(getattr(r, "outcome", None) == "missing-cookie" for r in challenge_records))
+        self.assertNoSensitiveInLogs(records, token, nonce)
+
+    def test_unconsumed_challenge_returns_401_with_sanitized_log(self):
+        nonce = self.challenge()
+        token = self._issue_token("different-nonce")
+        response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 401)
+        challenge_records = [r for r in records if getattr(r, "stage", None) == "challenge"]
+        self.assertTrue(any(getattr(r, "outcome", None) == "not-consumed" for r in challenge_records))
+        self.assertNoSensitiveInLogs(records, token, "different-nonce")
+
+    def test_successful_google_login_emits_created_session_without_secrets(self):
+        nonce = self.challenge()
+        token = self._issue_token(nonce)
+        response, records = self._post_credential(token)
+        self.assertEqual(response.status_code, 200, response.text)
+        session_records = [r for r in records if getattr(r, "stage", None) == "session"]
+        self.assertEqual(len(session_records), 1)
+        self.assertEqual(session_records[0].outcome, "created")
+        self.assertTrue(session_records[0].correlation_id)
+        self.assertNoSensitiveInLogs(records, token, nonce)
+        # The newly created session is immediately addressable.
+        session = self.client.get("/api/v1/auth/session")
+        self.assertEqual(session.status_code, 200)
