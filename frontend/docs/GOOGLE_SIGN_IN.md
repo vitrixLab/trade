@@ -1,10 +1,10 @@
 # Google sign-in setup
 
-The `/login` route and Google sign-in UI are already integrated with the account and workspace flow. This implementation uses Google Identity Services **ID tokens**, not the authorization-code popup flow from the downstream branch.
+The production sign-in implementation uses Google Identity Services (GIS) **ID tokens**. It is not an OAuth authorization-code redirect flow.
 
 ## Configuration
 
-Set these variables in the backend deployment environment. The Google OAuth Web Client ID must match the client configured in Google Cloud Console. If you downloaded the OAuth credentials JSON, open the **Web application** client file and copy its `client_id` value into `GOOGLE_CLIENT_ID`. Do not upload or commit the JSON file. This ID-token sign-in flow does not need the JSON's `client_secret`, and no Google API key is required.
+Set these variables in the backend deployment environment. The Google OAuth Web Client ID must match the client configured in Google Cloud Console. This ID-token flow does not use the OAuth client's `client_secret` or a Google API key.
 
 ### Development
 
@@ -22,16 +22,16 @@ AUTH_FRONTEND_ORIGIN=https://trade-coral-ten.vercel.app
 CORS_ORIGINS=["https://trade-coral-ten.vercel.app"]
 ```
 
-`AUTH_FRONTEND_ORIGIN` must be the exact canonical frontend origin for that deployment; the backend rejects sign-in requests from any other origin. Keep development and production environments separate: the development backend allows localhost, while production allows only the production frontend. If one backend intentionally serves multiple frontends, list each exact trusted origin in `CORS_ORIGINS`, but keep `AUTH_FRONTEND_ORIGIN` set to the single origin used for authentication. Never use wildcard origins with credentialed CORS.
+`AUTH_FRONTEND_ORIGIN` must be the exact canonical frontend origin for that deployment. Keep development and production environments separate. Never use wildcard origins with credentialed CORS.
 
 In Google Cloud Console:
 
 1. Create or select an OAuth 2.0 Client ID of type **Web application**.
-2. Add `http://localhost:3000` and your production frontend origin under **Authorized JavaScript origins**.
-3. Copy the JSON `client_id` into `GOOGLE_CLIENT_ID`. You may use separate Web application OAuth clients for development and production; configure each environment with its matching client ID.
-4. Do not put a Google client secret in frontend variables or commit the credentials JSON to the repository. This sign-in flow uses the public client ID only; it does not consume the JSON client secret or an API key.
+2. Add the development and production frontend origins under **Authorized JavaScript origins**.
+3. Copy the matching `client_id` into each backend environment's `GOOGLE_CLIENT_ID`.
+4. Do not expose or commit the OAuth credentials JSON or client secret.
 
-## Existing sign-in flow
+## Existing production sign-in flow
 
 1. The frontend requests a one-time nonce challenge from `POST /api/v1/auth/google/challenge`.
 2. Google Identity Services returns a signed Google ID credential.
@@ -41,18 +41,16 @@ In Google Cloud Console:
 
 The backend performs token verification and session creation. The browser does not store a Google refresh token or client secret.
 
-## Important compatibility note
+**Do not replace this flow or change the request contract of `POST /api/v1/auth/google` as part of the callback-page work.** That endpoint currently accepts a Google ID token, not an authorization code.
 
-Do not replace `frontend/app/login/page.tsx`, `frontend/app/account/google-sign-in.tsx`, or `backend/app/api/v1/endpoints/account.py` with the downstream branch's authorization-code implementation without changing the backend contract and its tests. That branch posts an authorization code to `POST /api/v1/auth/google`, while this repository expects an ID token and uses a separate nonce-challenge endpoint.
+## Experimental redirect callback page (not authentication)
+
+`/login/callback` is a frontend-only prototype that displays the presence of an OAuth authorization response or a provider error. It does not initiate an OAuth request, validate the returned `state`, perform a code exchange, validate tokens, or create an application session. A displayed authorization code is **not** proof that the user is authenticated.
+
+This prototype does not require a production redirect URI or a `GOOGLE_CLIENT_SECRET`. Do not change production Google Cloud Console redirect settings or backend secrets based solely on this page.
+
+A future authorization-code implementation must be separately designed and reviewed. At minimum it needs a backend-owned, session-bound, single-use OAuth state; PKCE; a server-side code exchange with strict redirect-URI and client validation; token/claim validation; replay and expiry protection; and issuance through the existing application session mechanism. It must use a distinct backend contract rather than sending an authorization code to the existing ID-token endpoint.
 
 ## Verification
 
-The frontend end-to-end account tests cover Google sign-in, initial workspace setup, session handling, and logout. After configuring the backend client ID and frontend origin, run the repository's frontend checks and account E2E tests against the configured backend.
-
-## Redirect callback page (frontend only)
-
-`/login/callback` is the redirect target for an OAuth authorization-code flow: Google sends the browser back to `/login/callback?code=…&state=…` (or `?error=…`) and the page renders the outcome.
-
-The code exchange is not wired up yet: the page stops after rendering the response. Completing sign-in needs a backend endpoint that exchanges the code (and a `GOOGLE_CLIENT_SECRET`), then starts the session the same way `POST /api/v1/auth/google` does today. The request that sends the browser to Google is not part of this page yet either.
-
-Register `<frontend origin>/login/callback` as an **Authorized redirect URI** on the OAuth client in Google Cloud Console.
+Run the frontend lint, production build, and Playwright account/callback tests. The callback tests verify display behavior only; they do not establish that an OAuth redirect flow is implemented or secure.

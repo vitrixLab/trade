@@ -72,7 +72,7 @@ test("private deep links require a session and public responses omit private bri
 
 test("the local admin logs in without Google and returns to the same owned workspace", async ({ page }) => {
   await page.goto("/approvals");
-  const form = page.getByRole("form", { name: "Log in to your account" });
+  const form = page.getByRole("form", { name: "Local test account" });
   const login = form.getByRole("button", { name: "Sign in to test workspace" });
   await form.getByLabel("Username").fill("admin");
   await form.getByLabel("Password").fill("wrong");
