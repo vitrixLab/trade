@@ -77,3 +77,24 @@ jobs:
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:integration
+
+
+  package-pythonanywhere:
+    name: Package PythonAnywhere backend
+    needs: backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build deployable backend ZIP
+        run: |
+          zip -r trade-backend.zip backend \
+            -x 'backend/.venv/*' '*/__pycache__/*' '*.pyc' 'backend/.env'
+          sha256sum trade-backend.zip | tee trade-backend.zip.sha256
+      - uses: actions/upload-artifact@v6
+        with:
+          name: pythonanywhere-backend-${{ github.sha }}
+          path: |
+            trade-backend.zip
+            trade-backend.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
