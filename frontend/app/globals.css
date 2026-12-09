@@ -676,3 +676,7 @@ h1 em {
   .masthead-inner { flex-wrap: wrap; gap: 0 16px; padding-block: 10px; }
   .masthead nav { flex-wrap: wrap; }
 }
+
+
+/* Account identity and first-workspace onboarding */
+.account-identity{display:grid;justify-items:start;gap:7px;max-width:33rem;margin-block:22px 18px;padding:17px 19px;border:1px solid var(--line);border-left:3px solid var(--green);border-radius:5px;background:#f1f2eb}.account-identity__state{color:var(--green);font-size:11px;font-weight:700;letter-spacing:.075em;text-transform:uppercase}.account-identity>strong{overflow-wrap:anywhere;font-size:15px;font-weight:650}.account-identity>p{margin:0;max-width:52ch;color:var(--muted);font-size:13px;line-height:1.55}.account-onboarding-form{margin-top:18px}.account-onboarding-form h2{margin-bottom:0}.account-onboarding-form>p{margin:2px 0 10px;color:var(--muted);font-size:13px;line-height:1.5}
