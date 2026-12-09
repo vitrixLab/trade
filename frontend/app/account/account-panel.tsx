@@ -123,8 +123,19 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       {busy && <p role="status">Signing you in…</p>}
     </>}
     {account && <>
-      <p className="intro">Signed in as <strong>{account.email}</strong></p>
-      {account.display_name === null ? <form className="account-card account-form" onSubmit={complete}>
+      <section className={`account-identity ${account.display_name === null ? "account-identity--setup" : "account-identity--ready"}`}
+        aria-label="Account status">
+        <span className="account-identity__state">
+          {account.display_name === null ? "Google account connected · Setup required" : "Workspace active"}
+        </span>
+        <strong>{account.email}</strong>
+        <p>{account.display_name === null
+          ? "Google sign-in is complete. Create your profile and workspace to finish setting up Trade Analysis."
+          : "You are signed in and your workspace is ready."}</p>
+      </section>
+      {account.display_name === null ? <form className="account-card account-form account-onboarding-form" onSubmit={complete}>
+        <h2>Create your workspace</h2>
+        <p>Choose the name shown on your account and give your research workspace a name.</p>
         <label htmlFor="display-name">Your name</label>
         <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" />
         <label htmlFor="workspace-name">Workspace name</label>
