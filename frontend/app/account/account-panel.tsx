@@ -105,8 +105,8 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       <button className="quiet-link" onClick={() => window.location.reload()}>Retry</button>
     </div>}
     {view.kind === "guest" && <>
-      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Log in to your account">
-        <h2>Log in to your account</h2>
+      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
+        <h2>Local development test account</h2>
         <label htmlFor="test-username">Username</label>
         <input id="test-username" name="username" autoComplete="username" required />
         <label htmlFor="test-password">Password</label>

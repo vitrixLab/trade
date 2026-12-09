@@ -20,9 +20,9 @@ export default async function GoogleCallbackPage({ searchParams }: {
       <p role="alert">{message}</p>
       <Link className="quiet-link" href="/login">Try signing in again</Link>
     </div> : params.code ? <section className="account-card" aria-label="Google callback">
-      <h2>Google sign-in received</h2>
-      <p>Google returned a one-time authorization code for this browser.</p>
-      <p>The server-side code exchange is the next step, so sign-in is not completed yet.</p>
+      <h2>Google authorization response received</h2>
+      <p>Google returned an authorization response to this browser.</p>
+      <p>This page does not validate OAuth state, exchange an authorization code, or create an application session. You are not signed in.</p>
       <Link className="quiet-link" href="/login">Back to sign in</Link>
     </section> : <div className="account-feedback">
       <p role="alert">No Google sign-in response was found in this link.</p>
