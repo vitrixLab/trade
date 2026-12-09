@@ -18,7 +18,7 @@ export default async function GoogleCallbackPage({ searchParams }: {
     <h1>Finishing sign-in</h1>
     {message ? <div className="account-feedback">
       <p role="alert">{message}</p>
-      <Link className="quiet-link" href="/login/google">Try Google sign-in again</Link>
+      <Link className="quiet-link" href="/login">Try signing in again</Link>
     </div> : params.code ? <section className="account-card" aria-label="Google callback">
       <h2>Google sign-in received</h2>
       <p>Google returned a one-time authorization code for this browser.</p>
@@ -26,7 +26,7 @@ export default async function GoogleCallbackPage({ searchParams }: {
       <Link className="quiet-link" href="/login">Back to sign in</Link>
     </section> : <div className="account-feedback">
       <p role="alert">No Google sign-in response was found in this link.</p>
-      <Link className="quiet-link" href="/login/google">Start Google sign-in</Link>
+      <Link className="quiet-link" href="/login">Back to sign in</Link>
     </div>}
   </main></>;
 }

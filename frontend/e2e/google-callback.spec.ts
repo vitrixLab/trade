@@ -1,15 +1,9 @@
 import { test, expect } from "@playwright/test";
 
-test("the redirect sign-in page offers the Google button", async ({ page }) => {
-  await page.goto("/login/google");
-  await expect(page.getByRole("heading", { name: "Sign in to Trade Analysis" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
-});
-
 test("the callback reports a cancelled Google sign-in", async ({ page }) => {
   await page.goto("/login/callback?error=access_denied");
   await expect(page.getByRole("alert")).toContainText("cancelled Google sign-in");
-  await expect(page.getByRole("link", { name: "Try Google sign-in again" })).toHaveAttribute("href", "/login/google");
+  await expect(page.getByRole("link", { name: "Try signing in again" })).toHaveAttribute("href", "/login");
 });
 
 test("the callback acknowledges the returned authorization code", async ({ page }) => {

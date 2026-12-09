@@ -49,20 +49,10 @@ Do not replace `frontend/app/login/page.tsx`, `frontend/app/account/google-sign-
 
 The frontend end-to-end account tests cover Google sign-in, initial workspace setup, session handling, and logout. After configuring the backend client ID and frontend origin, run the repository's frontend checks and account E2E tests against the configured backend.
 
-## Redirect callback pages (frontend only)
+## Redirect callback page (frontend only)
 
-`/login/google` and `/login/callback` are an alternative to the Google Identity Services button. They use the OAuth authorization-code redirect instead of the in-page ID-token callback:
+`/login/callback` is the redirect target for an OAuth authorization-code flow: Google sends the browser back to `/login/callback?code=…&state=…` (or `?error=…`) and the page renders the outcome.
 
-1. `/login/google` builds the Google authorization URL and stores a random `state` in `sessionStorage`.
-2. Google redirects back to `/login/callback?code=…&state=…`.
-3. The callback page checks `state` and shows the outcome.
+The code exchange is not wired up yet: the page stops after rendering the response. Completing sign-in needs a backend endpoint that exchanges the code (and a `GOOGLE_CLIENT_SECRET`), then starts the session the same way `POST /api/v1/auth/google` does today. The request that sends the browser to Google is not part of this page yet either.
 
-The code exchange is not wired up yet: the callback page stops after validating the response. Completing it needs a backend endpoint that exchanges the code (and a `GOOGLE_CLIENT_SECRET`), then starts the session the same way `POST /api/v1/auth/google` does today.
-
-Configuration:
-
-```dotenv
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-oauth-web-client-id
-```
-
-Add `<frontend origin>/login/callback` to the OAuth client's **Authorized redirect URIs** in Google Cloud Console. The ID-token button only needs the JavaScript origins; the redirect pages also need this redirect URI.
+Register `<frontend origin>/login/callback` as an **Authorized redirect URI** on the OAuth client in Google Cloud Console.
