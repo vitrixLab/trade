@@ -126,12 +126,13 @@ class TrendFollowingSignal:
         suggested_plan = None
         if side in ("BUY", "SELL"):
             quantity = 100  # illustrative; human must adjust
-            costs = cost_model.compute_costs(current_price * quantity, is_buy=(side == "BUY"))
+            price = f"{current_price:.2f}"
+            costs = cost_model.compute_costs(float(price) * quantity, is_buy=(side == "BUY"))
             suggested_plan = {
                 "instrument_id": instrument_id,
                 "side": side,
                 "quantity": quantity,
-                "price": f"{current_price:.2f}",
+                "price": price,
                 "timestamp": timestamp,
                 "thesis": reasoning,
                 "evidence": "Moving average crossover; cost model applied",
@@ -236,12 +237,13 @@ class MeanReversionSignal:
         suggested_plan = None
         if side in ("BUY", "SELL"):
             quantity = 100  # illustrative; human must adjust
-            costs = cost_model.compute_costs(current_price * quantity, is_buy=(side == "BUY"))
+            price = f"{current_price:.2f}"
+            costs = cost_model.compute_costs(float(price) * quantity, is_buy=(side == "BUY"))
             suggested_plan = {
                 "instrument_id": instrument_id,
                 "side": side,
                 "quantity": quantity,
-                "price": f"{current_price:.2f}",
+                "price": price,
                 "timestamp": timestamp,
                 "thesis": reasoning,
                 "evidence": f"Z-score {z_score:.2f}; rolling mean {mean:.2f}; cost model applied",
