@@ -1,11 +1,13 @@
 import io
 import json
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event
@@ -213,6 +215,58 @@ class MarketDataTest(unittest.TestCase):
         self.assertEqual([row["value"] for row in before], ["2500"])
         self.assertEqual(after, before)
         self.assertEqual([row["value"] for row in next_result], ["2600"])
+
+    def test_replay_rejects_edited_snapshot_fields_in_api_and_cli(self):
+        symbol = "XAUUSD"
+        observed = "2025-01-03T00:00:00.000100Z"
+        payload = {"symbol": "XAU", "currency": "USD", "price": "2500", "updatedAt": observed}
+        self.collect_at(symbol, payload, "2025-01-03T00:00:00.000200Z")
+        original = self.capture_at("2025-01-03T00:00:01.000100Z")
+        self.collect_at(symbol, dict(payload, price="2600"), "2025-01-03T00:00:00.000300Z")
+        fresh = self.capture_at("2025-01-03T00:00:01.000200Z")
+        self.assertEqual((original.publication_id, fresh.publication_id), (1, 2))
+        self.assertNotEqual(original.snapshot_id, fresh.snapshot_id)
+
+        exported = self.directory / "decision.json"
+
+        def run_cli(decision, cutoff):
+            exported.write_text(json.dumps(asdict(decision)), encoding="utf-8")
+            return subprocess.run(
+                [sys.executable, "-m", "backend.app.market_data", "--directory", str(self.directory),
+                 "history", symbol, "--as-of", cutoff, "--decision-snapshot", str(exported), "--limit", "1"],
+                cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=10,
+            )
+
+        for decision, price in ((original, "2500"), (fresh, "2600")):
+            result = run_cli(decision, decision.decision_at)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([row["value"] for row in json.loads(result.stdout)], [price])
+
+        for field, value, message in (
+            ("publication_id", fresh.publication_id, "does not match"),
+            ("publication_id", True, "Invalid decision snapshot fields"),
+            ("decision_at", fresh.decision_at, "does not match"),
+            ("archive_id", "different-archive", "does not match"),
+            ("snapshot_id", fresh.snapshot_id, "does not match"),
+            ("snapshot_id", "unknown-snapshot", "No capture receipt"),
+        ):
+            with self.subTest(field=field, value=value):
+                changed = replace(original, **{field: value})
+                # Supplying a matching --as-of still cannot legitimize an edited time.
+                cutoff = changed.decision_at
+                with self.read_only() as reader, self.assertRaisesRegex(ValueError, message):
+                    market.history_as_of(reader, symbol, 1, datetime.fromisoformat(cutoff), decision=changed)
+                result = run_cli(changed, cutoff)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertIn(message, result.stderr)
+                self.assertEqual(result.stdout, "")
+
+        # A JSON export cannot replace the corresponding archive-owned receipt.
+        receipts = self.directory / "observations.decisions.sqlite"
+        receipts.rename(self.directory / "saved-receipts.sqlite")
+        result = run_cli(original, original.decision_at)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("receipt store is unavailable", result.stderr)
 
     def test_separate_cutoffs_filter_before_limit_and_vintage_selection(self):
         symbol = "XAUUSD"

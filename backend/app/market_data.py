@@ -15,6 +15,7 @@ import time
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 
 FEEDS = {
@@ -31,6 +32,7 @@ class ReplayDecision:
     archive_id: str
     decision_at: str
     publication_id: int
+    snapshot_id: str
 
 
 def utc(value, *, validate_future=True):
@@ -153,13 +155,58 @@ def replay_frontier(db):
     return tuple(row)
 
 
+def decision_receipt_path(db):
+    archive = db.execute("SELECT file FROM pragma_database_list WHERE name = 'main'").fetchone()[0]
+    if not archive:
+        raise ValueError("Decision capture receipts require a file-backed archive")
+    return Path(archive).with_suffix(".decisions.sqlite")
+
+
 def capture_replay_decision(db):
-    """Capture the committed publications seen by a live decision."""
+    """Capture the live publication boundary and persist its original receipt."""
     if db.in_transaction:
         raise ValueError("Capture the decision on a connection without an active transaction")
     archive_id, publication_id = replay_frontier(db)
     decision_at = utc(datetime.now(timezone.utc), validate_future=False)
-    return ReplayDecision(archive_id, decision_at, publication_id)
+    decision = ReplayDecision(archive_id, decision_at, publication_id, uuid4().hex)
+    # The receipt is independent of the archive writer's lock. A decision can
+    # record what a read-only connection saw while a publication is pending.
+    try:
+        with closing(sqlite3.connect(decision_receipt_path(db), timeout=30)) as receipts, receipts:
+            receipts.execute("""
+                CREATE TABLE IF NOT EXISTS decision_receipts (
+                    snapshot_id TEXT PRIMARY KEY NOT NULL,
+                    archive_id TEXT NOT NULL,
+                    decision_at TEXT NOT NULL,
+                    publication_id INTEGER NOT NULL CHECK (publication_id >= 0)
+                )
+            """)
+            receipts.execute("""
+                INSERT INTO decision_receipts (snapshot_id, archive_id, decision_at, publication_id)
+                VALUES (?, ?, ?, ?)
+            """, (decision.snapshot_id, archive_id, decision_at, publication_id))
+    except sqlite3.Error as exc:
+        raise ValueError("Could not record the decision capture receipt") from exc
+    return decision
+
+
+def verify_decision_receipt(db, decision):
+    text_fields = (decision.snapshot_id, decision.archive_id, decision.decision_at)
+    if type(decision.publication_id) is not int or any(type(value) is not str for value in text_fields):
+        raise ValueError("Invalid decision snapshot fields")
+    receipt_uri = decision_receipt_path(db).resolve().as_uri() + "?mode=ro"
+    try:
+        with closing(sqlite3.connect(receipt_uri, uri=True)) as receipts:
+            recorded = receipts.execute("""
+                SELECT archive_id, decision_at, publication_id
+                FROM decision_receipts WHERE snapshot_id = ?
+            """, (decision.snapshot_id,)).fetchone()
+    except sqlite3.Error as exc:
+        raise ValueError("Decision capture receipt store is unavailable") from exc
+    if recorded is None:
+        raise ValueError("No capture receipt for this decision snapshot")
+    if recorded != (decision.archive_id, decision.decision_at, decision.publication_id):
+        raise ValueError("Decision snapshot does not match the original capture receipt")
 
 
 def history_as_of(db, symbol, limit, as_of, *, decision=None, feature_close=None):
@@ -173,12 +220,13 @@ def history_as_of(db, symbol, limit, as_of, *, decision=None, feature_close=None
     as_of, feature_close = (moment.astimezone(timezone.utc) for moment in (as_of, feature_close))
     if feature_close > as_of:
         raise ValueError("Feature close cannot follow the decision cutoff")
+    verify_decision_receipt(db, decision)
     if decision.decision_at != utc(as_of, validate_future=False):
         raise ValueError("Decision cutoff must match the captured decision")
     archive_id, current_publication_id = replay_frontier(db)
     if decision.archive_id != archive_id:
         raise ValueError("Captured decision belongs to a different archive")
-    if type(decision.publication_id) is not int or not 0 <= decision.publication_id <= current_publication_id:
+    if not 0 <= decision.publication_id <= current_publication_id:
         raise ValueError("Captured publication boundary is unavailable in this archive")
     cutoff = utc(as_of, validate_future=False).removesuffix("Z")
     event_cutoff = (feature_close.date().isoformat() if symbol == "EURUSD"
