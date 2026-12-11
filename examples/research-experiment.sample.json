@@ -1,0 +1,91 @@
+{
+  "schema_version": "1.0.0",
+  "experiment_id": "usgold-synthetic-paper-replay",
+  "run_id": "usgold-synthetic-paper-replay-example",
+  "code_commit": "6e6821c2b5154b82999fd5df190537bc7fca944e",
+  "datasets": [
+    {
+      "dataset_id": "usgold-synthetic-paper",
+      "version": "6e6821c2b5154b82999fd5df190537bc7fca944e",
+      "provider": "synthetic-paper",
+      "entitlement": "Repository-authored synthetic fixtures; no market-data feed was accessed.",
+      "artifacts": [
+        {
+          "path": "examples/usgold-entry.sample.json",
+          "sha256": "1f5c71836b61118c43bafd7c399ab3725585593c928a524a1c1b17a257319068"
+        },
+        {
+          "path": "examples/usgold-paper.sample.json",
+          "sha256": "6b8a9413dd4c0e950169d960544e7dcda1155a3d0b5803c97edd99cc8076f5d2"
+        }
+      ],
+      "retrieved_at": null,
+      "observation_window": {
+        "start": "2026-12-04T01:01:00Z",
+        "end": "2026-12-04T01:04:00Z"
+      },
+      "event_time_cutoff": "2026-12-04T01:04:00Z",
+      "availability_cutoff": null
+    }
+  ],
+  "strategy": {
+    "id": "GOLD_AI_v1",
+    "version": "6e6821c2b5154b82999fd5df190537bc7fca944e",
+    "specification": "docs/DIRECTIVE-002.md",
+    "parameters": {
+      "risk_pct": 2,
+      "max_quote_age_seconds": 5
+    },
+    "sizing": "Whole troy ounces limited by the pinned scenario's risk, cash and maximum order size.",
+    "benchmark": "None. This example exercises an offline execution scenario."
+  },
+  "universe": {
+    "instrument_ids": ["USGOLD"],
+    "eligibility_rule": "Use the one synthetic USGOLD contract in the pinned scenario."
+  },
+  "splits": [],
+  "execution": {
+    "command": [
+      "python", "-m", "backend.app.gold_paper",
+      "examples/usgold-entry.sample.json", "examples/usgold-paper.sample.json"
+    ],
+    "working_directory": ".",
+    "settings": {
+      "mode": "offline",
+      "account_and_policy": "examples/usgold-paper.sample.json",
+      "fill_timing": "Evaluate the order at decision_at and fills on subsequent scenario quotes."
+    },
+    "random_seed": null,
+    "cost_assumptions": {
+      "spread": "Use the scenario's bid and ask.",
+      "commissions": "Combined round-trip fees of USD 2.00 plus USD 0.30 per filled ounce.",
+      "slippage": "Zero additional stop slippage. Stops can fill at the gapped bid.",
+      "financing_borrow": "Not modeled in this scenario.",
+      "roll": "Not applicable to this scenario.",
+      "market_impact": "Not modeled. Available quote size caps each fill."
+    }
+  },
+  "environment": {
+    "platform": "Windows 10 build 19041 (x86-64)",
+    "runtimes": { "python": "3.12.5" },
+    "dependencies": {
+      "attrs": "26.1.0",
+      "jsonschema": "4.25.1",
+      "jsonschema-specifications": "2025.9.1",
+      "referencing": "0.37.0",
+      "rfc3339-validator": "0.1.4",
+      "rpds-py": "2026.9.1",
+      "six": "1.17.0",
+      "typing-extensions": "4.16.0"
+    }
+  },
+  "status": "planned",
+  "outputs": [{ "path": "research-output/usgold-synthetic-paper.json" }],
+  "metrics": {},
+  "validation": {
+    "status": "not_reviewed",
+    "reviewer": null,
+    "evidence": []
+  },
+  "notes": "Synthetic replay template. There is no external retrieval, historical availability cutoff or train/validation/test split. Capture the runner's stdout at the listed output path."
+}

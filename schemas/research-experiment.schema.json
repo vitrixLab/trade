@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.org/schemas/research-experiment.schema.json",
+  "title": "Research experiment run manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version", "experiment_id", "run_id", "code_commit", "datasets",
+    "strategy", "universe", "splits", "execution", "environment", "status",
+    "outputs", "metrics", "validation"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "experiment_id": { "$ref": "#/$defs/text" },
+    "run_id": { "$ref": "#/$defs/text" },
+    "code_commit": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
+    "datasets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/dataset" }
+    },
+    "strategy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "specification", "parameters", "sizing", "benchmark"],
+      "properties": {
+        "id": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" },
+        "specification": { "$ref": "#/$defs/text" },
+        "parameters": { "type": "object" },
+        "sizing": { "$ref": "#/$defs/text" },
+        "benchmark": { "$ref": "#/$defs/text" }
+      }
+    },
+    "universe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["instrument_ids", "eligibility_rule"],
+      "properties": {
+        "instrument_ids": { "$ref": "#/$defs/strings", "minItems": 1 },
+        "eligibility_rule": { "$ref": "#/$defs/text" }
+      }
+    },
+    "splits": {
+      "type": "array",
+      "description": "Chronological folds. Empty when no training or holdout evaluation applies.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["train", "validation", "test"],
+        "properties": {
+          "train": { "$ref": "#/$defs/window" },
+          "validation": { "anyOf": [{ "$ref": "#/$defs/window" }, { "type": "null" }] },
+          "test": { "$ref": "#/$defs/window" }
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "working_directory", "settings", "random_seed", "cost_assumptions"],
+      "properties": {
+        "command": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "prefixItems": [{ "$ref": "#/$defs/text" }],
+          "description": "Executable and arguments as passed to the runner."
+        },
+        "working_directory": { "$ref": "#/$defs/text" },
+        "settings": { "type": "object" },
+        "random_seed": { "type": ["integer", "null"] },
+        "cost_assumptions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["spread", "commissions", "slippage", "financing_borrow", "roll", "market_impact"],
+          "properties": {
+            "spread": { "$ref": "#/$defs/text" },
+            "commissions": { "$ref": "#/$defs/text" },
+            "slippage": { "$ref": "#/$defs/text" },
+            "financing_borrow": { "$ref": "#/$defs/text" },
+            "roll": { "$ref": "#/$defs/text" },
+            "market_impact": { "$ref": "#/$defs/text" },
+            "other_fees": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "runtimes", "dependencies"],
+      "properties": {
+        "platform": { "$ref": "#/$defs/text" },
+        "runtimes": { "$ref": "#/$defs/versions", "minProperties": 1 },
+        "dependencies": { "$ref": "#/$defs/versions" }
+      }
+    },
+    "status": { "enum": ["planned", "succeeded", "failed"] },
+    "started_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "finished_at": { "$ref": "common.schema.json#/$defs/timestamp" },
+    "outputs": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": { "type": ["number", "string", "null"] }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reviewer", "evidence"],
+      "properties": {
+        "status": { "enum": ["not_reviewed", "passed", "failed"] },
+        "reviewer": { "anyOf": [{ "$ref": "#/$defs/text" }, { "type": "null" }] },
+        "evidence": { "$ref": "#/$defs/strings" },
+        "notes": { "$ref": "#/$defs/text" }
+      },
+      "if": { "properties": { "status": { "enum": ["passed", "failed"] } } },
+      "then": {
+        "properties": {
+          "reviewer": { "$ref": "#/$defs/text" },
+          "evidence": { "minItems": 1 }
+        }
+      }
+    },
+    "notes": { "$ref": "#/$defs/text" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "enum": ["succeeded", "failed"] } } },
+      "then": { "required": ["started_at", "finished_at"] }
+    },
+    {
+      "if": { "properties": { "status": { "const": "succeeded" } } },
+      "then": {
+        "properties": {
+          "outputs": { "minItems": 1, "items": { "required": ["sha256"] } }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "planned" } } },
+      "then": {
+        "properties": {
+          "started_at": false,
+          "finished_at": false,
+          "metrics": { "maxProperties": 0 },
+          "validation": { "properties": { "status": { "const": "not_reviewed" } } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "text": { "type": "string", "minLength": 1 },
+    "strings": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/text" }
+    },
+    "versions": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } },
+    "nullable_timestamp": {
+      "anyOf": [{ "$ref": "common.schema.json#/$defs/timestamp" }, { "type": "null" }]
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "end": { "$ref": "common.schema.json#/$defs/timestamp" }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "$ref": "#/$defs/text" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset_id", "version", "provider", "entitlement", "artifacts",
+        "retrieved_at", "observation_window", "event_time_cutoff", "availability_cutoff"
+      ],
+      "properties": {
+        "dataset_id": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" },
+        "provider": { "$ref": "#/$defs/text" },
+        "entitlement": { "$ref": "#/$defs/text" },
+        "artifacts": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/artifact", "required": ["sha256"] }
+        },
+        "retrieved_at": { "$ref": "#/$defs/nullable_timestamp" },
+        "observation_window": { "$ref": "#/$defs/window" },
+        "event_time_cutoff": { "$ref": "common.schema.json#/$defs/timestamp" },
+        "availability_cutoff": { "$ref": "#/$defs/nullable_timestamp" }
+      }
+    }
+  }
+}
