@@ -3,7 +3,8 @@
 **As of:** <YYYY-MM-DD> <HH:MM> <Timezone> (UTC±HH:MM)  
 **Status:** <user_reported / verified / unverified>  
 **Instrument label:** <SYMBOL> (issuer, ticker and venue require authoritative verification)  
-**Currency:** <CCY>
+**Currency:** <CCY>  
+**Illustrative-data note:** Sample values are user-reported placeholders, not independently broker-verified. Reconcile against broker contract notes before use.
 
 ## Executed activity since prior snapshot
 
