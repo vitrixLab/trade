@@ -115,6 +115,32 @@ def history(db, symbol, limit):
     """, (symbol, limit))]
 
 
+def history_as_of(db, symbol, limit, as_of):
+    """Replay stored quote responses through an inclusive, offset-aware cutoff."""
+    if as_of.utcoffset() is None:
+        raise ValueError("Include a UTC offset for the historical cutoff")
+    as_of = as_of.astimezone(timezone.utc)
+    cutoff = as_of.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    event_cutoff = as_of.date().isoformat() if symbol == "EURUSD" else cutoff
+    latest = {}
+    # The deduplicated observations and last_seen rows do not retain every
+    # revision transition, so replay each successful archived response.
+    for retrieval_id, provider, url, retrieved, payload in db.execute("""
+        SELECT id, provider, url, retrieved_at, payload FROM retrievals
+        WHERE symbol = ? AND retrieved_at <= ? AND status IN ('saved', 'unchanged')
+        ORDER BY retrieved_at, id
+    """, (symbol, cutoff)):
+        observed, source_id, value = normalize(symbol, json.loads(payload, parse_float=Decimal))
+        if observed <= event_cutoff:
+            latest[(provider, observed, source_id)] = (retrieval_id, dict(
+                observedAt=observed, value=value, provider=provider, retrievedAt=retrieved, url=url,
+            ))
+    ordered = sorted(latest.values(), key=lambda item: (
+        item[1]["observedAt"], item[1]["retrievedAt"], item[0]
+    ), reverse=True)
+    return [record for _, record in ordered[:limit]]
+
+
 def read_snapshot(directory):
     """Read the representation published for the public collection endpoint."""
     snapshot = json.loads((directory / "latest.json").read_bytes())
@@ -259,6 +285,7 @@ def main():
     read = commands.add_parser("history", help="Read previously saved observations, newest first")
     read.add_argument("symbol", choices=FEEDS)
     read.add_argument("--limit", type=int, default=20)
+    read.add_argument("--as-of", metavar="TIMESTAMP", help="Replay observations known by this offset-aware cutoff")
     bars = commands.add_parser("bars", help="Backfill closed Binance.US OHLCV candles between UTC boundaries")
     bars.add_argument("symbol", choices=("BTCUSD", "ETHUSD"))
     bars.add_argument("interval")
@@ -285,6 +312,17 @@ def main():
             return 130
     if not 1 <= args.limit <= 10000:
         parser.error("--limit must be between 1 and 10000")
+    if args.as_of is not None:
+        try:
+            cutoff = datetime.fromisoformat(args.as_of.replace("Z", "+00:00"))
+            if cutoff.utcoffset() is None:
+                raise ValueError
+        except ValueError:
+            parser.error("--as-of must be a timestamp with a UTC offset")
+        uri = (args.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            print(json.dumps(history_as_of(db, args.symbol, args.limit, cutoff), indent=2))
+        return 0
     with closing(connect(args.directory)) as db:
         print(json.dumps(history(db, args.symbol, args.limit), indent=2))
     return 0

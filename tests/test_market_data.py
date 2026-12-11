@@ -3,6 +3,8 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing, redirect_stdout
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -32,9 +34,49 @@ class MarketDataTest(unittest.TestCase):
         self.assertEqual(eur["observation"]["value"], "1.1234")
         self.assertEqual(eur["observation"]["observedAt"], "2025-01-02")
         self.assertEqual(self.fetch(["XAUUSD"], [])[0]["status"], "empty")
-        with sqlite3.connect(self.directory / "observations.sqlite") as db:
+        with closing(sqlite3.connect(self.directory / "observations.sqlite")) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM observations").fetchone()[0], 2)
             self.assertEqual(db.execute("SELECT COUNT(payload) FROM retrievals").fetchone()[0], 6)
+
+    def test_as_of_reads_only_retrieved_revisions_including_a_reversion(self):
+        symbol = "EURUSD"
+        rate = {"base": "EUR", "quote": "USD", "date": "2025-01-02"}
+        snapshots = [
+            ("2025-01-02T12:00:00.000Z", dict(rate, rate="1.10")),
+            ("2025-01-02T12:10:00.000Z", dict(rate, rate="1.25")),
+            ("2025-01-02T12:12:00.000Z", dict(rate, rate="9.99", date="2025-01-03")),
+            ("2025-01-02T12:15:00.000Z", dict(rate, rate="1.10")),
+        ]
+        for retrieved, payload in snapshots:
+            raw = json.dumps(payload).encode()
+            with patch.object(market, "retrieve", return_value=(
+                symbol, retrieved, raw, market.normalize(symbol, payload), None,
+            )):
+                market.collect((symbol,), self.directory)
+        failed = (symbol, "2025-01-02T12:14:00.000Z", b"invalid", None, "invalid response")
+        with patch.object(market, "retrieve", return_value=failed):
+            market.collect((symbol,), self.directory)
+
+        with closing(market.connect(self.directory)) as db:
+            self.assertEqual(market.history(db, symbol, 1)[0]["value"], "9.99")
+            for cutoff, expected in (
+                ("2025-01-02T11:59:59.999Z", []),
+                ("2025-01-02T13:09:59.999+01:00", [("1.1", snapshots[0][0])]),
+                ("2025-01-02T12:10:00Z", [("1.25", snapshots[1][0])]),
+                ("2025-01-02T12:14:00Z", [("1.25", snapshots[1][0])]),
+                ("2025-01-02T12:15:00Z", [("1.1", snapshots[3][0])]),
+            ):
+                with self.subTest(cutoff=cutoff):
+                    rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(cutoff))
+                    self.assertEqual([(row["value"], row["retrievedAt"]) for row in rows], expected)
+            with self.assertRaisesRegex(ValueError, "UTC offset"):
+                market.history_as_of(db, symbol, 10, datetime(2025, 1, 2, 12))
+
+        cli_args = ["market_data", "--directory", str(self.directory), "history", symbol,
+                    "--as-of", "2025-01-02T12:10:00Z", "--limit", "1"]
+        with patch("sys.argv", cli_args), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(market.main(), 0)
+        self.assertEqual(json.loads(output.getvalue())[0]["value"], "1.25")
 
     def test_gold_quote_preserves_provider_timestamp_and_unit(self):
         gold = {"symbol": "XAU", "currency": "USD", "price": 2600.125, "updatedAt": "2025-01-02T14:00:00+02:00"}
@@ -43,6 +85,28 @@ class MarketDataTest(unittest.TestCase):
         self.assertEqual(gold_row["unit"], "USD per troy ounce")
         self.assertEqual(gold_row["observation"]["observedAt"], "2025-01-02T12:00:00.000Z")
         self.assertEqual(gold_row["observation"]["value"], "2600.125")
+
+    def test_as_of_intraday_requires_both_event_and_retrieval_before_cutoff(self):
+        symbol = "XAUUSD"
+        for observed, retrieved, price in (
+            ("11:59:00", "11:59:30", "2500"),
+            ("12:00:00", "12:00:00", "2501"),
+            ("11:59:45", "12:00:01", "2502"),
+            ("12:00:01", "12:00:00", "2503"),
+        ):
+            payload = {"symbol": "XAU", "currency": "USD", "price": price,
+                       "updatedAt": f"2025-01-02T{observed}Z"}
+            with patch.object(market, "retrieve", return_value=(
+                symbol, f"2025-01-02T{retrieved}.000Z", json.dumps(payload).encode(),
+                market.normalize(symbol, payload), None,
+            )):
+                market.collect((symbol,), self.directory)
+
+        cutoff = datetime.fromisoformat("2025-01-02T07:00:00-05:00")
+        with closing(market.connect(self.directory)) as db:
+            rows = market.history_as_of(db, symbol, 10, cutoff)
+            self.assertEqual([row["value"] for row in rows], ["2501", "2500"])
+            self.assertEqual(market.history_as_of(db, symbol, 1, cutoff), rows[:1])
 
     def test_closed_bars_are_idempotent_and_partial_bars_are_skipped(self):
         start = market.boundary_millis("2025-01-01")

@@ -55,6 +55,8 @@ The default collection runs once. Use `collect --every 60 XAUUSD BTCUSD ETHUSD` 
 
 The collector stores raw quote responses, retrieval outcomes, timestamps, and distinct observations in `data/market/observations.sqlite`. Each successful candle backfill reports the number retrieved and the number newly inserted. Candle queries use a half-open UTC time range and skip unfinished candles. Gold history starts with the first locally collected spot quote.
 
+For offline research, `python3 -m backend.app.market_data history EURUSD --as-of 2026-12-11T12:00:00Z --limit 10` reads the local archive without writing to it. The cutoff is inclusive and requires a UTC offset. The command uses only successful responses retrieved by the cutoff and excludes later observation timestamps or reference dates. It returns the latest observed revision of each eligible observation at that cutoff, including a value that reappeared after an intervening revision. The EUR/USD reference date remains a date rather than a release timestamp. This reconstructs what the local collector had retrieved. Provider publication time, observations never retrieved, historical instrument eligibility and delistings, and price adjustment policy require separate evidence. This option covers quote observations and does not read the candle backfill table.
+
 The frontend reads the atomic `latest.json` snapshot from the same directory at `GET /api/market/collection`. It checks for newly saved data once a minute while the panel is open. A failed retrieval leaves the last saved value visible with its original date and a failure label. For separate worker and frontend processes, point `MARKET_DATA_DIR` at the same persistent directory using an absolute path.
 
 ## Source quality hierarchy
