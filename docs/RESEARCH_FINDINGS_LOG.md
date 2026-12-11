@@ -9,7 +9,8 @@ This is the durable record of what the analysis found, why it matters, and wheth
 - **Recorded at (local and UTC):**
 - **Instrument / market scope:**
 - **Question investigated:**
-- **Finding type:** FACT / ESTIMATE / HYPOTHESIS / MODEL OUTPUT / UNKNOWN
+- **Finding type:** FACT / ESTIMATE / HYPOTHESIS / MODEL OUTPUT / ANALYSIS / UNKNOWN
+  - **ANALYSIS** means a reasoned interpretation or derivation from stated assumptions; it is not automatically an independently verified empirical fact.
 - **Executive finding:**
 - **Evidence and source references:**
 - **Data period / freshness:**
@@ -156,7 +157,7 @@ This is the durable record of what the analysis found, why it matters, and wheth
 - **Evidence and source references:** Derivation in docs/QUANT_TRADING_FULL_SWING_RESEARCH.md §3.2; market practice; §19 (claim #8)
 - **Data period / freshness:** N/A (theoretical result)
 - **Method:** Replication argument analysis
-- **results:** Drift term disappears from BSM PDE
+- **Results:** Drift term disappears from BSM PDE
 - **Limitations / confounders:** None for the theoretical result
 - **Alternative explanations:** None — derivation is unambiguous
 - **Confidence:** high — mathematically certain
