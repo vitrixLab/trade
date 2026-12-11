@@ -1,12 +1,16 @@
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import unittest
 
 from backend.app.walk_forward_inputs import evaluate, instant
 
 
-FIXTURE = Path(__file__).resolve().parents[1] / "examples" / "walk-forward-inputs.sample.json"
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "examples" / "walk-forward-inputs.sample.json"
 
 
 class WalkForwardInputsTest(unittest.TestCase):
@@ -71,3 +75,18 @@ class WalkForwardInputsTest(unittest.TestCase):
         self.fixture["splits"][0]["test"]["end"] = "2025-01-05T00:00:01Z"
         with self.assertRaisesRegex(ValueError, "across folds"):
             evaluate(self.fixture)
+
+    def test_cli_stdout_matches_the_manifest_and_archived_result(self):
+        manifest = json.loads((ROOT / "examples/walk-forward-inputs.manifest.json").read_text(encoding="utf-8"))
+        command = ["-m", "backend.app.walk_forward_inputs", "examples/walk-forward-inputs.sample.json"]
+        self.assertEqual(manifest["execution"]["command"], ["python", *command])
+        self.assertEqual(manifest["splits"], self.fixture["splits"])
+        source, = manifest["datasets"][0]["artifacts"]
+        # Git stores the example files with LF line endings.
+        fixture_bytes = FIXTURE.read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(hashlib.sha256(fixture_bytes).hexdigest(), source["sha256"])
+        result = subprocess.check_output([sys.executable, *command], cwd=ROOT)
+        artifact, = manifest["outputs"]
+        self.assertEqual(hashlib.sha256(result).hexdigest(), artifact["sha256"])
+        archived = (ROOT / artifact["path"]).read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(result, archived)

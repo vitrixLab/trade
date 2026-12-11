@@ -1,0 +1,84 @@
+{
+  "dataset_id": "synthetic-walk-forward-inputs",
+  "folds": [
+    {
+      "test": [
+        {
+          "decision_at": "2025-01-04T16:05:00Z",
+          "expected_close_at": "2025-01-04T16:00:00Z",
+          "histories": {
+            "SYNTH-A": [
+              {
+                "available_at": "2025-01-02T16:01:00Z",
+                "close": "100",
+                "observed_at": "2025-01-02T16:00:00Z"
+              },
+              {
+                "available_at": "2025-01-03T16:01:00Z",
+                "close": "101",
+                "observed_at": "2025-01-03T16:00:00Z"
+              }
+            ],
+            "SYNTH-B": [
+              {
+                "available_at": "2025-01-04T16:01:00Z",
+                "close": "200",
+                "observed_at": "2025-01-04T16:00:00Z"
+              }
+            ]
+          },
+          "missing_expected_close": [
+            "SYNTH-A"
+          ]
+        }
+      ],
+      "train": [
+        "2025-01-02T16:05:00Z"
+      ],
+      "validation": [
+        "2025-01-03T16:05:00Z"
+      ]
+    },
+    {
+      "test": [
+        {
+          "decision_at": "2025-01-05T16:05:00Z",
+          "expected_close_at": "2025-01-05T16:00:00Z",
+          "histories": {
+            "SYNTH-A": [
+              {
+                "available_at": "2025-01-05T16:05:00Z",
+                "close": "105",
+                "observed_at": "2025-01-02T16:00:00Z"
+              },
+              {
+                "available_at": "2025-01-03T16:01:00Z",
+                "close": "101",
+                "observed_at": "2025-01-03T16:00:00Z"
+              },
+              {
+                "available_at": "2025-01-04T16:06:00Z",
+                "close": "102",
+                "observed_at": "2025-01-04T16:00:00Z"
+              },
+              {
+                "available_at": "2025-01-05T16:01:00Z",
+                "close": "103",
+                "observed_at": "2025-01-05T16:00:00Z"
+              }
+            ]
+          },
+          "missing_expected_close": []
+        }
+      ],
+      "train": [
+        "2025-01-02T16:05:00Z",
+        "2025-01-03T16:05:00Z"
+      ],
+      "validation": [
+        "2025-01-04T16:05:00Z"
+      ]
+    }
+  ],
+  "version": "1.0.0"
+}
