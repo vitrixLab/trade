@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 from jsonschema import Draft202012Validator, FormatChecker
+from jsonschema.validators import validator_for
 from referencing import Registry, Resource
 
 
@@ -33,10 +34,10 @@ class SampleFixtureSchemaTests(unittest.TestCase):
         }
         registry = Registry()
         for schema in cls.schemas.values():
+            validator_for(schema).check_schema(schema)
             schema_id = schema.get("$id")
             if schema_id is None:
                 continue
-            Draft202012Validator.check_schema(schema)
             registry = registry.with_resource(
                 schema_id, Resource.from_contents(schema)
             )
