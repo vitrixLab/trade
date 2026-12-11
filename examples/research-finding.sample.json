@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "finding_id": "FIND-20261120-001",
+  "finding_id": "FIND-20261120-006",
   "title": "BSM is a relative-pricing model, not a return forecast",
   "instrument_scope": "Options market (global)",
   "question_investigated": "Does Black-Scholes-Merton forecast stock expected returns?",
