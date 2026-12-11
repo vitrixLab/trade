@@ -1,11 +1,11 @@
 # Issue #2 review: selected task and benchmark
 
-**Repository:** [vitrixLab/trade](https://github.com/vitrixLab/trade)  
-**Issue reviewed:** [#2 — 4-week sprint: execute 12-week research plan (compressed)](https://github.com/vitrixLab/trade/issues/2)  
-**Review date:** 2026-12-11  
-**Model:** `opencode/deepseek-v4.1-flash-free` (DeepSeek-V4.1-Flash family)  
-**Baseline revision:** `origin/main` at `6e6821c`  
-**Work branch:** `fix/baseline-order-costs` at `ad70a00`  
+**Repository:** [vitrixLab/trade](https://github.com/vitrixLab/trade)\
+**Issue reviewed:** [#2 — 4-week sprint: execute 12-week research plan (compressed)](https://github.com/vitrixLab/trade/issues/2)\
+**Review date:** 2026-12-11\
+**Model:** `opencode/deepseek-v4.1-flash-free` (DeepSeek-V4.1-Flash family)\
+**Baseline revision:** `origin/main` at `6e6821c`\
+**Work branch:** `fix/baseline-order-costs` at `ad70a00`\
 **Selected task:** Week 2 — full-order transaction cost sizing for both baseline signals, with BUY/SELL regression tests.
 
 ## 1. Executive summary

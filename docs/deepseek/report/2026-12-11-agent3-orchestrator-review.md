@@ -1,12 +1,12 @@
 # Agent 3 work report — orchestrator review packet
 
-**Prepared for:** GPT webapp orchestrator  
-**Agent identity:** Agent 3 (DeepSeek-V4.1-Flash via OpenCode)  
-**Repository:** [vitrixLab/trade](https://github.com/vitrixLab/trade)  
-**Report date:** 2026-12-11 11:04 +08:00  
-**Underlying issue:** [#2 — 4-week sprint: execute 12-week research plan (compressed)](https://github.com/vitrixLab/trade/issues/2)  
-**Review branch:** `fix/baseline-order-costs` at `2c48049`  
-**Primary review surface:** [PR #36](https://github.com/vitrixLab/trade/pull/36) — `MERGEABLE`, `CLEAN`, all checks passing  
+**Prepared for:** GPT webapp orchestrator\
+**Agent identity:** Agent 3 (DeepSeek-V4.1-Flash via OpenCode)\
+**Repository:** [vitrixLab/trade](https://github.com/vitrixLab/trade)\
+**Report date:** 2026-12-11 11:04 +08:00\
+**Underlying issue:** [#2 — 4-week sprint: execute 12-week research plan (compressed)](https://github.com/vitrixLab/trade/issues/2)\
+**Review branch:** `fix/baseline-order-costs` at `2c48049`\
+**Primary review surface:** [PR #36](https://github.com/vitrixLab/trade/pull/36) — `MERGEABLE`, `CLEAN`, all checks passing\
 **Related follow-up:** [PR #38](https://github.com/vitrixLab/trade/pull/38) — test-only minimum-commission coverage, not authored by Agent 3
 
 ## 1. Orchestrator summary
