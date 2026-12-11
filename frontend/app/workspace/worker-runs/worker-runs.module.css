@@ -1,0 +1,130 @@
+.runs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.card,
+.evidence {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffef9;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.card h2,
+.evidence h2 {
+  font: 400 clamp(28px, 3vw, 38px)/1.1 var(--display);
+}
+
+.status,
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--green);
+  font-weight: 600;
+}
+
+.status,
+.review {
+  font-size: 13px;
+}
+
+.status[data-status="failed"] {
+  color: #8a3830;
+}
+
+.link {
+  width: fit-content;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.card > .link {
+  margin-top: auto;
+  padding-block: 4px;
+}
+
+.measures,
+.metadata {
+  display: grid;
+  gap: 12px 20px;
+  width: 100%;
+  padding-block: 12px;
+  border-block: 1px solid var(--line);
+}
+
+.measures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.measures dt,
+.metadata dt,
+.research p,
+.candidates span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.measures dd {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+
+.research h3,
+.candidates strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.candidates li {
+  display: grid;
+  gap: 3px;
+}
+
+.review {
+  color: var(--green);
+}
+
+.failure {
+  width: 100%;
+  padding: 12px;
+  border-left: 3px solid #a55249;
+  background: #fff1ed;
+  color: #712e27;
+}
+
+.failure code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.evidence {
+  margin-top: 16px;
+  scroll-margin-top: 12px;
+}
+
+.metadata {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+  margin-block: 14px;
+}
+
+.metadata dd {
+  overflow-wrap: anywhere;
+}
+
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}

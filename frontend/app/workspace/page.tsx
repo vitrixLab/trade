@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { QueueFilter } from "@/lib/demo-plans";
 import { readAccess } from "@/lib/server-access";
+import { workerRunFixtureDirectory } from "@/lib/worker-run-fixture";
 import { SiteHeader } from "../site-header";
 import { PlanQueue } from "./plan-queue";
 
@@ -19,6 +21,9 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
           <div className="eyebrow"><span className="short-rule" /> Team workspace demo</div>
           <h1>Plan reviews</h1>
           <p className="intro">Try the analyst and reviewer steps with sample plans. Your changes stay in this tab.</p>
+          {workerRunFixtureDirectory() && (
+            <Link href="/workspace/worker-runs" className="mt-3 inline-block underline">AI worker runs</Link>
+          )}
         </header>
         <PlanQueue filter={filter} selectedId={typeof plan === "string" ? plan : undefined} />
         <details className="pilot-terms">
