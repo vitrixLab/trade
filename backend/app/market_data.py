@@ -95,6 +95,10 @@ def connect(directory):
             retrieved_at TEXT NOT NULL, status TEXT NOT NULL, error TEXT, payload BLOB
         );
         CREATE INDEX IF NOT EXISTS retrieval_time ON retrievals(symbol, retrieved_at DESC, id DESC);
+        CREATE TABLE IF NOT EXISTS retrieval_visibility (
+            retrieval_id INTEGER PRIMARY KEY REFERENCES retrievals(id),
+            visible_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS observations (
             id INTEGER PRIMARY KEY, retrieval_id INTEGER NOT NULL REFERENCES retrievals(id),
             symbol TEXT NOT NULL, provider TEXT NOT NULL, observed_at TEXT NOT NULL,
@@ -122,29 +126,41 @@ def history(db, symbol, limit):
     """, (symbol, limit))]
 
 
-def history_as_of(db, symbol, limit, as_of):
-    """Replay stored quote responses through an inclusive, offset-aware cutoff."""
-    if as_of.utcoffset() is None:
-        raise ValueError("Include a UTC offset for the historical cutoff")
-    as_of = as_of.astimezone(timezone.utc)
+def history_as_of(db, symbol, limit, as_of, *, feature_close=None):
+    """Replay quotes available by the decision, with events through feature_close."""
+    if feature_close is None:
+        feature_close = as_of
+    if as_of.utcoffset() is None or feature_close.utcoffset() is None:
+        raise ValueError("Include a UTC offset for each historical cutoff")
+    as_of, feature_close = (moment.astimezone(timezone.utc) for moment in (as_of, feature_close))
+    if feature_close > as_of:
+        raise ValueError("Feature close cannot follow the decision cutoff")
     cutoff = utc(as_of, validate_future=False).removesuffix("Z")
-    event_cutoff = as_of.date().isoformat() if symbol == "EURUSD" else cutoff
+    event_cutoff = (feature_close.date().isoformat() if symbol == "EURUSD"
+                    else utc(feature_close, validate_future=False).removesuffix("Z"))
+    # A read-only archive from before visibility tracking has no eligible evidence.
+    if not db.execute("""
+        SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'retrieval_visibility'
+    """).fetchone():
+        return []
     latest = {}
     # Replay the raw responses to retain every transition. The indexed bound
-    # includes the cutoff millisecond, then the exact comparison orders mixed precision.
-    for retrieval_id, provider, url, retrieved, payload in db.execute("""
-        SELECT id, provider, url, retrieved_at, payload FROM retrievals
-        WHERE symbol = ? AND retrieved_at <= ? AND status IN ('saved', 'unchanged')
-          AND rtrim(retrieved_at, 'Z') <= ?
-        ORDER BY rtrim(retrieved_at, 'Z'), id
-    """, (symbol, cutoff[:23] + "Z", cutoff)):
+    # includes the cutoff millisecond, then the exact comparisons use full precision.
+    for retrieval_id, provider, url, retrieved, visible, payload in db.execute("""
+        SELECT r.id, r.provider, r.url, r.retrieved_at, v.visible_at, r.payload
+        FROM retrievals r JOIN retrieval_visibility v ON v.retrieval_id = r.id
+        WHERE r.symbol = ? AND r.retrieved_at <= ? AND r.status IN ('saved', 'unchanged')
+          AND rtrim(r.retrieved_at, 'Z') <= ? AND rtrim(v.visible_at, 'Z') <= ?
+        ORDER BY rtrim(r.retrieved_at, 'Z'), r.id
+    """, (symbol, cutoff[:23] + "Z", cutoff, cutoff)):
         # The collector already applied its clock-based validation on ingestion.
         observed, source_id, value = normalize(
             symbol, json.loads(payload, parse_float=Decimal), validate_future=False,
         )
         if observed.removesuffix("Z") <= event_cutoff:
             latest[(provider, observed, source_id)] = (retrieval_id, dict(
-                observedAt=observed, value=value, provider=provider, retrievedAt=retrieved, url=url,
+                observedAt=observed, value=value, provider=provider, retrievedAt=retrieved,
+                visibleAt=visible, url=url,
             ))
     ordered = sorted(latest.values(), key=lambda item: (
         item[1]["observedAt"].removesuffix("Z"), item[1]["retrievedAt"].removesuffix("Z"), item[0]
@@ -245,6 +261,12 @@ def collect(symbols=tuple(FEEDS), directory=None):
                     """, (run_id, retrieved_at, symbol, provider, *observation))
                     db.execute("UPDATE retrievals SET status=? WHERE id=?", (status, run_id))
                 report.append(dict(symbol=symbol, retrievalId=run_id, status=status, error=error))
+        # The batch is now readable by another connection. Record the first
+        # observed post-commit time, so replay cannot backdate its availability.
+        visible_at = utc(datetime.now(timezone.utc), validate_future=False)
+        with db:
+            db.executemany("INSERT INTO retrieval_visibility VALUES (?, ?)",
+                           ((row["retrievalId"], visible_at) for row in report))
         publish_latest(db, directory)
     return report
 
@@ -323,7 +345,8 @@ def main():
     read = commands.add_parser("history", help="Read previously saved observations, newest first")
     read.add_argument("symbol", choices=FEEDS)
     read.add_argument("--limit", type=int, default=20)
-    read.add_argument("--as-of", metavar="TIMESTAMP", help="Replay observations known by this offset-aware cutoff")
+    read.add_argument("--as-of", metavar="TIMESTAMP", help="Replay observations visible by this decision time")
+    read.add_argument("--feature-close", metavar="TIMESTAMP", help="Event cutoff for replay (defaults to --as-of)")
     bars = commands.add_parser("bars", help="Backfill closed Binance.US OHLCV candles between UTC boundaries")
     bars.add_argument("symbol", choices=("BTCUSD", "ETHUSD"))
     bars.add_argument("interval")
@@ -350,16 +373,25 @@ def main():
             return 130
     if not 1 <= args.limit <= 10000:
         parser.error("--limit must be between 1 and 10000")
+    if args.feature_close is not None and args.as_of is None:
+        parser.error("--feature-close requires --as-of")
     if args.as_of is not None:
+        feature_close = None
         try:
             cutoff = datetime.fromisoformat(args.as_of.replace("Z", "+00:00"))
-            if cutoff.utcoffset() is None:
+            if args.feature_close is not None:
+                feature_close = datetime.fromisoformat(args.feature_close.replace("Z", "+00:00"))
+            if cutoff.utcoffset() is None or (feature_close is not None and feature_close.utcoffset() is None):
                 raise ValueError
         except ValueError:
-            parser.error("--as-of must be a timestamp with a UTC offset")
+            parser.error("--as-of and --feature-close must be timestamps with UTC offsets")
         uri = (args.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
-            print(json.dumps(history_as_of(db, args.symbol, args.limit, cutoff), indent=2))
+            try:
+                rows = history_as_of(db, args.symbol, args.limit, cutoff, feature_close=feature_close)
+            except ValueError as exc:
+                parser.error(str(exc))
+            print(json.dumps(rows, indent=2))
         return 0
     with closing(connect(args.directory)) as db:
         print(json.dumps(history(db, args.symbol, args.limit), indent=2))
