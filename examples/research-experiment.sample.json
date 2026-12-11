@@ -8,6 +8,7 @@
       "dataset_id": "usgold-synthetic-paper",
       "version": "6e6821c2b5154b82999fd5df190537bc7fca944e",
       "provider": "synthetic-paper",
+      "record_url": null,
       "entitlement": "Repository-authored synthetic fixtures; no market-data feed was accessed.",
       "artifacts": [
         {
@@ -19,6 +20,7 @@
           "sha256": "6b8a9413dd4c0e950169d960544e7dcda1155a3d0b5803c97edd99cc8076f5d2"
         }
       ],
+      "published_at": null,
       "retrieved_at": null,
       "observation_window": {
         "start": "2026-12-04T01:01:00Z",

@@ -30,7 +30,7 @@ class ResearchExperimentManifestTests(unittest.TestCase):
         Draft202012Validator.check_schema(self.schema)
         self.validator.validate(self.sample)
 
-    def test_sample_input_hashes_match_repository_fixtures(self):
+    def test_sample_input_hashes_match_lf_repository_fixtures(self):
         for dataset in self.sample["datasets"]:
             for artifact in dataset["artifacts"]:
                 with self.subTest(path=artifact["path"]):
@@ -38,11 +38,47 @@ class ResearchExperimentManifestTests(unittest.TestCase):
                     content = (ROOT / artifact["path"]).read_bytes().replace(b"\r\n", b"\n")
                     self.assertEqual(artifact["sha256"], hashlib.sha256(content).hexdigest())
 
+    def test_experiment_identity_and_revision_are_required(self):
+        for field in ("schema_version", "experiment_id", "run_id", "code_commit"):
+            with self.subTest(missing=field):
+                manifest = deepcopy(self.sample)
+                del manifest[field]
+                self.assertFalse(self.validator.is_valid(manifest))
+
+        for field, value in (
+            ("schema_version", "2.0.0"),
+            ("experiment_id", " \t"),
+            ("run_id", "run 001"),
+            ("code_commit", self.sample["code_commit"] + "\n"),
+        ):
+            with self.subTest(field=field, value=value):
+                manifest = deepcopy(self.sample)
+                manifest[field] = value
+                self.assertFalse(self.validator.is_valid(manifest))
+
+    def test_runner_configuration_is_required(self):
+        for section, field in (
+            ("strategy", "parameters"),
+            ("execution", "settings"),
+            ("execution", "random_seed"),
+            ("environment", "runtimes"),
+            ("environment", "dependencies"),
+        ):
+            with self.subTest(section=section, missing=field):
+                manifest = deepcopy(self.sample)
+                del manifest[section][field]
+                self.assertFalse(self.validator.is_valid(manifest))
+
     def test_incomplete_or_malformed_dataset_is_rejected(self):
         cases = [
+            ("dataset_id", "\t"),
             ("version", None),
+            ("record_url", "relative/path"),
+            ("record_url", "https://example.org/source with spaces"),
             ("artifacts", [{"path": "input.json", "sha256": "not-a-sha256"}]),
             ("artifacts", [{"path": "input.json"}]),
+            ("artifacts", [{"path": "input.json", "sha256": "a" * 64 + "\n"}]),
+            ("published_at", "2026-12-04T01:04:00"),
             ("event_time_cutoff", "2026-12-04T01:04:00"),
             ("availability_cutoff", "2026-13-04T01:04:00Z"),
             ("retrieved_at", "yesterday"),
@@ -52,6 +88,16 @@ class ResearchExperimentManifestTests(unittest.TestCase):
                 manifest = deepcopy(self.sample)
                 manifest["datasets"][0][field] = value
                 self.assertFalse(self.validator.is_valid(manifest))
+
+    def test_dataset_can_record_distinct_source_and_retrieval_times(self):
+        manifest = deepcopy(self.sample)
+        manifest["datasets"][0].update(
+            record_url="https://example.org/vintages/snapshot",
+            published_at="2026-12-04T01:05:00Z",
+            availability_cutoff="2026-12-04T01:06:00Z",
+            retrieved_at="2026-12-11T02:00:00Z",
+        )
+        self.validator.validate(manifest)
 
     def test_fold_requires_timestamp_boundaries(self):
         manifest = deepcopy(self.sample)
@@ -77,18 +123,34 @@ class ResearchExperimentManifestTests(unittest.TestCase):
         manifest["outputs"][0]["sha256"] = hashlib.sha256(b"test output").hexdigest()
         self.validator.validate(manifest)
 
-    def test_planned_run_cannot_claim_metrics_or_review(self):
+    def test_planned_run_cannot_claim_execution_or_review(self):
+        for field, value in (
+            ("started_at", "2026-12-11T02:00:00Z"),
+            ("metrics", {"net_pnl_usd": "1.00"}),
+            ("outputs", [{"path": "output.json", "sha256": "a" * 64}]),
+            ("validation", {"status": "not_reviewed", "reviewer": "reviewer", "evidence": []}),
+            ("validation", {"status": "not_reviewed", "reviewer": None, "evidence": ["review.md"]}),
+            ("validation", {"status": "passed", "reviewer": "reviewer", "evidence": ["review.md"]}),
+        ):
+            with self.subTest(field=field, value=value):
+                manifest = deepcopy(self.sample)
+                manifest[field] = value
+                self.assertFalse(self.validator.is_valid(manifest))
+
+    def test_failed_run_can_omit_outputs_but_retained_artifacts_need_hashes(self):
         manifest = deepcopy(self.sample)
-        manifest["metrics"]["net_pnl_usd"] = "1.00"
+        manifest.update(
+            status="failed",
+            started_at="2026-12-11T02:00:00Z",
+            finished_at="2026-12-11T02:00:01Z",
+        )
         self.assertFalse(self.validator.is_valid(manifest))
 
-        manifest["metrics"] = {}
-        manifest["validation"] = {
-            "status": "passed",
-            "reviewer": "example-reviewer",
-            "evidence": ["review.md"],
-        }
-        self.assertFalse(self.validator.is_valid(manifest))
+        manifest["outputs"] = []
+        self.validator.validate(manifest)
+
+        manifest["outputs"] = [{"path": "error.log", "sha256": "a" * 64}]
+        self.validator.validate(manifest)
 
     def test_reviewed_run_requires_reviewer_and_evidence(self):
         manifest = deepcopy(self.sample)
@@ -96,6 +158,7 @@ class ResearchExperimentManifestTests(unittest.TestCase):
             status="failed",
             started_at="2026-12-11T02:00:00Z",
             finished_at="2026-12-11T02:00:01Z",
+            outputs=[],
             validation={"status": "failed", "reviewer": None, "evidence": []},
         )
         self.assertFalse(self.validator.is_valid(manifest))
