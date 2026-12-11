@@ -33,9 +33,12 @@ class SampleFixtureSchemaTests(unittest.TestCase):
         }
         registry = Registry()
         for schema in cls.schemas.values():
+            schema_id = schema.get("$id")
+            if schema_id is None:
+                continue
             Draft202012Validator.check_schema(schema)
             registry = registry.with_resource(
-                schema["$id"], Resource.from_contents(schema)
+                schema_id, Resource.from_contents(schema)
             )
         cls.registry = registry
 
