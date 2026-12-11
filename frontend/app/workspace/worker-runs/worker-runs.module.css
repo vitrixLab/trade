@@ -50,9 +50,42 @@
   text-underline-offset: 3px;
 }
 
-.card > .link {
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
   margin-top: auto;
-  padding-block: 4px;
+  padding-top: 6px;
+  font-size: 14px;
+}
+
+.status span {
+  padding-left: 10px;
+  margin-left: 3px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.replay {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: var(--green);
+  border-radius: 4px;
+  color: white;
+  font-weight: 600;
+}
+
+.replay:hover {
+  background: var(--ink);
+}
+
+.replay:disabled {
+  opacity: .6;
+  cursor: wait;
 }
 
 .measures,

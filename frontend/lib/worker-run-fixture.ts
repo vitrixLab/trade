@@ -1,10 +1,12 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-type WorkerRun = {
+export type WorkerRun = {
   id: string;
-  status: "completed" | "failed";
+  status: "queued" | "running" | "completed" | "failed";
+  jobId?: string;
   elapsedMs: number;
   decisionAt: string;
   evidenceLink: string;
@@ -32,8 +34,28 @@ export function workerRunFixtureDirectory() {
   return process.env.TRADE_WORKER_FIXTURE_DIR;
 }
 
+export function workerReplayEnabled() {
+  return Boolean(workerRunFixtureDirectory() && process.env.TRADE_WORKER_REPLAY_ROOT);
+}
+
+// Pin the published #43 manifest so a job and its later downloads use the same input bytes.
+const manifestDigest = "4adf9201381d5c1bec68a016214865cbb930d8094f0a84df1c0729bce8222cdc";
+
+async function readFixtureFile(directory: string, name: string) {
+  const bytes = await readFile(path.join(directory, name));
+  if (workerReplayEnabled()) {
+    const manifest = await readFile(path.join(directory, "SHA256SUMS.json"));
+    if (createHash("sha256").update(manifest).digest("hex") !== manifestDigest ||
+        createHash("sha256").update(bytes).digest("hex") !== JSON.parse(manifest.toString("utf8"))[name]) {
+      throw new Error("Worker fixture checksum mismatch.");
+    }
+  }
+  return bytes;
+}
+
 async function readFixture(directory: string): Promise<WorkerRunFixture> {
-  const fixture: WorkerRunFixture = JSON.parse(await readFile(path.join(directory, "frontend-runs.json"), "utf8"));
+  const bytes = await readFixtureFile(directory, "frontend-runs.json");
+  const fixture: WorkerRunFixture = JSON.parse(bytes.toString("utf8"));
   if (fixture.fixture !== "synthetic local archive" || fixture.modelInferencePerformed !== false || !Array.isArray(fixture.runs)) {
     throw new Error("Expected a synthetic worker run fixture.");
   }
@@ -58,6 +80,6 @@ export async function readWorkerRunEvidence(runId: string, assetId: string) {
   if (run.evidenceLink !== ["frontend-archive", archiveDirectory, "observations.sqlite"].join("/")) return null;
 
   const assetDirectory = asset.id === "decision" ? [] : [archiveDirectory];
-  const bytes = await readFile(path.join(directory, "frontend-archive", ...assetDirectory, asset.filename));
+  const bytes = await readFixtureFile(directory, ["frontend-archive", ...assetDirectory, asset.filename].join("/"));
   return { ...asset, bytes };
 }
