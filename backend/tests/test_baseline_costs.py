@@ -55,14 +55,20 @@ class BaselineOrderCostTests(unittest.TestCase):
         self.assertEqual(costs["commission"], 20.0)
         self.assertEqual(costs["total"], 20.08)
 
-    def test_both_strategies_apply_minimum_commission_to_low_notional_buys(self):
-        cases = [(TrendFollowingSignal(), 49), (MeanReversionSignal(), 51)]
-        for strategy, prior_price in cases:
-            with self.subTest(strategy=type(strategy).__name__):
+    def test_both_strategies_apply_minimum_commission_to_low_notional_orders(self):
+        cases = [
+            (TrendFollowingSignal(), 49, "BUY", 0.0, 24.0),
+            (TrendFollowingSignal(), 51, "SELL", 30.0, 54.0),
+            (MeanReversionSignal(), 51, "BUY", 0.0, 24.0),
+            (MeanReversionSignal(), 49, "SELL", 30.0, 54.0),
+        ]
+        for strategy, prior_price, side, tax, total in cases:
+            with self.subTest(strategy=type(strategy).__name__, side=side):
                 signal = strategy.compute("EXAMPLE", [prior_price] * 30 + [50])
-                self.assertEqual(signal.side, "BUY")
+                self.assertEqual(signal.side, side)
                 plan = signal.suggested_plan
                 self.assertIsNotNone(plan)
+                self.assertEqual(plan["side"], side)
                 self.assertEqual(plan["quantity"], 100)
                 self.assertEqual(plan["price"], "50.00")
 
@@ -72,5 +78,5 @@ class BaselineOrderCostTests(unittest.TestCase):
                 self.assertEqual(costs["exchange_fee"], 0.50)
                 self.assertEqual(costs["spread"], 2.50)
                 self.assertEqual(costs["slippage"], 1.00)
-                self.assertEqual(costs["tax"], 0.0)
-                self.assertEqual(costs["total"], 24.0)
+                self.assertEqual(costs["tax"], tax)
+                self.assertEqual(costs["total"], total)
