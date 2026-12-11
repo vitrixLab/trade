@@ -151,6 +151,31 @@ class MarketDataTest(unittest.TestCase):
                 rows = market.history_as_of(db, symbol, 10, cutoff)
                 self.assertEqual([r["value"] for r in rows], ["2500"])
 
+    def test_collect_refines_legacy_gold_identity_without_merging_distinct_quotes(self):
+        original = {"symbol": "XAU", "currency": "USD", "price": "2500",
+                    "updatedAt": "2025-01-03T00:00:00.000900Z"}
+        another = dict(original, updatedAt="2025-01-03T00:00:00.000800Z")
+        legacy_time = "2025-01-03T00:00:00.000Z"
+        with patch.object(market, "normalize", return_value=(legacy_time, legacy_time, "2500")):
+            first = self.fetch(["XAUUSD"], original)[0]
+        self.assertEqual(first["status"], "saved")
+        self.assertEqual(self.fetch(["XAUUSD"], another)[0]["status"], "saved")
+        repeat = self.fetch(["XAUUSD"], original)[0]
+        self.assertEqual(repeat["status"], "unchanged")
+
+        with closing(market.connect(self.directory)) as db:
+            ordinary = market.history(db, "XAUUSD", 10)
+            replay = market.history_as_of(db, "XAUUSD", 10, datetime.now(timezone.utc))
+            self.assertEqual([record["observedAt"] for record in ordinary],
+                             [original["updatedAt"], another["updatedAt"]])
+            self.assertEqual(ordinary, replay)
+            stored = db.execute("""
+                SELECT o.retrieval_id, s.retrieval_id
+                FROM observations o JOIN last_seen s ON s.observation_id = o.id
+                WHERE o.observed_at = ?
+            """, (original["updatedAt"],)).fetchone()
+            self.assertEqual(tuple(stored), (first["retrievalId"], repeat["retrievalId"]))
+
     def test_closed_bars_are_idempotent_and_partial_bars_are_skipped(self):
         start = market.boundary_millis("2025-01-01")
         rows = [[start + i * 60000, "2", "3", "1", "2.5", "12", start + (i+1) * 60000 - 1] for i in range(2)]

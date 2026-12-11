@@ -186,6 +186,30 @@ def publish_latest(db, directory):
             temp_path.unlink(missing_ok=True)
 
 
+def refine_legacy_gold_observation(db, provider, observation):
+    observed, source_id, value = observation
+    if len(observed) == 24:
+        return
+
+    # Older archives used the truncated event time as the gold quote identity.
+    # Match the original payload before rekeying, since the same millisecond
+    # can contain several distinct quotes with the same price.
+    legacy_time = observed[:23] + "Z"
+    legacy = db.execute("""
+        SELECT o.id, r.payload FROM observations o
+        JOIN retrievals r ON r.id = o.retrieval_id
+        WHERE o.symbol = 'XAUUSD' AND o.provider = ? AND o.observed_at = ?
+          AND o.source_id = ? AND o.value = ?
+    """, (provider, legacy_time, legacy_time, value)).fetchone()
+    if legacy is None:
+        return
+    original = normalize("XAUUSD", json.loads(legacy["payload"], parse_float=Decimal),
+                         validate_future=False)
+    if original == observation:
+        db.execute("UPDATE OR IGNORE observations SET observed_at = ?, source_id = ? WHERE id = ?",
+                   (observed, source_id, legacy["id"]))
+
+
 def collect(symbols=tuple(FEEDS), directory=None):
     symbols = tuple(dict.fromkeys(symbols))
     if not symbols or any(symbol not in FEEDS for symbol in symbols):
@@ -204,6 +228,8 @@ def collect(symbols=tuple(FEEDS), directory=None):
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, (symbol, provider, url, retrieved_at, status, error, raw)).lastrowid
                 if observation:
+                    if symbol == "XAUUSD":
+                        refine_legacy_gold_observation(db, provider, observation)
                     cursor = db.execute("""
                         INSERT INTO observations(retrieval_id, symbol, provider, observed_at, source_id, value)
                         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(symbol, provider, observed_at, source_id, value) DO NOTHING
