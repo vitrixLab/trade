@@ -59,6 +59,8 @@ For offline research, `python3 -m backend.app.market_data history EURUSD --as-of
 
 The frontend reads the atomic `latest.json` snapshot from the same directory at `GET /api/market/collection`. It checks for newly saved data once a minute while the panel is open. A failed retrieval leaves the last saved value visible with its original date and a failure label. For separate worker and frontend processes, point `MARKET_DATA_DIR` at the same persistent directory using an absolute path.
 
+Intraday quote timestamps retain microseconds when available. Older retrieval records retain their recorded millisecond precision. `observedAt` is the provider event time or reference date. `retrievedAt` is the collector timestamp after handling the response. The collector commits responses as a batch, so retrieval time can precede when a response first becomes visible in the archive. The cutoff currently uses one instant for event and retrieval time. Replay uses the ingestion outcome for clock validation and continues to validate payload structure.
+
 ## Source quality hierarchy
 
 1. Official regulator, central bank, exchange, statistics agency, treasury or issuer filing.

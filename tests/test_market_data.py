@@ -4,7 +4,7 @@ import sqlite3
 import tempfile
 import unittest
 from contextlib import closing, redirect_stdout
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -107,6 +107,49 @@ class MarketDataTest(unittest.TestCase):
             rows = market.history_as_of(db, symbol, 10, cutoff)
             self.assertEqual([row["value"] for row in rows], ["2501", "2500"])
             self.assertEqual(market.history_as_of(db, symbol, 1, cutoff), rows[:1])
+
+    def test_as_of_preserves_submillisecond_event_and_retrieval_cutoffs(self):
+        symbol = "XAUUSD"
+        for event, retrieved, price in (
+            ("00:00:00.000", "00:00:00.000", "2500"),
+            ("00:00:00.000900", "00:00:00.000", "2501"),
+            ("00:00:00.000050", "00:00:00.000900", "2502"),
+        ):
+            payload = {"symbol": "XAU", "currency": "USD", "price": price,
+                       "updatedAt": f"2025-01-03T{event}Z"}
+            retrieval = market.utc(datetime.fromisoformat(f"2025-01-03T{retrieved}Z"))
+            with patch.object(market, "retrieve", return_value=(
+                symbol, retrieval, json.dumps(payload).encode(), market.normalize(symbol, payload), None,
+            )):
+                market.collect((symbol,), self.directory)
+
+        before = datetime.fromisoformat("2025-01-02T19:00:00.000100-05:00")
+        exact = datetime.fromisoformat("2025-01-03T00:00:00.000900Z")
+        with closing(market.connect(self.directory)) as db:
+            self.assertEqual([r["value"] for r in market.history_as_of(db, symbol, 10, before)], ["2500"])
+            rows = market.history_as_of(db, symbol, 10, exact)
+            self.assertEqual([r["value"] for r in rows], ["2501", "2502", "2500"])
+            self.assertEqual(rows[0]["observedAt"], "2025-01-03T00:00:00.000900Z")
+            self.assertEqual(rows[1]["retrievedAt"], "2025-01-03T00:00:00.000900Z")
+            self.assertEqual(market.history(db, symbol, 10), rows)
+
+    def test_as_of_replays_accepted_payload_with_earlier_reader_clock(self):
+        symbol = "XAUUSD"
+        payload = {"symbol": "XAU", "currency": "USD", "price": "2500",
+                   "updatedAt": "2025-01-03T00:00:00Z"}
+        self.assertEqual(self.fetch([symbol], payload)[0]["status"], "saved")
+        cutoff = datetime.now(timezone.utc)
+
+        class EarlierClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2025, 1, 2, 23, 50, tzinfo=timezone.utc)
+
+        with patch.object(market, "datetime", EarlierClock):
+            self.assertEqual(self.fetch([symbol], payload)[0]["status"], "error")
+            with closing(market.connect(self.directory)) as db:
+                rows = market.history_as_of(db, symbol, 10, cutoff)
+                self.assertEqual([r["value"] for r in rows], ["2500"])
 
     def test_closed_bars_are_idempotent_and_partial_bars_are_skipped(self):
         start = market.boundary_millis("2025-01-01")

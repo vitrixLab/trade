@@ -25,25 +25,30 @@ FEEDS = {
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "data" / "market"
 
 
-def utc(value):
-    if value.tzinfo is None or value > datetime.now(timezone.utc) + timedelta(minutes=5):
+def utc(value, *, validate_future=True):
+    if value.utcoffset() is None or (
+        validate_future and value > datetime.now(timezone.utc) + timedelta(minutes=5)
+    ):
         raise ValueError("Expected a dated observation with a valid timezone")
-    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    value = value.astimezone(timezone.utc)
+    precision = "microseconds" if value.microsecond % 1000 else "milliseconds"
+    return value.isoformat(timespec=precision).replace("+00:00", "Z")
 
 
-def normalize(symbol, payload):
+def normalize(symbol, payload, *, validate_future=True):
     """Keep the ECB observation date separate from intraday UTC timestamps."""
     if symbol == "XAUUSD":
         if payload["symbol"] != "XAU" or payload["currency"] != "USD":
             raise ValueError("Unexpected metal or quote currency")
-        observed = utc(datetime.fromisoformat(payload["updatedAt"].replace("Z", "+00:00")))
+        observed = utc(datetime.fromisoformat(payload["updatedAt"].replace("Z", "+00:00")),
+                       validate_future=validate_future)
         value = payload["price"]
         source_id = observed
     elif symbol == "EURUSD":
         if payload["base"] != "EUR" or payload["quote"] != "USD":
             raise ValueError("Unexpected reference-rate pair")
         day = date.fromisoformat(payload["date"])
-        if day > datetime.now(timezone.utc).date():
+        if validate_future and day > datetime.now(timezone.utc).date():
             raise ValueError("Future reference date")
         observed = source_id = day.isoformat()
         value = payload["rate"]
@@ -51,7 +56,8 @@ def normalize(symbol, payload):
         trade = payload[0]
         if type(trade["time"]) is not int or trade["time"] <= 0 or type(trade["id"]) is not int:
             raise ValueError("Invalid trade identity or time")
-        observed = utc(datetime.fromtimestamp(trade["time"] / 1000, timezone.utc))
+        observed = utc(datetime.fromtimestamp(trade["time"] / 1000, timezone.utc),
+                       validate_future=validate_future)
         source_id = str(trade["id"])
         value = trade["price"]
     price = Decimal(str(value))
@@ -111,7 +117,8 @@ def history(db, symbol, limit):
                COALESCE(s.retrieved_at, r.retrieved_at) AS retrievedAt, r.url
         FROM observations o JOIN retrievals r ON r.id = o.retrieval_id
         LEFT JOIN last_seen s ON s.observation_id = o.id
-        WHERE o.symbol = ? ORDER BY o.observed_at DESC, retrievedAt DESC, COALESCE(s.retrieval_id, r.id) DESC LIMIT ?
+        WHERE o.symbol = ? ORDER BY rtrim(o.observed_at, 'Z') DESC, rtrim(retrievedAt, 'Z') DESC,
+        COALESCE(s.retrieval_id, r.id) DESC LIMIT ?
     """, (symbol, limit))]
 
 
@@ -120,23 +127,27 @@ def history_as_of(db, symbol, limit, as_of):
     if as_of.utcoffset() is None:
         raise ValueError("Include a UTC offset for the historical cutoff")
     as_of = as_of.astimezone(timezone.utc)
-    cutoff = as_of.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    cutoff = utc(as_of, validate_future=False).removesuffix("Z")
     event_cutoff = as_of.date().isoformat() if symbol == "EURUSD" else cutoff
     latest = {}
-    # The deduplicated observations and last_seen rows do not retain every
-    # revision transition, so replay each successful archived response.
+    # Replay the raw responses to retain every transition. The indexed bound
+    # includes the cutoff millisecond, then the exact comparison orders mixed precision.
     for retrieval_id, provider, url, retrieved, payload in db.execute("""
         SELECT id, provider, url, retrieved_at, payload FROM retrievals
         WHERE symbol = ? AND retrieved_at <= ? AND status IN ('saved', 'unchanged')
-        ORDER BY retrieved_at, id
-    """, (symbol, cutoff)):
-        observed, source_id, value = normalize(symbol, json.loads(payload, parse_float=Decimal))
-        if observed <= event_cutoff:
+          AND rtrim(retrieved_at, 'Z') <= ?
+        ORDER BY rtrim(retrieved_at, 'Z'), id
+    """, (symbol, cutoff[:23] + "Z", cutoff)):
+        # The collector already applied its clock-based validation on ingestion.
+        observed, source_id, value = normalize(
+            symbol, json.loads(payload, parse_float=Decimal), validate_future=False,
+        )
+        if observed.removesuffix("Z") <= event_cutoff:
             latest[(provider, observed, source_id)] = (retrieval_id, dict(
                 observedAt=observed, value=value, provider=provider, retrievedAt=retrieved, url=url,
             ))
     ordered = sorted(latest.values(), key=lambda item: (
-        item[1]["observedAt"], item[1]["retrievedAt"], item[0]
+        item[1]["observedAt"].removesuffix("Z"), item[1]["retrievedAt"].removesuffix("Z"), item[0]
     ), reverse=True)
     return [record for _, record in ordered[:limit]]
 
@@ -158,7 +169,7 @@ def publish_latest(db, directory):
         for symbol, (provider, unit, kind, url) in FEEDS.items():
             last = db.execute("""
                 SELECT retrieved_at AS retrievedAt, status FROM retrievals WHERE symbol = ?
-                ORDER BY retrieved_at DESC, id DESC LIMIT 1
+                ORDER BY rtrim(retrieved_at, 'Z') DESC, id DESC LIMIT 1
             """, (symbol,)).fetchone()
             values = history(db, symbol, 1)
             rows.append(dict(symbol=symbol, provider=provider, unit=unit, kind=kind, url=url,
@@ -203,7 +214,8 @@ def collect(symbols=tuple(FEEDS), directory=None):
                         SELECT id, ?, ? FROM observations WHERE symbol=? AND provider=? AND observed_at=? AND source_id=? AND value=?
                         ON CONFLICT(observation_id) DO UPDATE SET
                         retrieval_id=excluded.retrieval_id, retrieved_at=excluded.retrieved_at
-                        WHERE (excluded.retrieved_at, excluded.retrieval_id) > (last_seen.retrieved_at, last_seen.retrieval_id)
+                        WHERE (rtrim(excluded.retrieved_at, 'Z'), excluded.retrieval_id)
+                            > (rtrim(last_seen.retrieved_at, 'Z'), last_seen.retrieval_id)
                     """, (run_id, retrieved_at, symbol, provider, *observation))
                     db.execute("UPDATE retrievals SET status=? WHERE id=?", (status, run_id))
                 report.append(dict(symbol=symbol, retrievalId=run_id, status=status, error=error))
