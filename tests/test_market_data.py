@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -267,6 +268,83 @@ class MarketDataTest(unittest.TestCase):
         result = run_cli(original, original.decision_at)
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("receipt store is unavailable", result.stderr)
+
+    def test_replay_verifies_copied_and_relocated_archive_prefixes(self):
+        symbol = "XAUUSD"
+        quote = {"symbol": "XAU", "currency": "USD", "price": "2600",
+                 "updatedAt": "2025-01-03T00:00:00.000100Z"}
+        self.collect_at(symbol, quote, "2025-01-03T00:00:00.000200Z")
+        original = self.capture_at("2025-01-03T00:00:01.000100Z")
+
+        def copy_archive(name):
+            target = self.directory / name
+            target.mkdir()
+            for filename in ("observations.sqlite", "observations.decisions.sqlite"):
+                shutil.copy2(self.directory / filename, target / filename)
+            return target
+
+        def replay(directory, decision=original):
+            uri = (directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as reader:
+                return market.history_as_of(reader, symbol, 1, datetime.fromisoformat(decision.decision_at),
+                                            decision=decision)
+
+        expected = replay(self.directory)
+        self.assertEqual([row["value"] for row in expected], ["2600"])
+        unchanged = copy_archive("unchanged")
+        self.assertEqual(replay(unchanged), expected)
+        relocated = self.directory / "relocated"
+        unchanged.rename(relocated)
+        self.assertEqual(replay(relocated), expected)
+
+        fork = copy_archive("fork")
+        with closing(sqlite3.connect(fork / "observations.sqlite")) as db, db:
+            db.execute("UPDATE retrievals SET payload = ? WHERE id = 1",
+                       (json.dumps(dict(quote, price="2900")).encode(),))
+            self.assertEqual(market.replay_frontier(db), (original.archive_id, original.publication_id))
+        with self.assertRaisesRegex(ValueError, "publication prefix does not match"):
+            replay(fork)
+        fork_uri = (fork / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(fork_uri, uri=True)) as reader:
+            with self.assertRaisesRegex(ValueError, "publication prefix does not match"):
+                market.history_as_of(reader, "EURUSD", 1, datetime.fromisoformat(original.decision_at),
+                                     decision=original)
+
+        exported = self.directory / "decision.json"
+        exported.write_text(json.dumps(asdict(original)), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-m", "backend.app.market_data", "--directory", str(fork),
+             "history", symbol, "--as-of", original.decision_at, "--decision-snapshot", str(exported)],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("publication prefix does not match", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+        # This response is timestamped before the old cutoff but published later.
+        self.collect_at(symbol, dict(quote, price="2700"), "2025-01-03T00:00:00.000300Z")
+        latest = self.capture_at("2025-01-03T00:00:01.000200Z")
+        self.assertEqual(replay(self.directory), expected)
+        self.assertEqual(replay(relocated), expected)
+        self.assertEqual([row["value"] for row in replay(self.directory, latest)], ["2700"])
+
+    def test_old_receipt_without_archive_prefix_digest_fails_closed(self):
+        quote = {"base": "EUR", "quote": "USD", "date": "2025-01-02", "rate": "1.23"}
+        self.collect_at("EURUSD", quote, "2025-01-03T00:00:00.000Z")
+        old = self.capture_at("2025-01-03T00:00:01.000Z")
+        receipt_path = self.directory / "observations.decisions.sqlite"
+        with closing(sqlite3.connect(receipt_path)) as receipts, receipts:
+            receipts.execute("DROP TABLE decision_prefixes")
+
+        with self.read_only() as reader, self.assertRaisesRegex(ValueError, "no archive prefix digest"):
+            market.history_as_of(reader, "EURUSD", 1, datetime.fromisoformat(old.decision_at), decision=old)
+        verified = self.capture_at("2025-01-03T00:00:02.000Z")
+        with self.read_only() as reader:
+            with self.assertRaisesRegex(ValueError, "no archive prefix digest"):
+                market.history_as_of(reader, "EURUSD", 1, datetime.fromisoformat(old.decision_at), decision=old)
+            rows = market.history_as_of(reader, "EURUSD", 1, datetime.fromisoformat(verified.decision_at),
+                                        decision=verified)
+        self.assertEqual([row["value"] for row in rows], ["1.23"])
 
     def test_separate_cutoffs_filter_before_limit_and_vintage_selection(self):
         symbol = "XAUUSD"

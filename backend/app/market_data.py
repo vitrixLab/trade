@@ -2,10 +2,11 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -155,6 +156,33 @@ def replay_frontier(db):
     return tuple(row)
 
 
+@contextmanager
+def _archive_read_snapshot(db):
+    # Keep verification and replay on one SQLite view without committing any
+    # transaction the caller already owns.
+    db.execute("SAVEPOINT replay_read")
+    try:
+        yield
+    finally:
+        db.execute("RELEASE replay_read")
+
+
+def _publication_prefix_sha256(db, publication_id):
+    digest = sha256(b"trade/replay-publication-prefix/v1\n")
+    for row in db.execute("""
+        SELECT p.id, p.retrieval_id, r.symbol, r.provider, r.url,
+               r.retrieved_at, r.status, r.error, r.payload
+        FROM replay_publications p LEFT JOIN retrievals r ON r.id = p.retrieval_id
+        WHERE p.id <= ?
+        ORDER BY p.id
+    """, (publication_id,)):
+        # Canonical JSON frames each row and distinguishes NULL, TEXT and BLOB.
+        fields = [{"blob": value.hex()} if isinstance(value, bytes) else value for value in row]
+        digest.update(json.dumps(fields, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
 def decision_receipt_path(db):
     archive = db.execute("SELECT file FROM pragma_database_list WHERE name = 'main'").fetchone()[0]
     if not archive:
@@ -166,8 +194,10 @@ def capture_replay_decision(db):
     """Capture the live publication boundary and persist its original receipt."""
     if db.in_transaction:
         raise ValueError("Capture the decision on a connection without an active transaction")
-    archive_id, publication_id = replay_frontier(db)
-    decision_at = utc(datetime.now(timezone.utc), validate_future=False)
+    with _archive_read_snapshot(db):
+        archive_id, publication_id = replay_frontier(db)
+        decision_at = utc(datetime.now(timezone.utc), validate_future=False)
+        prefix_sha256 = _publication_prefix_sha256(db, publication_id)
     decision = ReplayDecision(archive_id, decision_at, publication_id, uuid4().hex)
     # The receipt is independent of the archive writer's lock. A decision can
     # record what a read-only connection saw while a publication is pending.
@@ -182,9 +212,16 @@ def capture_replay_decision(db):
                 )
             """)
             receipts.execute("""
+                CREATE TABLE IF NOT EXISTS decision_prefixes (
+                    snapshot_id TEXT PRIMARY KEY NOT NULL REFERENCES decision_receipts(snapshot_id),
+                    sha256 TEXT NOT NULL
+                )
+            """)
+            receipts.execute("""
                 INSERT INTO decision_receipts (snapshot_id, archive_id, decision_at, publication_id)
                 VALUES (?, ?, ?, ?)
             """, (decision.snapshot_id, archive_id, decision_at, publication_id))
+            receipts.execute("INSERT INTO decision_prefixes VALUES (?, ?)", (decision.snapshot_id, prefix_sha256))
     except sqlite3.Error as exc:
         raise ValueError("Could not record the decision capture receipt") from exc
     return decision
@@ -201,12 +238,20 @@ def verify_decision_receipt(db, decision):
                 SELECT archive_id, decision_at, publication_id
                 FROM decision_receipts WHERE snapshot_id = ?
             """, (decision.snapshot_id,)).fetchone()
+            if recorded is None:
+                raise ValueError("No capture receipt for this decision snapshot")
+            if recorded != (decision.archive_id, decision.decision_at, decision.publication_id):
+                raise ValueError("Decision snapshot does not match the original capture receipt")
+            has_prefixes = receipts.execute("""
+                SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decision_prefixes'
+            """).fetchone()
+            prefix = receipts.execute("SELECT sha256 FROM decision_prefixes WHERE snapshot_id = ?",
+                                      (decision.snapshot_id,)).fetchone() if has_prefixes else None
     except sqlite3.Error as exc:
         raise ValueError("Decision capture receipt store is unavailable") from exc
-    if recorded is None:
-        raise ValueError("No capture receipt for this decision snapshot")
-    if recorded != (decision.archive_id, decision.decision_at, decision.publication_id):
-        raise ValueError("Decision snapshot does not match the original capture receipt")
+    if prefix is None:
+        raise ValueError("Decision capture receipt has no archive prefix digest")
+    return prefix[0]
 
 
 def history_as_of(db, symbol, limit, as_of, *, decision=None, feature_close=None):
@@ -220,17 +265,24 @@ def history_as_of(db, symbol, limit, as_of, *, decision=None, feature_close=None
     as_of, feature_close = (moment.astimezone(timezone.utc) for moment in (as_of, feature_close))
     if feature_close > as_of:
         raise ValueError("Feature close cannot follow the decision cutoff")
-    verify_decision_receipt(db, decision)
+    expected_prefix = verify_decision_receipt(db, decision)
     if decision.decision_at != utc(as_of, validate_future=False):
         raise ValueError("Decision cutoff must match the captured decision")
-    archive_id, current_publication_id = replay_frontier(db)
-    if decision.archive_id != archive_id:
-        raise ValueError("Captured decision belongs to a different archive")
-    if not 0 <= decision.publication_id <= current_publication_id:
-        raise ValueError("Captured publication boundary is unavailable in this archive")
     cutoff = utc(as_of, validate_future=False).removesuffix("Z")
     event_cutoff = (feature_close.date().isoformat() if symbol == "EURUSD"
                     else utc(feature_close, validate_future=False).removesuffix("Z"))
+    with _archive_read_snapshot(db):
+        archive_id, current_publication_id = replay_frontier(db)
+        if decision.archive_id != archive_id:
+            raise ValueError("Captured decision belongs to a different archive")
+        if not 0 <= decision.publication_id <= current_publication_id:
+            raise ValueError("Captured publication boundary is unavailable in this archive")
+        if _publication_prefix_sha256(db, decision.publication_id) != expected_prefix:
+            raise ValueError("Archive publication prefix does not match the capture receipt")
+        return _replay_quotes(db, symbol, limit, cutoff, event_cutoff, decision)
+
+
+def _replay_quotes(db, symbol, limit, cutoff, event_cutoff, decision):
     latest = {}
     # Replay the raw responses to retain every transition. The indexed bound
     # includes the cutoff millisecond; both eligibility checks precede LIMIT.
