@@ -3,9 +3,12 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
+from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from backend.app import market_data as market
@@ -21,14 +24,19 @@ class MarketDataTest(unittest.TestCase):
         with patch.object(market, "urlopen", side_effect=lambda *args, **kw: io.BytesIO(json.dumps(payload).encode())):
             return market.collect(symbols, self.directory)
 
-    def collect_at(self, symbol, payload, retrieved, visible=None):
+    def collect_at(self, symbol, payload, retrieved):
         response = (symbol, retrieved, json.dumps(payload).encode(), market.normalize(symbol, payload), None)
-        with (
-            patch.object(market, "retrieve", return_value=response),
-            patch.object(market, "datetime", wraps=datetime) as clock,
-        ):
-            clock.now.return_value = datetime.fromisoformat(visible or retrieved)
+        with patch.object(market, "retrieve", return_value=response):
             return market.collect((symbol,), self.directory)
+
+    def read_only(self):
+        uri = (self.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+        return closing(sqlite3.connect(uri, uri=True))
+
+    def capture_at(self, cutoff):
+        with self.read_only() as db, patch.object(market, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromisoformat(cutoff)
+            return market.capture_replay_decision(db)
 
     def test_retry_revision_and_failed_retrieval_preserve_evidence(self):
         rate = {"base": "EUR", "quote": "USD", "rate": 1.1234, "date": "2025-01-02"}
@@ -56,33 +64,41 @@ class MarketDataTest(unittest.TestCase):
             ("2025-01-02T12:12:00.000Z", dict(rate, rate="9.99", date="2025-01-03")),
             ("2025-01-02T12:15:00.000Z", dict(rate, rate="1.10")),
         ]
-        for retrieved, payload in snapshots:
-            self.collect_at(symbol, payload, retrieved)
+        with closing(market.connect(self.directory)):
+            pass
+        early = self.capture_at("2025-01-02T11:59:59.999Z")
+        self.collect_at(symbol, snapshots[0][1], snapshots[0][0])
+        initial = self.capture_at("2025-01-02T13:09:59.999+01:00")
+        self.collect_at(symbol, snapshots[1][1], snapshots[1][0])
+        revision = self.capture_at("2025-01-02T12:10:00Z")
+        self.collect_at(symbol, snapshots[2][1], snapshots[2][0])
         failed = (symbol, "2025-01-02T12:14:00.000Z", b"invalid", None, "invalid response")
-        with (
-            patch.object(market, "retrieve", return_value=failed),
-            patch.object(market, "datetime", wraps=datetime) as clock,
-        ):
-            clock.now.return_value = datetime.fromisoformat(failed[1])
+        with patch.object(market, "retrieve", return_value=failed):
             market.collect((symbol,), self.directory)
+        after_failure = self.capture_at(failed[1])
+        self.collect_at(symbol, snapshots[3][1], snapshots[3][0])
+        reversion = self.capture_at(snapshots[3][0])
 
         with closing(market.connect(self.directory)) as db:
             self.assertEqual(market.history(db, symbol, 1)[0]["value"], "9.99")
-            for cutoff, expected in (
-                ("2025-01-02T11:59:59.999Z", []),
-                ("2025-01-02T13:09:59.999+01:00", [("1.1", snapshots[0][0])]),
-                ("2025-01-02T12:10:00Z", [("1.25", snapshots[1][0])]),
-                ("2025-01-02T12:14:00Z", [("1.25", snapshots[1][0])]),
-                ("2025-01-02T12:15:00Z", [("1.1", snapshots[3][0])]),
+            for decision, expected in (
+                (early, []),
+                (initial, [("1.1", snapshots[0][0])]),
+                (revision, [("1.25", snapshots[1][0])]),
+                (after_failure, [("1.25", snapshots[1][0])]),
+                (reversion, [("1.1", snapshots[3][0])]),
             ):
-                with self.subTest(cutoff=cutoff):
-                    rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(cutoff))
+                with self.subTest(cutoff=decision.decision_at):
+                    rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(decision.decision_at),
+                                                decision=decision)
                     self.assertEqual([(row["value"], row["retrievedAt"]) for row in rows], expected)
             with self.assertRaisesRegex(ValueError, "UTC offset"):
-                market.history_as_of(db, symbol, 10, datetime(2025, 1, 2, 12))
+                market.history_as_of(db, symbol, 10, datetime(2025, 1, 2, 12), decision=initial)
 
+        saved = self.directory / "decision.json"
+        saved.write_text(json.dumps(asdict(revision)), encoding="utf-8")
         cli_args = ["market_data", "--directory", str(self.directory), "history", symbol,
-                    "--as-of", "2025-01-02T12:10:00Z", "--limit", "1"]
+                    "--as-of", "2025-01-02T12:10:00Z", "--decision-snapshot", str(saved), "--limit", "1"]
         with patch("sys.argv", cli_args), redirect_stdout(io.StringIO()) as output:
             self.assertEqual(market.main(), 0)
         self.assertEqual(json.loads(output.getvalue())[0]["value"], "1.25")
@@ -107,11 +123,13 @@ class MarketDataTest(unittest.TestCase):
                        "updatedAt": f"2025-01-02T{observed}Z"}
             self.collect_at(symbol, payload, f"2025-01-02T{retrieved}.000Z")
 
-        cutoff = datetime.fromisoformat("2025-01-02T07:00:00-05:00")
+        cutoff = "2025-01-02T07:00:00-05:00"
+        decision = self.capture_at(cutoff)
         with closing(market.connect(self.directory)) as db:
-            rows = market.history_as_of(db, symbol, 10, cutoff)
+            rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(cutoff), decision=decision)
             self.assertEqual([row["value"] for row in rows], ["2501", "2500"])
-            self.assertEqual(market.history_as_of(db, symbol, 1, cutoff), rows[:1])
+            self.assertEqual(market.history_as_of(db, symbol, 1, datetime.fromisoformat(cutoff),
+                                                  decision=decision), rows[:1])
 
     def test_as_of_preserves_submillisecond_event_and_retrieval_cutoffs(self):
         symbol = "XAUUSD"
@@ -124,78 +142,112 @@ class MarketDataTest(unittest.TestCase):
                        "updatedAt": f"2025-01-03T{event}Z"}
             self.collect_at(symbol, payload, f"2025-01-03T{retrieved}Z")
 
-        before = datetime.fromisoformat("2025-01-02T19:00:00.000100-05:00")
-        exact = datetime.fromisoformat("2025-01-03T00:00:00.000900Z")
+        before = "2025-01-02T19:00:00.000100-05:00"
+        exact = "2025-01-03T00:00:00.000900Z"
+        early_pin, exact_pin = (self.capture_at(cutoff) for cutoff in (before, exact))
         with closing(market.connect(self.directory)) as db:
-            self.assertEqual([r["value"] for r in market.history_as_of(db, symbol, 10, before)], ["2500"])
-            rows = market.history_as_of(db, symbol, 10, exact)
+            early = market.history_as_of(db, symbol, 10, datetime.fromisoformat(before), decision=early_pin)
+            self.assertEqual([r["value"] for r in early], ["2500"])
+            rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(exact), decision=exact_pin)
             self.assertEqual([r["value"] for r in rows], ["2501", "2502", "2500"])
             self.assertEqual(rows[0]["observedAt"], "2025-01-03T00:00:00.000900Z")
             self.assertEqual(rows[1]["retrievedAt"], "2025-01-03T00:00:00.000900Z")
-            self.assertEqual(rows[1]["visibleAt"], "2025-01-03T00:00:00.000900Z")
+            self.assertEqual(rows[1]["visibleBy"], exact)
             self.assertEqual(market.history(db, symbol, 10),
-                             [{key: value for key, value in row.items() if key != "visibleAt"} for row in rows])
+                             [{key: value for key, value in row.items() if key != "visibleBy"} for row in rows])
 
-    def test_delayed_batch_is_ineligible_until_its_post_commit_visibility(self):
+    def test_uncommitted_marker_cannot_change_replay_for_a_captured_decision(self):
         symbol = "XAUUSD"
-        retrieved = "2025-01-03T00:00:00.000100Z"
-        visible = "2025-01-03T00:00:02.000900Z"
-        decision = datetime.fromisoformat("2025-01-02T19:00:02.000899-05:00")
-        payload = {"symbol": "XAU", "currency": "USD", "price": "2500", "updatedAt": retrieved}
-        responses = {
-            symbol: (symbol, retrieved, json.dumps(payload).encode(), market.normalize(symbol, payload), None),
-            "EURUSD": ("EURUSD", "2025-01-03T00:00:02.000800Z", b"[]", None, None),
-        }
-        archive = self.directory / "observations.sqlite"
-        with closing(market.connect(self.directory)) as reader:
-            self.assertEqual(market.history_as_of(reader, symbol, 1, decision), [])
+        first = {"symbol": "XAU", "currency": "USD", "price": "2500",
+                 "updatedAt": "2025-01-03T00:00:00.000100Z"}
+        self.collect_at(symbol, first, "2025-01-03T00:00:00.000200Z")
+        late = dict(first, price="2600")
+        response = (symbol, "2025-01-03T00:00:00.000300Z", json.dumps(late).encode(),
+                    market.normalize(symbol, late), None)
+        marker_inserted = Event()
+        allow_commit = Event()
 
-        def post_commit_clock(tz):
-            with closing(sqlite3.connect(archive)) as reader:
-                self.assertEqual(reader.execute("SELECT COUNT(*) FROM retrievals").fetchone()[0], 2)
-                self.assertEqual(market.history_as_of(reader, symbol, 1, decision), [])
-            return datetime.fromisoformat(visible).astimezone(tz)
+        class PausedWriter(sqlite3.Connection):
+            def executemany(writer, sql, parameters):
+                cursor = super().executemany(sql, parameters)
+                if "INSERT INTO replay_publications" in sql:
+                    if not writer.in_transaction:
+                        raise AssertionError("The marker must still be uncommitted")
+                    with self.assertRaisesRegex(ValueError, "active transaction"):
+                        market.capture_replay_decision(writer)
+                    marker_inserted.set()
+                    if not allow_commit.wait(timeout=10):
+                        raise TimeoutError("The replay reader did not release the marker transaction")
+                return cursor
+
+        def writer_connection(directory):
+            db = sqlite3.connect(directory / "observations.sqlite", factory=PausedWriter)
+            db.row_factory = sqlite3.Row
+            return db
 
         with (
-            patch.object(market, "retrieve", side_effect=responses.__getitem__),
-            patch.object(market, "datetime", wraps=datetime) as clock,
+            patch.object(market, "retrieve", return_value=response),
+            patch.object(market, "connect", side_effect=writer_connection),
+            ThreadPoolExecutor(max_workers=1) as pool,
         ):
-            clock.now.side_effect = post_commit_clock
-            market.collect(tuple(responses), self.directory)
-        clock.now.assert_called_once_with(timezone.utc)
+            writer = pool.submit(market.collect, (symbol,), self.directory)
+            try:
+                self.assertTrue(marker_inserted.wait(timeout=10))
+                with self.read_only() as reader:
+                    self.assertEqual(reader.execute("SELECT COUNT(*) FROM retrievals").fetchone()[0], 2)
+                    decision = market.capture_replay_decision(reader)
+                    cutoff = datetime.fromisoformat(decision.decision_at)
+                    with self.assertRaisesRegex(ValueError, "original decision snapshot"):
+                        market.history_as_of(reader, symbol, 1, cutoff)
+                    before = market.history_as_of(reader, symbol, 1, cutoff, decision=decision)
+            finally:
+                allow_commit.set()
+            writer.result(timeout=10)
 
-        with closing(market.connect(self.directory)) as reader:
-            self.assertEqual(market.history_as_of(reader, symbol, 1, decision), [])
-            row, = market.history_as_of(reader, symbol, 1, datetime.fromisoformat(visible))
-            self.assertEqual((row["value"], row["retrievedAt"], row["visibleAt"]), ("2500", retrieved, visible))
+        with self.read_only() as reader:
+            self.assertEqual(reader.execute("SELECT COUNT(*) FROM replay_publications").fetchone()[0], 2)
+            after = market.history_as_of(reader, symbol, 1, cutoff, decision=decision)
+            later = market.capture_replay_decision(reader)
+            next_result = market.history_as_of(reader, symbol, 1, datetime.fromisoformat(later.decision_at),
+                                               decision=later)
+        self.assertEqual([row["value"] for row in before], ["2500"])
+        self.assertEqual(after, before)
+        self.assertEqual([row["value"] for row in next_result], ["2600"])
 
     def test_separate_cutoffs_filter_before_limit_and_vintage_selection(self):
         symbol = "XAUUSD"
-        for event, retrieved, visible, price in (
-            ("16:00:00.000100", "16:01:00.000", "16:01:01.000", "2500"),
-            ("16:03:00.000", "16:04:00.000", "16:04:01.000", "2600"),
-            ("16:00:00.000100", "16:04:02.000", "16:05:00.000001", "2501"),
+        for event, retrieved, price in (
+            ("16:00:00.000100", "16:01:00.000", "2500"),
+            ("16:03:00.000", "16:04:00.000", "2600"),
         ):
             payload = {"symbol": "XAU", "currency": "USD", "price": price,
                        "updatedAt": f"2025-01-03T{event}Z"}
-            self.collect_at(symbol, payload, f"2025-01-03T{retrieved}Z", f"2025-01-03T{visible}Z")
+            self.collect_at(symbol, payload, f"2025-01-03T{retrieved}Z")
 
-        decision = "2025-01-03T16:05:00.000000Z"
+        cutoff = "2025-01-03T16:05:00Z"
+        decision = self.capture_at(cutoff)
+        revision = dict(payload, price="2501", updatedAt="2025-01-03T16:00:00.000100Z")
+        self.collect_at(symbol, revision, "2025-01-03T16:04:02.000Z")
+        later = self.capture_at("2025-01-03T16:05:00.000001Z")
         feature = "2025-01-03T11:00:00.000100-05:00"
         with closing(market.connect(self.directory)) as db:
-            rows = market.history_as_of(db, symbol, 1, datetime.fromisoformat(decision))
+            rows = market.history_as_of(db, symbol, 1, datetime.fromisoformat(cutoff), decision=decision)
             self.assertEqual([row["value"] for row in rows], ["2600"])
             rows = market.history_as_of(
-                db, symbol, 1, datetime.fromisoformat("2025-01-03T16:05:00.000001Z"),
-                feature_close=datetime.fromisoformat(feature),
+                db, symbol, 1, datetime.fromisoformat(later.decision_at),
+                decision=later, feature_close=datetime.fromisoformat(feature),
             )
             self.assertEqual([row["value"] for row in rows], ["2501"])
             with self.assertRaisesRegex(ValueError, "Feature close"):
                 market.history_as_of(db, symbol, 1, datetime.fromisoformat(feature),
-                                     feature_close=datetime.fromisoformat(decision))
+                                     decision=decision, feature_close=datetime.fromisoformat(cutoff))
+            with self.assertRaisesRegex(ValueError, "must match"):
+                market.history_as_of(db, symbol, 1, datetime.fromisoformat(cutoff), decision=later)
 
+        saved = self.directory / "decision.json"
+        saved.write_text(json.dumps(asdict(decision)), encoding="utf-8")
         cli_args = ["market_data", "--directory", str(self.directory), "history", symbol,
-                    "--as-of", decision, "--feature-close", feature, "--limit", "1"]
+                    "--as-of", cutoff, "--decision-snapshot", str(saved), "--feature-close", feature, "--limit", "1"]
         with patch("sys.argv", cli_args), redirect_stdout(io.StringIO()) as output:
             self.assertEqual(market.main(), 0)
         self.assertEqual([row["value"] for row in json.loads(output.getvalue())], ["2500"])
@@ -205,7 +257,8 @@ class MarketDataTest(unittest.TestCase):
         payload = {"symbol": "XAU", "currency": "USD", "price": "2500",
                    "updatedAt": "2025-01-03T00:00:00Z"}
         self.assertEqual(self.fetch([symbol], payload)[0]["status"], "saved")
-        cutoff = datetime.now(timezone.utc)
+        with self.read_only() as db:
+            decision = market.capture_replay_decision(db)
 
         class EarlierClock(datetime):
             @classmethod
@@ -215,7 +268,8 @@ class MarketDataTest(unittest.TestCase):
         with patch.object(market, "datetime", EarlierClock):
             self.assertEqual(self.fetch([symbol], payload)[0]["status"], "error")
             with closing(market.connect(self.directory)) as db:
-                rows = market.history_as_of(db, symbol, 10, cutoff)
+                rows = market.history_as_of(db, symbol, 10, datetime.fromisoformat(decision.decision_at),
+                                            decision=decision)
                 self.assertEqual([r["value"] for r in rows], ["2500"])
 
     def test_collect_refines_legacy_gold_identity_without_merging_distinct_quotes(self):
@@ -232,11 +286,13 @@ class MarketDataTest(unittest.TestCase):
 
         with closing(market.connect(self.directory)) as db:
             ordinary = market.history(db, "XAUUSD", 10)
-            replay = market.history_as_of(db, "XAUUSD", 10, datetime.now(timezone.utc))
+            decision = market.capture_replay_decision(db)
+            replay = market.history_as_of(db, "XAUUSD", 10, datetime.fromisoformat(decision.decision_at),
+                                          decision=decision)
             self.assertEqual([record["observedAt"] for record in ordinary],
                              [original["updatedAt"], another["updatedAt"]])
             self.assertEqual(ordinary,
-                             [{key: value for key, value in row.items() if key != "visibleAt"} for row in replay])
+                             [{key: value for key, value in row.items() if key != "visibleBy"} for row in replay])
             stored = db.execute("""
                 SELECT o.retrieval_id, s.retrieval_id
                 FROM observations o JOIN last_seen s ON s.observation_id = o.id
@@ -248,19 +304,26 @@ class MarketDataTest(unittest.TestCase):
         rate = {"base": "EUR", "quote": "USD", "rate": "1.23", "date": "2025-01-02"}
         self.fetch(["EURUSD"], rate)
         with closing(market.connect(self.directory)) as db, db:
-            db.execute("DROP TABLE retrieval_visibility")
+            db.execute("DROP TABLE replay_publications")
+            db.execute("DROP TABLE replay_archive")
+            db.execute("CREATE TABLE retrieval_visibility (retrieval_id INTEGER PRIMARY KEY, visible_at TEXT)")
+            db.execute("INSERT INTO retrieval_visibility VALUES (1, '2025-01-02T16:00:00.000Z')")
             self.assertEqual(market.history(db, "EURUSD", 1)[0]["value"], "1.23")
-        archive = (self.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
-        cutoff = datetime.now(timezone.utc)
-        with closing(sqlite3.connect(archive, uri=True)) as db:
-            self.assertEqual(market.history_as_of(db, "EURUSD", 1, cutoff), [])
+        with self.read_only() as db, self.assertRaisesRegex(ValueError, "no replay publication log"):
+            market.capture_replay_decision(db)
         with closing(market.connect(self.directory)) as db:
             self.assertEqual(market.history(db, "EURUSD", 1)[0]["value"], "1.23")
-            self.assertEqual(market.history_as_of(db, "EURUSD", 1, cutoff), [])
+            before = market.capture_replay_decision(db)
+            self.assertEqual(market.history_as_of(db, "EURUSD", 1, datetime.fromisoformat(before.decision_at),
+                                                  decision=before), [])
         self.assertEqual(self.fetch(["EURUSD"], rate)[0]["status"], "unchanged")
-        with closing(market.connect(self.directory)) as db:
-            self.assertEqual([row["value"] for row in market.history_as_of(db, "EURUSD", 1, datetime.now(timezone.utc))],
-                             ["1.23"])
+        cli_args = ["market_data", "--directory", str(self.directory), "capture-decision"]
+        with patch("sys.argv", cli_args), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(market.main(), 0)
+        after = market.ReplayDecision(**json.loads(output.getvalue()))
+        with self.read_only() as db:
+            rows = market.history_as_of(db, "EURUSD", 1, datetime.fromisoformat(after.decision_at), decision=after)
+            self.assertEqual([row["value"] for row in rows], ["1.23"])
 
     def test_closed_bars_are_idempotent_and_partial_bars_are_skipped(self):
         start = market.boundary_millis("2025-01-01")
