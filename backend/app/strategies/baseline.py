@@ -123,14 +123,14 @@ class TrendFollowingSignal:
                     f"Awaiting confirmation."
                 )
 
-        costs = cost_model.compute_costs(current_price, is_buy=(side == "BUY"))
-
         suggested_plan = None
         if side in ("BUY", "SELL"):
+            quantity = 100  # illustrative; human must adjust
+            costs = cost_model.compute_costs(current_price * quantity, is_buy=(side == "BUY"))
             suggested_plan = {
                 "instrument_id": instrument_id,
                 "side": side,
-                "quantity": 100,  # illustrative; human must adjust
+                "quantity": quantity,
                 "price": f"{current_price:.2f}",
                 "timestamp": timestamp,
                 "thesis": reasoning,
@@ -233,14 +233,14 @@ class MeanReversionSignal:
                 f"Awaiting extreme condition."
             )
 
-        costs = cost_model.compute_costs(current_price, is_buy=(side == "BUY"))
-
         suggested_plan = None
         if side in ("BUY", "SELL"):
+            quantity = 100  # illustrative; human must adjust
+            costs = cost_model.compute_costs(current_price * quantity, is_buy=(side == "BUY"))
             suggested_plan = {
                 "instrument_id": instrument_id,
                 "side": side,
-                "quantity": 100,  # illustrative; human must adjust
+                "quantity": quantity,
                 "price": f"{current_price:.2f}",
                 "timestamp": timestamp,
                 "thesis": reasoning,
