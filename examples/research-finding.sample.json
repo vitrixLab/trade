@@ -1,11 +1,11 @@
 {
   "schema_version": "1.0.0",
-  "finding_id": "FIND-20261120-001",
+  "finding_id": "FIND-20261120-006",
   "title": "BSM is a relative-pricing model, not a return forecast",
   "instrument_scope": "Options market (global)",
   "question_investigated": "Does Black-Scholes-Merton forecast stock expected returns?",
   "finding_type": "ANALYSIS",
-  "executive_finding": "The expected stock drift cancels out of the BSM replication argument. BSM prices options relative to the underlying, risk-free rate, time, and volatility only.",
+  "executive_finding": "The expected stock return cancels from the replication argument. For a European call or put, the model uses spot, strike, time to expiry, the risk-free rate, volatility and any constant continuous dividend yield. Set the yield to zero for a stock that pays no dividends.",
   "evidence_and_source_references": [
     "Black & Scholes (1973), DOI 10.1086/260062",
     "Merton (1973), DOI 10.2307/3003143",
@@ -15,7 +15,7 @@
   "recorded_at": "2026-11-20T00:00:00+08:00",
   "method": "Replication argument analysis",
   "results": "Drift term μ disappears from BSM PDE",
-  "limitations": "None for the theoretical result; empirical fit is imperfect under jumps and stochastic volatility",
+  "limitations": "The formula assumes continuous frictionless hedging and a diffusion with constant volatility. Discrete hedging, costs, jumps and changing volatility can produce replication errors.",
   "alternative_explanations": "None — derivation is unambiguous",
   "confidence": "high",
   "portfolio_relevance": "Do not use BSM to forecast directional returns; use for relative pricing and Greeks only",

@@ -17,6 +17,5 @@
     }
   ],
   "open_orders": [],
-  "data_status": "user_reported",
-  "notes": "Illustrative fixture only. Cash and positions are user-reported; not independently broker-verified. Reconcile against broker contract notes before use."
+  "data_status": "user_reported"
 }
