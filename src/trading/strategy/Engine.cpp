@@ -9,7 +9,9 @@ Engine::Engine(
     risk::Manager& risk)
     : spec_(spec), ai_(ai), risk_(risk) {}
 
-double Engine::computeVWAP(double high, double low, double close) const {
+double Engine::computeTypicalPrice(double high, double low, double close) const {
+    // Typical price (H+L+C)/3 — not volume-weighted average price.
+    // True VWAP requires per-bar price × volume aggregation over a session.
     return (high + low + close) / 3.0;
 }
 
