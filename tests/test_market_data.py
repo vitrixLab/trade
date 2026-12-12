@@ -280,6 +280,19 @@ class MarketDataTest(unittest.TestCase):
                 self.assertIn(message, result.stderr)
                 self.assertEqual(result.stdout, "")
 
+        # A legacy export cannot be upgraded by borrowing an untrusted local digest.
+        legacy = asdict(original)
+        del legacy["prefix_sha256"]
+        exported.write_text(json.dumps(legacy), encoding="utf-8")
+        result = subprocess.run(
+            [sys.executable, "-m", "backend.app.market_data", "--directory", str(self.directory),
+             "history", symbol, "--as-of", original.decision_at, "--decision-snapshot", str(exported)],
+            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("prefix_sha256", result.stderr)
+        self.assertEqual(result.stdout, "")
+
         # A JSON export cannot replace the corresponding archive-owned receipt.
         receipts = self.directory / "observations.decisions.sqlite"
         receipts.rename(self.directory / "saved-receipts.sqlite")

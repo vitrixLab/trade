@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert, select, text, update
+from sqlalchemy import create_engine, event, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -1106,6 +1106,29 @@ class WorkspacePlansTests(unittest.TestCase):
                 _renew(self.Session, job_id, attempt, event.return_value)
             with self.Session() as db:
                 self.assertEqual(db.scalar(select(jobs.c.lease_until)), expected)
+
+    def test_lease_expires_while_waiting_for_sqlite_writer(self):
+        self.grant()
+        self.submit_pair()
+        with patch("app.private_runs.time") as clock:
+            clock.time.return_value = 100
+
+            def before_write(conn, cursor, statement, params, context, many):
+                # Simulate a lock wait at the first write after replay.
+                if statement.startswith(("BEGIN IMMEDIATE", "UPDATE pair_worker_jobs")):
+                    clock.time.return_value = 190
+
+            def replay(fixture):
+                event.listen(self.engine, "before_cursor_execute", before_write)
+                return {"stale": True}, {"stale": True}
+
+            with patch("app.private_runs.run_pair", side_effect=replay):
+                self.assertTrue(process_one(self.Session))
+            event.remove(self.engine, "before_cursor_execute", before_write)
+            self.assertEqual(clock.time.return_value, 190)
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.state, job.result, job.evidence), ("running", None, None))
 
     def test_reclaimed_attempt_fences_late_completion(self):
         self.grant()

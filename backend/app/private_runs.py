@@ -47,13 +47,13 @@ jobs = Table(
 )
 
 
-def allowed(db, workspace, user, *, export=False):
+def allowed(db, workspace, user, *, export=False, lock=False):
     query = select(grants.c.can_export).join(members).where(
         grants.c.workspace_id == workspace, grants.c.user_id == user,
         grants.c.enabled.is_(True), members.c.status == "active",
         members.c.role.in_(("owner", "analyst")),
     )
-    permission = db.scalar(query)
+    permission = db.scalar(query.with_for_update() if lock else query)
     return permission is not None and (not export or permission)
 
 
@@ -95,6 +95,14 @@ def enqueue(db, workspace, user, key, fixture):
         return existing.job_id if existing.fixture == fixture else None
 
 
+def _lock_job(db, query):
+    # Reserve the SQLite writer before sampling the lease clock. Row-locking
+    # databases instead wait for the selected job with SELECT FOR UPDATE.
+    if db.get_bind().dialect.name == "sqlite":
+        db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+    return db.execute(query.with_for_update()).first()
+
+
 def _live_attempt(job_id, attempt, now):
     return and_(jobs.c.job_id == job_id, jobs.c.state == "running",
                 jobs.c.attempt == attempt, jobs.c.lease_until > now)
@@ -103,6 +111,7 @@ def _live_attempt(job_id, attempt, now):
 def _renew(session, job_id, attempt, stop):
     while not stop.wait(LEASE_SECONDS / 3):
         with session.begin() as db:
+            _lock_job(db, select(jobs.c.job_id).where(jobs.c.job_id == job_id))
             now = int(time.time())
             renewed = db.execute(update(jobs).where(
                 _live_attempt(job_id, attempt, now)
@@ -127,13 +136,13 @@ def process_one(session=SessionLocal):
     available = or_(jobs.c.state == "queued",
                     and_(jobs.c.state == "running", jobs.c.lease_until <= now))
     with session.begin() as db:
-        job = db.execute(select(jobs).where(available).order_by(jobs.c.job_id).limit(1)).first()
+        job = _lock_job(db, select(jobs).where(available).order_by(jobs.c.job_id).limit(1))
         if job is None:
             return False
         attempt = job.attempt + 1
         claimed = db.execute(update(jobs).where(
             jobs.c.job_id == job.job_id, available, jobs.c.attempt == job.attempt,
-        ).values(state="running", attempt=attempt, lease_until=now + LEASE_SECONDS))
+        ).values(state="running", attempt=attempt, lease_until=int(time.time()) + LEASE_SECONDS))
         if not claimed.rowcount:
             return False
         authorized = allowed(db, job.workspace_id, job.user_id)
@@ -150,13 +159,13 @@ def process_one(session=SessionLocal):
             values["error"] = "REPLAY_VERIFICATION_FAILED"
         except (KeyError, OSError, subprocess.TimeoutExpired):
             values = dict(state="queued" if attempt < 3 else "failed", error="WORKER_UNAVAILABLE")
-
         except Exception:
             logging.getLogger(__name__).exception("Unexpected replay failure for job %s", job.job_id)
             values = dict(state="failed", error="WORKER_ERROR")
 
     with session.begin() as db:
-        if not allowed(db, job.workspace_id, job.user_id):
+        _lock_job(db, select(jobs.c.job_id).where(jobs.c.job_id == job.job_id))
+        if not allowed(db, job.workspace_id, job.user_id, lock=True):
             values = dict(state="failed", error="ACCESS_REVOKED")
         db.execute(update(jobs).where(
             _live_attempt(job.job_id, attempt, int(time.time()))

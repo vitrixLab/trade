@@ -16,7 +16,25 @@ Main at the time of assembly was `dbadc24a0553dc1c8851c63d885ce0bd3b7841ee`. No 
 | Private worker | `agent1/51-private-worker` | `13c1b5baff55684955867139906368993502fb6c` | `a6b556bdc68388546c67a851a02fcc22c93e0338` | `13c1b5baff55684955867139906368993502fb6c` |
 | Combined exercise | `agent1/51-integration` | `13c1b5baff55684955867139906368993502fb6c` | `944ec73cc37f16aca43c3956d40ff3ac3e2beecc` | `3b191c0e39e4c6f419de9c390125925f53da0fd7` |
 
-## Signal API changes after the original handoff
+## Proposed compatibility changes pending acceptance
+
+Before enabling these changes, inventory callers of `POST /api/v1/ai/signal`.
+The identifier restriction applies to every request, including HOLD and empty
+series. Map genuine PSE instruments through the caller's instrument registry.
+Keep FX, metal and crypto observations in their own pipelines. Never relabel
+them as synthetic to bypass validation. Reserve `SYN` and `EXAMPLE` for fixtures.
+Clients should handle 422 without retrying unchanged input, omit timestamps
+when unavailable and allow null plan times. Existing records need no rewrite.
+
+Inventory saved replay decisions separately. Retain legacy exports and both
+databases for audit. Mark exports missing `prefix_sha256` as unverifiable by
+this reader. Never fill the field from the current archive or receipt. Capture
+a new decision at the next live boundary and save its JSON in separately
+controlled storage as described in [the registry](DATA_SOURCE_REGISTRY.md).
+A new decision cannot restore the earlier cutoff. Replacing all three artifacts
+remains outside this integrity check.
+
+### Signal API changes after the original handoff
 
 The illustrative PHP schedule accepts PSE identifiers such as `INSTR-PSE-MER-001`
 and synthetic `EXAMPLE` or `SYN` inputs. The identifier convention does not certify

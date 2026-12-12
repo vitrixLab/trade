@@ -361,9 +361,11 @@ class CostProvenancePersistenceTests(unittest.TestCase):
                     for prior in (1 / 256, 0.001):
                         for family, side, total in (("trend", "BUY", 20.19),
                                                     ("mean_reversion", "SELL", 21.57)):
-                            response = submit(family, 2.30, prior)
+                            instrument = "INSTR-PSE-MER-001" if prior == 1 / 256 else "SYN"
+                            response = submit(family, 2.30, prior, instrument)
                             self.assertEqual(response.status_code, 200)
                             plan = response.json()["suggested_plan"]
+                            self.assertEqual(plan["instrument_id"], instrument)
                             self.assertEqual((plan["side"], plan["price"]), (side, "2.30"))
                             self.assertEqual(plan["estimated_costs"]["total"], total)
                     fallback = submit("unsupported", 1).json()

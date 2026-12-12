@@ -21,6 +21,8 @@ or its export flag. No billing synchronization or external model service is conf
 2. With both replay environment variables and the same database configured,
    run `python -m app.private_runs` from backend once per polling cycle.
    Each invocation claims at most one row. A 90-second lease permits crash recovery.
+   Renewal and completion acquire the database write lock before checking expiry.
+   SQLite reserves the writer only for the short database operation. Replay runs outside that lock.
    The worker renews every 30 seconds. Only the current unexpired attempt can publish results.
    Unexpected replay failures return `WORKER_ERROR` and leave details in the worker log.
    Transient failures permit three attempts. Invalid evidence fails permanently.
