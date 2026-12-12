@@ -1,0 +1,44 @@
+"""Independent numerical audit of quoted prices, in a local composition of #36, #38, #46 and #45."""
+import sys,json,hashlib
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+D=Path(__file__).resolve().parent
+root=Path(sys.argv[1]).resolve()
+sys.path.insert(0,str(root/'backend'))
+from app.strategies.baseline import TrendFollowingSignal,MeanReversionSignal
+from app.strategies.cost_model import DEFAULT_COST_MODEL
+def ref(n,buy):
+    # Integer notional in pesos at 100 units. Basis point arithmetic in exact integers.
+    def cents(bps):return (n*bps+50)//100
+    parts=dict(commission=max(2000,cents(25)),exchange_fee=cents(1),spread=cents(5),slippage=cents(2),tax=0 if buy else cents(60))
+    parts['total']=sum(parts.values())
+    return parts
+def errors(test,n,buy):
+    return [k for k,v in ref(n,buy).items() if Decimal(str(test[k]))*100!=v]
+summary={}
+for strat in [TrendFollowingSignal(),MeanReversionSignal()]:
+ for buy in [True,False]:
+    key=type(strat).__name__+(' BUY' if buy else ' SELL')
+    misses,fields=[],Counter()
+    examples={}
+    for n in range(1,100001):
+        px=n/100
+        # The history is exactly representable so the prior averages coincide.
+        prev=0.00390625 if (buy==isinstance(strat,TrendFollowingSignal)) else 1024
+        p=strat.compute('SYN',[prev]*30+[px]).suggested_plan
+        assert p and p['side']==('BUY' if buy else 'SELL') and p['quantity']==100 and Decimal(p['price'])*100==n
+        result=p['estimated_costs']
+        bad=errors(result,n,buy)
+        if bad:
+            fields.update(bad)
+            misses.append(n)
+            for field in bad:
+                examples.setdefault(field,[p['price'],str(float(p['price'])*100),result[field],ref(n,buy)[field]/100])
+    summary[key]=dict(mismatches=len(misses),fields=fields,examples=examples,prices_sha256=hashlib.sha256(str(misses).encode()).hexdigest())
+    print(key,json.dumps(summary[key]),flush=True)
+for buy in [True,False]:
+    misses=sum(bool(errors(DEFAULT_COST_MODEL.compute_costs(n,is_buy=buy),n,buy)) for n in range(1,100001))
+    print('direct integer inputs',buy,misses,flush=True)
+    assert misses==0
+if len(sys.argv)>2:Path(sys.argv[2]).write_text(json.dumps(summary,indent=2),encoding='utf8')

@@ -1,0 +1,90 @@
+{
+  "TrendFollowingSignal BUY": {
+    "mismatches": 216,
+    "fields": {
+      "spread": 216,
+      "total": 216
+    },
+    "examples": {
+      "spread": [
+        "2.30",
+        "229.99999999999997",
+        0.11,
+        0.12
+      ],
+      "total": [
+        "2.30",
+        "229.99999999999997",
+        20.18,
+        20.19
+      ]
+    },
+    "prices_sha256": "4d95991b788bc510f426321bda3e8b45b20182a1e25f184ee4a83289f8d503bd"
+  },
+  "TrendFollowingSignal SELL": {
+    "mismatches": 216,
+    "fields": {
+      "spread": 216,
+      "total": 216
+    },
+    "examples": {
+      "spread": [
+        "2.30",
+        "229.99999999999997",
+        0.11,
+        0.12
+      ],
+      "total": [
+        "2.30",
+        "229.99999999999997",
+        21.56,
+        21.57
+      ]
+    },
+    "prices_sha256": "4d95991b788bc510f426321bda3e8b45b20182a1e25f184ee4a83289f8d503bd"
+  },
+  "MeanReversionSignal BUY": {
+    "mismatches": 216,
+    "fields": {
+      "spread": 216,
+      "total": 216
+    },
+    "examples": {
+      "spread": [
+        "2.30",
+        "229.99999999999997",
+        0.11,
+        0.12
+      ],
+      "total": [
+        "2.30",
+        "229.99999999999997",
+        20.18,
+        20.19
+      ]
+    },
+    "prices_sha256": "4d95991b788bc510f426321bda3e8b45b20182a1e25f184ee4a83289f8d503bd"
+  },
+  "MeanReversionSignal SELL": {
+    "mismatches": 216,
+    "fields": {
+      "spread": 216,
+      "total": 216
+    },
+    "examples": {
+      "spread": [
+        "2.30",
+        "229.99999999999997",
+        0.11,
+        0.12
+      ],
+      "total": [
+        "2.30",
+        "229.99999999999997",
+        21.56,
+        21.57
+      ]
+    },
+    "prices_sha256": "4d95991b788bc510f426321bda3e8b45b20182a1e25f184ee4a83289f8d503bd"
+  }
+}

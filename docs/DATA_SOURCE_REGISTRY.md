@@ -55,6 +55,18 @@ The default collection runs once. Use `collect --every 60 XAUUSD BTCUSD ETHUSD` 
 
 The collector stores raw quote responses, retrieval outcomes, timestamps, and distinct observations in `data/market/observations.sqlite`. Each successful candle backfill reports the number retrieved and the number newly inserted. Candle queries use a half-open UTC time range and skip unfinished candles. Gold history starts with the first locally collected spot quote.
 
+Capture the decision's live archive view with `python3 -m backend.app.market_data capture-decision` and archive its JSON alongside the decision. It records the snapshot ID, the archive ID, the highest committed publication ID seen in a single read, and the UTC decision time sampled after that read. Capture opens the quote archive read-only and writes a receipt with a SHA-256 digest of the committed publication prefix to the adjacent `observations.decisions.sqlite` before exporting JSON. The digest covers the ordered publication IDs, linked retrieval metadata, and raw payloads through the decision's publication boundary.
+
+Replay opens both databases read-only, checks the exported snapshot fields against the receipt, and recomputes the digest on the same SQLite read snapshot used for replay. Each capture and verification scans the captured prefix. A consistent copy or relocation of both database files preserves the evidence. Publications above the captured boundary have no effect on the digest. Keep the receipt database beside the quote archive under its matching name and protect it from modification. Older receipts with no stored digest are rejected. A new capture establishes the current view.
+
+For a snapshot with decision time `2026-12-11T12:00:00Z`, run `python3 -m backend.app.market_data history EURUSD --as-of 2026-12-11T12:00:00Z --decision-snapshot decision.json --feature-close 2026-12-10T23:59:59Z --limit 10`. A decision cutoff without its original snapshot and capture receipt has insufficient evidence.
+
+Both cutoffs are inclusive and require UTC offsets. The feature close defaults to the decision time and must be at or before it. The reader admits successful responses in the captured publication prefix with retrieval at or before the decision and events at or before the feature close. It applies the filters before choosing the latest eligible retrieval per observation and limiting the result. Equal retrieval times are ordered by archive retrieval ID. The EUR/USD event boundary uses the UTC date of the feature close.
+
+`observedAt` is the provider event time or reference date. `retrievedAt` is when the collector finished handling the response. `visibleBy` is the decision snapshot time, which attests that the replay reader had observed the publication by that point. The collector appends publication IDs in a separate transaction. SQLite readers can only capture committed publication IDs, so a later commit cannot change the prefix already captured for a decision. Older retrievals without committed publication IDs remain available through ordinary history. Existing timestamp-only visibility markers are ineligible for replay. The snapshot covers the SQLite archive. Historical walk-forward admission, public snapshot publication and provider publication require their own evidence.
+
+Intraday quote timestamps retain microseconds when available. Older retrieval records retain their recorded millisecond precision. When an older gold quote recurs, the collector uses its original payload to refine the stored event time in place. Replay uses the ingestion outcome for clock validation and continues to validate payload structure. Candle backfills, provider coverage, historical instrument eligibility, delistings and price adjustments require separate evidence.
+
 The frontend reads the atomic `latest.json` snapshot from the same directory at `GET /api/market/collection`. It checks for newly saved data once a minute while the panel is open. A failed retrieval leaves the last saved value visible with its original date and a failure label. For separate worker and frontend processes, point `MARKET_DATA_DIR` at the same persistent directory using an absolute path.
 
 ## Source quality hierarchy
@@ -71,3 +83,14 @@ The frontend reads the atomic `latest.json` snapshot from the same directory at 
 - Distinguish announcement date from effective date and observation period.
 - Check market timezone, holidays, stale quotes and currency/unit conversions.
 - Every derived metric must identify source inputs and calculation method.
+
+### Replay time boundaries
+
+Event time is the provider observation time. It must be at or before feature close.
+Retrieval time records local receipt and must be at or before the decision.
+Archive commit makes a publication readable. The captured committed prefix proves
+visibility by the decision, not the exact first instant of visibility. Never infer
+first visibility from retrieval. Require a separate first-visible record for historical admission.
+Feature close cannot follow the decision. Apply all filters before the history limit.
+Offset timestamps normalize to UTC. Reject nonzero digits beyond microseconds at
+ingest and replay, including legacy payloads, to avoid rounding into an earlier window.

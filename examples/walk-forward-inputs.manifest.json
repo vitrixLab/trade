@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "experiment_id": "synthetic-walk-forward-inputs",
+  "run_id": "synthetic-walk-forward-20261211T031704274503Z",
+  "code_commit": "637f35a7f1e617c89d1b6cff3a33473354c60bf8",
+  "datasets": [
+    {
+      "dataset_id": "synthetic-walk-forward-inputs",
+      "version": "1.0.0",
+      "provider": "repository-authored-synthetic",
+      "record_url": null,
+      "entitlement": "Repository-authored synthetic records; no provider market data used.",
+      "artifacts": [
+        {
+          "path": "examples/walk-forward-inputs.sample.json",
+          "sha256": "0bde319e00c8d702788d714eddce9e9c1bcec2fd4fae54ea7155d933167a2782"
+        }
+      ],
+      "published_at": null,
+      "retrieved_at": null,
+      "observation_window": {
+        "start": "2025-01-02T16:00:00Z",
+        "end": "2025-01-05T16:00:00Z"
+      },
+      "event_time_cutoff": "2025-01-05T16:00:00Z",
+      "availability_cutoff": "2025-01-05T16:05:00Z"
+    }
+  ],
+  "strategy": {
+    "id": "walk-forward-input-audit",
+    "version": "637f35a7f1e617c89d1b6cff3a33473354c60bf8",
+    "specification": "docs/HISTORICAL_DATA_AND_WALK_FORWARD.md#offline-milestone",
+    "parameters": {},
+    "sizing": "The input audit does not size or simulate orders.",
+    "benchmark": "Compare to the hand-checked fixture expectations in tests/test_walk_forward_inputs.py."
+  },
+  "universe": {
+    "instrument_ids": [
+      "SYNTH-A",
+      "SYNTH-B",
+      "SYNTH-C"
+    ],
+    "eligibility_rule": "Require both effective_at and available_at at or before each decision; take the latest effective edition known then."
+  },
+  "splits": [
+    {
+      "train": {
+        "start": "2025-01-02T00:00:00Z",
+        "end": "2025-01-03T00:00:00Z"
+      },
+      "validation": {
+        "start": "2025-01-03T00:00:00Z",
+        "end": "2025-01-04T00:00:00Z"
+      },
+      "test": {
+        "start": "2025-01-04T00:00:00Z",
+        "end": "2025-01-05T00:00:00Z"
+      }
+    },
+    {
+      "train": {
+        "start": "2025-01-02T00:00:00Z",
+        "end": "2025-01-04T00:00:00Z"
+      },
+      "validation": {
+        "start": "2025-01-04T00:00:00Z",
+        "end": "2025-01-05T00:00:00Z"
+      },
+      "test": {
+        "start": "2025-01-05T00:00:00Z",
+        "end": "2025-01-06T00:00:00Z"
+      }
+    }
+  ],
+  "execution": {
+    "command": [
+      "python",
+      "-m",
+      "backend.app.walk_forward_inputs",
+      "examples/walk-forward-inputs.sample.json"
+    ],
+    "working_directory": ".",
+    "settings": {
+      "mode": "offline synthetic input validation",
+      "cutoffs": "Per decision, use expected_close_at for event time and decision_at for availability. Both cutoffs are inclusive.",
+      "output_capture": "Capture raw stdout bytes at the output path in this manifest."
+    },
+    "random_seed": null,
+    "cost_assumptions": {
+      "spread": "Inapplicable to input selection; no simulated fills.",
+      "commissions": "Inapplicable to input selection; no simulated fills.",
+      "slippage": "Inapplicable to input selection; no simulated fills.",
+      "financing_borrow": "Inapplicable to input selection; no simulated fills.",
+      "roll": "Inapplicable to input selection; no simulated fills.",
+      "market_impact": "Inapplicable to input selection; no simulated fills."
+    }
+  },
+  "environment": {
+    "platform": "Windows-10-10.0.19041-SP0 (AMD64)",
+    "runtimes": {
+      "python": "3.12.5"
+    },
+    "dependencies": {}
+  },
+  "status": "succeeded",
+  "started_at": "2026-12-11T03:17:04.274503Z",
+  "finished_at": "2026-12-11T03:17:04.464721Z",
+  "outputs": [
+    {
+      "path": "examples/walk-forward-inputs.result.json",
+      "sha256": "5b33ba177fa61122bb84c3a9497ff964e35109a9ea88f80932d4ebb4d7858695"
+    }
+  ],
+  "metrics": {
+    "test_decisions": 2,
+    "missing_expected_closes": 1
+  },
+  "validation": {
+    "status": "not_reviewed",
+    "reviewer": null,
+    "evidence": []
+  },
+  "notes": "Availability is authored in the synthetic fixture. There was no external retrieval, strategy fitting or historical evaluation. No independent reviewer is recorded."
+}

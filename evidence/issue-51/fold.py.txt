@@ -1,0 +1,36 @@
+import json,sys,copy
+from pathlib import Path
+D=Path(__file__).resolve().parent
+def run(folder):
+    sys.path.insert(0,str(folder))
+    from backend.app.walk_forward_inputs import evaluate
+    from backend.app.research_manifest import manifest_consistency_errors
+    from jsonschema import Draft202012Validator,FormatChecker
+    def load(name):return json.loads((folder/name).read_text(encoding='utf-8'))
+    f=load('examples/walk-forward-inputs.sample.json')
+    m=load('examples/walk-forward-inputs.manifest.json')
+    schema=load('schemas/research-experiment.schema.json')
+    from referencing import Registry, Resource
+    common=load("schemas/common.schema.json")
+    registry=Registry().with_resource(common['$id'], Resource.from_contents(common))
+    validator=Draft202012Validator(schema,format_checker=FormatChecker(),registry=registry)
+    print('Manifest schema and consistency at baseline',list(validator.iter_errors(m)),manifest_consistency_errors(m))
+    for frac in ('Z','.0000001Z','.000001Z'):
+        r=copy.deepcopy(f)
+        r['observations'][1]['available_at']='2025-01-05T16:05:00'+frac
+        try:x=evaluate(r)['folds'][1]['test'][0]
+        except ValueError as e:
+            assert frac=='.0000001Z';print(frac,e);continue
+        print(frac,x['decision_at'],x['histories']['SYNTH-A'][0])
+    for kind in ('identical','overlap','adjacent'):
+        a,b=copy.deepcopy(f),copy.deepcopy(m)
+        if kind=='identical':
+            a['splits'][1]=copy.deepcopy(a['splits'][0])
+        elif kind=='overlap':
+            a['splits'][0]['test']['end']='2025-01-05T12:00:00Z'
+        b['splits']=a['splits']
+        try:
+            result=len(evaluate(a)['folds'])
+        except Exception as ex: result=str(ex)
+        print(kind,'schema:',[e.message for e in validator.iter_errors(b)],'consistency:',manifest_consistency_errors(b),'harness:',result)
+if __name__=='__main__':run(Path(sys.argv[1]).resolve() if len(sys.argv)>1 else D/'sprint')
