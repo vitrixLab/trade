@@ -1,0 +1,28 @@
+import sys,unittest
+from pathlib import Path
+from unittest.mock import patch
+sys.path.insert(0,str(Path(sys.argv.pop(1)).resolve()/'backend/tests'))
+import test_workspace_plans as w
+class Review(w.WorkspacePlansTests):
+ def test_review_revoke(self):
+    self.grant()
+    self.assertEqual(self.submit_pair().status_code,202)
+    def replay(_):
+        with self.Session.begin() as db:db.execute(w.update(w.grants).values(enabled=False))
+        return {'a':1},{'b':2}
+    with patch('app.private_runs.run_pair',side_effect=replay):w.process_one(self.Session)
+    with self.Session() as db:
+        r=db.execute(w.select(w.jobs)).one()
+        self.assertEqual((r.state,r.error,r.result,r.evidence),('failed','ACCESS_REVOKED',None,None))
+ def test_review_reclaim(self):
+    self.grant()
+    self.assertEqual(self.submit_pair().status_code,202)
+    def replay(_):
+        with self.Session.begin() as db:db.execute(w.update(w.jobs).values(lease_until=0))
+        with patch('app.private_runs.run_pair',return_value=({'a':2},{'b':2})):w.process_one(self.Session)
+        return {'a':1},{'b':1}
+    with patch('app.private_runs.run_pair',side_effect=replay):w.process_one(self.Session)
+    with self.Session() as db:
+        r=db.execute(w.select(w.jobs)).one()
+        self.assertEqual((r.state,r.attempt,r.result,r.evidence),('completed',2,{'a':2},{'b':2}))
+unittest.main()
