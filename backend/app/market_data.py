@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from hashlib import sha256
+from http.client import HTTPException
 import json
 import os
 from pathlib import Path
@@ -36,6 +37,7 @@ class ReplayDecision:
     decision_at: str
     publication_id: int
     snapshot_id: str
+    prefix_sha256: str
 
 
 def utc(value, *, validate_future=True):
@@ -93,7 +95,7 @@ def retrieve(symbol):
         payload = json.loads(raw, parse_float=Decimal)
         if payload not in (None, [], {}):
             observation = normalize(symbol, payload)
-    except (URLError, OSError, ValueError, TypeError, KeyError, IndexError, InvalidOperation, OverflowError, AttributeError) as exc:
+    except (HTTPException, URLError, OSError, ValueError, TypeError, KeyError, IndexError, InvalidOperation, OverflowError, AttributeError) as exc:
         error = str(exc) or type(exc).__name__
     return symbol, utc(datetime.now(timezone.utc)), raw, observation, error
 
@@ -200,7 +202,7 @@ def capture_replay_decision(db):
         archive_id, publication_id = replay_frontier(db)
         decision_at = utc(datetime.now(timezone.utc), validate_future=False)
         prefix_sha256 = _publication_prefix_sha256(db, publication_id)
-    decision = ReplayDecision(archive_id, decision_at, publication_id, uuid4().hex)
+    decision = ReplayDecision(archive_id, decision_at, publication_id, uuid4().hex, prefix_sha256)
     # The receipt is independent of the archive writer's lock. A decision can
     # record what a read-only connection saw while a publication is pending.
     try:
@@ -230,7 +232,7 @@ def capture_replay_decision(db):
 
 
 def verify_decision_receipt(db, decision):
-    text_fields = (decision.snapshot_id, decision.archive_id, decision.decision_at)
+    text_fields = (decision.snapshot_id, decision.archive_id, decision.decision_at, decision.prefix_sha256)
     if type(decision.publication_id) is not int or any(type(value) is not str for value in text_fields):
         raise ValueError("Invalid decision snapshot fields")
     receipt_uri = decision_receipt_path(db).resolve().as_uri() + "?mode=ro"
@@ -253,6 +255,9 @@ def verify_decision_receipt(db, decision):
         raise ValueError("Decision capture receipt store is unavailable") from exc
     if prefix is None:
         raise ValueError("Decision capture receipt has no archive prefix digest")
+    # The caller must retain the original decision outside the mutable archive.
+    if prefix[0] != decision.prefix_sha256:
+        raise ValueError("Receipt prefix does not match the captured decision")
     return prefix[0]
 
 
@@ -361,8 +366,12 @@ def refine_legacy_gold_observation(db, provider, observation):
     """, (provider, legacy_time, legacy_time, value)).fetchone()
     if legacy is None:
         return
-    original = normalize("XAUUSD", json.loads(legacy["payload"], parse_float=Decimal),
-                         validate_future=False)
+    try:
+        original = normalize("XAUUSD", json.loads(legacy["payload"], parse_float=Decimal),
+                             validate_future=False)
+    except (ValueError, TypeError, KeyError, InvalidOperation, OverflowError, RecursionError):
+        # Without a provable identity, preserve the legacy row and its raw evidence.
+        return
     if original == observation:
         db.execute("UPDATE OR IGNORE observations SET observed_at = ?, source_id = ? WHERE id = ?",
                    (observed, source_id, legacy["id"]))
@@ -417,7 +426,9 @@ def boundary_millis(text):
         moment = moment.replace(tzinfo=timezone.utc)
     if moment.tzinfo is None:
         raise ValueError("Include a UTC offset for intraday boundaries")
-    return int(moment.timestamp() * 1000)
+    if moment.microsecond % 1000:
+        raise ValueError("Candle boundaries must align to milliseconds")
+    return (moment - datetime(1970, 1, 1, tzinfo=timezone.utc)) // timedelta(milliseconds=1)
 
 
 def ingest_bars(instrument_id, interval, start, end, directory=None):
@@ -450,16 +461,20 @@ def ingest_bars(instrument_id, interval, start, end, directory=None):
             previous = since - 1
             with db:
                 for row in page:
+                    if not isinstance(row, list) or len(row) < 7:
+                        raise ValueError("Incomplete Binance.US candle")
                     opened, closed = row[0], row[6]
                     if not (type(opened) is int and type(closed) is int and previous < opened <= closed and opened < until):
                         raise ValueError("Invalid or unordered Binance.US candle")
                     previous = opened
                     if closed >= until:
                         continue
-                    o, h, low, c, volume = map(Decimal, row[1:6])
-                    if not (0 < low <= min(o, c) <= max(o, c) <= h and volume >= 0 and all(
-                        v.is_finite() for v in (o, h, low, c, volume)
-                    )):
+                    try:
+                        o, h, low, c, volume = map(Decimal, row[1:6])
+                    except (InvalidOperation, TypeError, ValueError) as exc:
+                        raise ValueError("Invalid OHLCV values") from exc
+                    if not (all(v.is_finite() for v in (o, h, low, c, volume))
+                            and 0 < low <= min(o, c) <= max(o, c) <= h and volume >= 0):
                         raise ValueError("Invalid OHLCV values")
                     cursor = db.execute("""
                         INSERT INTO bars VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

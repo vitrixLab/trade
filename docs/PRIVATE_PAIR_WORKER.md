@@ -16,10 +16,13 @@ or its export flag. No billing synchronization or external model service is conf
 1. Use a signed-in session and the configured frontend Origin to POST
    /api/v1/workspaces/{workspace_id}/pair-runs with a request_key and fixture
    synthetic-pair-success or synthetic-replay-failure. Reuse the key for network retries.
-   Conflicting inputs return 409.
+   Conflicting inputs return 409. Each user may have eight queued or running jobs per workspace.
+   Further submissions return 429 until a slot opens. Retrying an existing key still works.
 2. With both replay environment variables and the same database configured,
    run `python -m app.private_runs` from backend once per polling cycle.
    Each invocation claims at most one row. A 90-second lease permits crash recovery.
+   The worker renews every 30 seconds. Only the current unexpired attempt can publish results.
+   Unexpected replay failures return `WORKER_ERROR` and leave details in the worker log.
    Transient failures permit three attempts. Invalid evidence fails permanently.
 3. GET the same path suffixed with /{job_id} for status and result. Append /evidence
    to download the source hashes, cutoffs and observed rows after success.

@@ -16,8 +16,8 @@ from app.core.security import require_researcher
 from app.db.research import research_records
 from app.db.session import get_db
 from app.main import app
-from app.schemas.ai_research import EstimatedCosts, SignalResponse
-from app.strategies.baseline import MeanReversionSignal, TrendFollowingSignal
+from app.schemas.ai_research import EstimatedCosts, SignalRequest, SignalResponse
+from app.strategies.baseline import MeanReversionSignal, TrendFollowingSignal, compute_all_signals
 from app.strategies.cost_model import (
     COST_MODEL_VERSION,
     DEFAULT_COST_MODEL,
@@ -75,6 +75,27 @@ def schedule_oracle(notional, is_buy):
 
 
 class CostSemanticsTests(unittest.TestCase):
+    def test_signal_request_bounds_and_timeline(self):
+        args = dict(instrument_id="SYN", strategy_family="trend")
+        first, second = "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"
+        SignalRequest(**args, prices=[1, 2], timestamps=[first, second])
+        for times in ([first], [second, first], [first, first], ["2026-01-01", second]):
+            with self.assertRaises(ValueError):
+                SignalRequest(**args, prices=[1, 2], timestamps=times)
+        with self.assertRaises(ValueError):
+            SignalRequest(**args, prices=[1] * 10001)
+
+    def test_replay_uses_last_observation_or_unknown_time(self):
+        for times in (None, ["2026-01-03T00:00:00Z"] * 31):
+            args = ("INSTR-PSE-MER-001", [1] * 30 + [2], times)
+            signals = compute_all_signals(*args)
+            self.assertEqual(signals, compute_all_signals(*args))
+            expected = times[-1] if times else None
+            self.assertEqual(signals["timestamp"], expected)
+            for family in ("trend", "mean_reversion"):
+                self.assertEqual(signals[family]["timestamp"], expected)
+                self.assertEqual(signals[family]["suggested_plan"]["timestamp"], expected)
+
     def test_independent_schedule_oracle_matches_every_field(self):
         notionals = [
             1.0,
@@ -320,10 +341,10 @@ class CostProvenancePersistenceTests(unittest.TestCase):
                     get_db: database,
                     require_researcher: lambda: {"sub": "reviewer"},
                 }), TestClient(app) as client:
-                    def submit(family, price):
+                    def submit(family, price, prior=2, instrument="EXAMPLE"):
                         return client.post("/api/v1/ai/signal", json={
-                            "instrument_id": "EXAMPLE", "strategy_family": family,
-                            "prices": [2] * 30 + [price],
+                            "instrument_id": instrument, "strategy_family": family,
+                            "prices": [prior] * 30 + [price],
                         })
 
                     for family in ("trend", "mean_reversion", "unsupported"):
@@ -331,6 +352,20 @@ class CostProvenancePersistenceTests(unittest.TestCase):
                             self.assertEqual(submit(family, price).status_code, 422)
                     with engine.connect() as db:
                         self.assertEqual(db.execute(select(research_records)).all(), [])
+                    for instrument in ("XAUUSD", "EURUSD", "BTCUSD", "ETHUSD", "UNKNOWN"):
+                        self.assertEqual(submit("trend", 2.30, instrument=instrument).status_code, 422)
+                    for prior in (0, -1, 1e308, "NaN", "Infinity", "-Infinity"):
+                        self.assertEqual(submit("trend", 2.30, prior).status_code, 422)
+                    with engine.connect() as db:
+                        self.assertEqual(db.execute(select(research_records)).all(), [])
+                    for prior in (1 / 256, 0.001):
+                        for family, side, total in (("trend", "BUY", 20.19),
+                                                    ("mean_reversion", "SELL", 21.57)):
+                            response = submit(family, 2.30, prior)
+                            self.assertEqual(response.status_code, 200)
+                            plan = response.json()["suggested_plan"]
+                            self.assertEqual((plan["side"], plan["price"]), (side, "2.30"))
+                            self.assertEqual(plan["estimated_costs"]["total"], total)
                     fallback = submit("unsupported", 1).json()
                     self.assertEqual(fallback["side"], "HOLD")
                     self.assertIsNone(fallback["suggested_plan"])
@@ -345,9 +380,17 @@ class CostProvenancePersistenceTests(unittest.TestCase):
                 engine.dispose()
             with create_engine(url, poolclass=NullPool).connect() as db:
                 saved = db.execute(select(research_records.c.payload)).scalars().all()
-                self.assertEqual(len(saved), 3)
+                self.assertEqual(len(saved), 7)
+                for item in saved:
+                    if item["suggested_plan"]:
+                        costs = item["suggested_plan"]["estimated_costs"]
+                        cents = costs["amounts_cents"]
+                        self.assertEqual(cents["total"], sum(v for k, v in cents.items() if k != "total"))
+                        for key, value in cents.items():
+                            self.assertEqual(Decimal(str(costs[key])) * 100, value)
                 self.assertEqual(sorted(p["suggested_plan"]["estimated_costs"]["total"]
-                                        for p in saved if p["suggested_plan"]), [20.09, 20.78])
+                                        for p in saved if p["suggested_plan"]),
+                                 [20.09, 20.19, 20.19, 20.78, 21.57, 21.57])
 
     def test_signal_record_persists_cost_model_version(self):
         with tempfile.TemporaryDirectory() as tmp:

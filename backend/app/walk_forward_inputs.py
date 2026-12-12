@@ -2,12 +2,13 @@
 
 import argparse
 from datetime import timezone
-
-from .precise_time import parse_instant
 from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
 import sys
+
+from .precise_time import parse_instant
+from .research_manifest import split_consistency_errors
 
 
 def instant(text):
@@ -74,6 +75,10 @@ def as_of(eligibility, observations, decision, expected_close):
 
 
 def evaluate(fixture):
+    errors = split_consistency_errors(fixture["splits"], parse_time=instant)
+    if errors:
+        raise ValueError("; ".join(errors))
+
     eligibility = index_editions(fixture["eligibility"], "effective_at", "eligible")
     observations = index_editions(fixture["observations"], "observed_at", "close")
     decisions = {}
@@ -85,24 +90,16 @@ def evaluate(fixture):
         decisions[decision] = expected
 
     results = []
-    previous_test_end = None
     for fold in fixture["splits"]:
         members = {}
-        previous_end = None
         for phase in ("train", "validation", "test"):
             if phase == "validation" and fold[phase] is None:
                 members[phase] = []
                 continue
             start, end = (instant(fold[phase][edge]) for edge in ("start", "end"))
-            if start >= end or (previous_end is not None and start < previous_end):
-                raise ValueError("Fold windows must be nonempty, chronological and disjoint")
-            if phase == "test" and previous_test_end is not None and start < previous_test_end:
-                raise ValueError("Test windows must be chronological and disjoint across folds")
             members[phase] = sorted(decision for decision in decisions if start <= decision < end)
             if not members[phase]:
                 raise ValueError(f"{phase} window contains no decisions")
-            previous_end = end
-        previous_test_end = previous_end
         results.append({
             "train": [utc_text(decision) for decision in members["train"]],
             "validation": [utc_text(decision) for decision in members["validation"]],

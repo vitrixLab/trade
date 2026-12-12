@@ -37,7 +37,7 @@ from app.db.plans import (
 from app.api.v1.endpoints.workspace_plans import _request_hash
 from app.db.session import get_db
 from app.main import app
-from app.private_runs import grants, jobs, process_one
+from app.private_runs import MAX_PENDING, _renew, grants, jobs, process_one
 
 ORIGIN = "http://localhost:3000"
 
@@ -1077,6 +1077,71 @@ class WorkspacePlansTests(unittest.TestCase):
             self.assertEqual(self.client.get(url + suffix).status_code, 404)
         with self.Session() as db:
             self.assertEqual(db.scalar(select(jobs.c.error)), "ACCESS_REVOKED")
+
+    def test_pair_job_quota_preserves_idempotency(self):
+        self.grant()
+        first = self.submit_pair("0").json()
+        for i in range(1, MAX_PENDING):
+            self.assertEqual(self.submit_pair(str(i)).status_code, 202)
+        self.assertEqual(self.submit_pair("overflow").status_code, 429)
+        self.assertEqual(self.submit_pair("0").json(), first)
+        self.assertEqual(self.submit_pair("0", "synthetic-replay-failure").status_code, 409)
+        with patch("app.private_runs.run_pair", side_effect=RuntimeError("private detail")):
+            with self.assertLogs("app.private_runs", level="ERROR"):
+                self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            failed = db.execute(select(jobs).where(jobs.c.state == "failed")).one()
+            self.assertEqual(failed.error, "WORKER_ERROR")
+        self.assertEqual(self.submit_pair("overflow").status_code, 202)
+
+    def test_pair_job_renewal_only_extends_live_attempt(self):
+        self.grant()
+        job_id = self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(jobs).values(state="running", attempt=2, lease_until=110))
+        for attempt, now, expected in ((1, 100, 110), (2, 100, 190), (2, 190, 190)):
+            with patch("app.private_runs.time") as clock, patch("app.private_runs.Event") as event:
+                clock.time.return_value = now
+                event.return_value.wait.side_effect = [False, True]
+                _renew(self.Session, job_id, attempt, event.return_value)
+            with self.Session() as db:
+                self.assertEqual(db.scalar(select(jobs.c.lease_until)), expected)
+
+    def test_reclaimed_attempt_fences_late_completion(self):
+        self.grant()
+        self.submit_pair()
+
+        def race(fixture):
+            with self.Session.begin() as db:
+                db.execute(update(jobs).values(lease_until=0))
+            with patch("app.private_runs.run_pair", return_value=({"fresh": True}, {"attempt": 2})):
+                self.assertTrue(process_one(self.Session))
+            return {"stale": True}, {"attempt": 1}
+
+        with patch("app.private_runs.run_pair", side_effect=race):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.attempt, job.result, job.evidence), (2, {"fresh": True}, {"attempt": 2}))
+
+    def test_expired_attempt_cannot_publish_before_reclaim(self):
+        self.grant()
+        self.submit_pair()
+
+        def expire(fixture):
+            with self.Session.begin() as db:
+                db.execute(update(jobs).values(lease_until=0))
+            return {"stale": True}, {"stale": True}
+
+        with patch("app.private_runs.run_pair", side_effect=expire):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.state, job.result, job.evidence), ("running", None, None))
+        with patch("app.private_runs.run_pair", return_value=({"fresh": True}, {})):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            self.assertEqual(db.scalar(select(jobs.c.result)), {"fresh": True})
 
     def test_pair_job_bounded_retries_and_crash_recovery(self):
         self.grant()

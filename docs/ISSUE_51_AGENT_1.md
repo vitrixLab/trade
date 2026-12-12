@@ -16,6 +16,23 @@ Main at the time of assembly was `dbadc24a0553dc1c8851c63d885ce0bd3b7841ee`. No 
 | Private worker | `agent1/51-private-worker` | `13c1b5baff55684955867139906368993502fb6c` | `a6b556bdc68388546c67a851a02fcc22c93e0338` | `13c1b5baff55684955867139906368993502fb6c` |
 | Combined exercise | `agent1/51-integration` | `13c1b5baff55684955867139906368993502fb6c` | `944ec73cc37f16aca43c3956d40ff3ac3e2beecc` | `3b191c0e39e4c6f419de9c390125925f53da0fd7` |
 
+## Signal API changes after the original handoff
+
+The illustrative PHP schedule accepts PSE identifiers such as `INSTR-PSE-MER-001`
+and synthetic `EXAMPLE` or `SYN` inputs. The identifier convention does not certify
+exchange listing or tradability. Other identifiers return 422.
+
+Requests accept up to 10,000 finite positive observations, each at most 1 trillion.
+These limits bound request processing and keep illustrative cent amounts within
+the range of exact JSON integers for common clients. Only the final price must
+round to a positive cent. If supplied, timestamps must match the series length,
+include offsets and increase strictly. The plan uses the last observation time
+or null when omitted. The API records request processing time in `generated_at`.
+
+New plans include integer `estimated_costs.amounts_cents` for exact reconciliation.
+Sum the five component integers and compare with their `total`. Existing decimal
+display fields remain available. Legacy records may lack the integer breakdown.
+
 ## Results and review requests
 
 - Agent 3 can reproduce the order grid with `python backend/tests/check_order_grid.py`.

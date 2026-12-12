@@ -18,6 +18,7 @@ match the current schedule.
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Optional
+import re
 
 COST_MODEL_VERSION = "pse-illustrative-v1"
 LEGACY_COST_MODEL_VERSION = "legacy-unversioned"
@@ -60,7 +61,16 @@ def resolve_cost_model_version(payload: Optional[dict]) -> str:
     return LEGACY_COST_MODEL_VERSION
 
 
-@dataclass
+def validate_instrument(instrument_id: str) -> str:
+    """The illustrative PHP schedule covers PSE identifiers and synthetic examples."""
+    if instrument_id not in {"EXAMPLE", "SYN"} and not re.fullmatch(
+        r"INSTR-PSE-[A-Z0-9]+-[0-9]+", instrument_id
+    ):
+        raise ValueError("Baseline plans require an INSTR-PSE identifier or synthetic EXAMPLE/SYN")
+    return instrument_id
+
+
+@dataclass(frozen=True)
 class CostModel:
     """Transaction cost parameters per trade side."""
 
@@ -88,6 +98,7 @@ class CostModel:
         notional: float | Decimal,
         is_buy: bool = True,
         quantity: Optional[int] = None,
+        *, include_cents: bool = False,
     ) -> dict:
         """Compute all cost components.
 
@@ -112,13 +123,10 @@ class CostModel:
             Decimal(str(total)) / Decimal(str(notional))
         )
 
-        return {
-            "commission": float(commission),
-            "exchange_fee": float(exchange_fee),
-            "spread": float(spread),
-            "slippage": float(slippage),
-            "tax": float(tax),
-            "total": float(total),
+        amounts = dict(commission=commission, exchange_fee=exchange_fee, spread=spread,
+                       slippage=slippage, tax=tax, total=total)
+        result = {
+            **{name: float(value) for name, value in amounts.items()},
             "total_rate": float(_quantize_rate(self.total_cost_rate(is_buy))),
             "effective_rate": float(effective_rate),
             "min_commission_applied": (
@@ -126,6 +134,9 @@ class CostModel:
             ),
             "cost_model_version": self.version,
         }
+        if include_cents:
+            result["amounts_cents"] = {name: int(value * 100) for name, value in amounts.items()}
+        return result
 
 
 # Default cost model: Philippine equities (PSE) illustrative

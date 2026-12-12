@@ -43,7 +43,7 @@ class BaselineOrderCostTests(unittest.TestCase):
     def test_hold_has_no_proposed_order_or_transaction_cost(self):
         for strategy in (TrendFollowingSignal(), MeanReversionSignal()):
             with self.subTest(strategy=type(strategy).__name__), patch.object(
-                DEFAULT_COST_MODEL, "compute_costs"
+                type(DEFAULT_COST_MODEL), "compute_costs"
             ) as compute_costs:
                 signal = strategy.compute("EXAMPLE", [100] * 31)
                 self.assertEqual(signal.side, "HOLD")

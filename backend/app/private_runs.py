@@ -1,11 +1,14 @@
 """Durable synthetic research queue. Run one job with python -m app.private_runs."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+import logging
 import subprocess
 import time
 from uuid import uuid4
 
 from sqlalchemy import (Boolean, Column, ForeignKeyConstraint, Integer, JSON, String,
-                        Table, UniqueConstraint, and_, insert, or_, select, update)
+                        Table, UniqueConstraint, and_, func, insert, or_, select, update)
 from sqlalchemy.exc import IntegrityError
 
 from app.db.accounts import members, metadata
@@ -54,7 +57,28 @@ def allowed(db, workspace, user, *, export=False):
     return permission is not None and (not export or permission)
 
 
+MAX_PENDING = 8
+LEASE_SECONDS = 90
+
+
+class QueueFull(Exception):
+    pass
+
+
 def enqueue(db, workspace, user, key, fixture):
+    # Serialize quota checks on this grant, including on SQLite where FOR UPDATE is ignored.
+    db.execute(update(grants).where(
+        grants.c.workspace_id == workspace, grants.c.user_id == user,
+    ).values(enabled=grants.c.enabled))
+    scope = (jobs.c.workspace_id == workspace, jobs.c.user_id == user)
+    existing = db.execute(select(jobs).where(*scope, jobs.c.request_key == key)).one_or_none()
+    if existing is not None:
+        return existing.job_id if existing.fixture == fixture else None
+    pending = db.scalar(select(func.count()).select_from(jobs).where(
+        *scope, jobs.c.state.in_(("queued", "running")),
+    ))
+    if pending >= MAX_PENDING:
+        raise QueueFull
     job_id = str(uuid4())
     try:
         db.execute(insert(jobs).values(job_id=job_id, workspace_id=workspace, user_id=user,
@@ -71,6 +95,33 @@ def enqueue(db, workspace, user, key, fixture):
         return existing.job_id if existing.fixture == fixture else None
 
 
+def _live_attempt(job_id, attempt, now):
+    return and_(jobs.c.job_id == job_id, jobs.c.state == "running",
+                jobs.c.attempt == attempt, jobs.c.lease_until > now)
+
+
+def _renew(session, job_id, attempt, stop):
+    while not stop.wait(LEASE_SECONDS / 3):
+        with session.begin() as db:
+            now = int(time.time())
+            renewed = db.execute(update(jobs).where(
+                _live_attempt(job_id, attempt, now)
+            ).values(lease_until=now + LEASE_SECONDS))
+            if not renewed.rowcount:
+                break
+
+
+def _run_with_lease(session, job, attempt):
+    stop = Event()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        heartbeat = pool.submit(_renew, session, job.job_id, attempt, stop)
+        try:
+            return run_pair(job.fixture)
+        finally:
+            stop.set()
+            heartbeat.result()
+
+
 def process_one(session=SessionLocal):
     now = int(time.time())
     available = or_(jobs.c.state == "queued",
@@ -82,7 +133,7 @@ def process_one(session=SessionLocal):
         attempt = job.attempt + 1
         claimed = db.execute(update(jobs).where(
             jobs.c.job_id == job.job_id, available, jobs.c.attempt == job.attempt,
-        ).values(state="running", attempt=attempt, lease_until=now + 90))
+        ).values(state="running", attempt=attempt, lease_until=now + LEASE_SECONDS))
         if not claimed.rowcount:
             return False
         authorized = allowed(db, job.workspace_id, job.user_id)
@@ -93,18 +144,22 @@ def process_one(session=SessionLocal):
         values["error"] = "RETRIES_EXHAUSTED"
     elif authorized:
         try:
-            result, evidence = run_pair(job.fixture)
+            result, evidence = _run_with_lease(session, job, attempt)
             values = dict(state="completed", error=None, result=result, evidence=evidence)
         except (ValueError, subprocess.CalledProcessError):
             values["error"] = "REPLAY_VERIFICATION_FAILED"
         except (KeyError, OSError, subprocess.TimeoutExpired):
             values = dict(state="queued" if attempt < 3 else "failed", error="WORKER_UNAVAILABLE")
 
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected replay failure for job %s", job.job_id)
+            values = dict(state="failed", error="WORKER_ERROR")
+
     with session.begin() as db:
         if not allowed(db, job.workspace_id, job.user_id):
             values = dict(state="failed", error="ACCESS_REVOKED")
         db.execute(update(jobs).where(
-            jobs.c.job_id == job.job_id, jobs.c.state == "running", jobs.c.attempt == attempt,
+            _live_attempt(job.job_id, attempt, int(time.time()))
         ).values(lease_until=None, **values))
     return True
 

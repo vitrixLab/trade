@@ -7,6 +7,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator, FormatChecker
 from referencing import Registry, Resource
 
+from app.research_manifest import artifact_digest_matches, manifest_consistency_errors
+
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -26,9 +28,29 @@ class ResearchExperimentManifestTests(unittest.TestCase):
         )
         cls.sample = load_json("examples/research-experiment.sample.json")
 
+    def test_digest_identity_across_inputs_and_outputs(self):
+        manifest = deepcopy(self.sample)
+        artifact = manifest["datasets"][0]["artifacts"][0]
+        artifact["sha256"] = hashlib.sha256(b"fixture").hexdigest().upper()
+        self.assertTrue(artifact_digest_matches(artifact, b"fixture"))
+        manifest["outputs"] = [dict(artifact, sha256=artifact["sha256"].lower())]
+        self.assertEqual(manifest_consistency_errors(manifest), [])
+        manifest["outputs"][0]["sha256"] = "0" * 64
+        self.assertIn("outputs[0].sha256", manifest_consistency_errors(manifest)[0])
+
+    def test_invalid_windows_return_errors(self):
+        for window in (None, {"start": "2026-01-01T23:59:60Z", "end": "2026-01-03T00:00:00Z"},
+                       {"start": "2026-01-01T00:00:00", "end": "2026-01-03T00:00:00Z"}):
+            manifest = load_json("examples/walk-forward-inputs.manifest.json")
+            manifest["splits"][0]["test"] = window
+            self.assertTrue(manifest_consistency_errors(manifest))
+
     def test_schema_and_sample_validate(self):
         Draft202012Validator.check_schema(self.schema)
-        self.validator.validate(self.sample)
+        for sample in (self.sample, load_json("examples/walk-forward-inputs.manifest.json")):
+            with self.subTest(run=sample["run_id"]):
+                self.validator.validate(sample)
+                self.assertEqual(manifest_consistency_errors(sample), [])
 
     def test_sample_input_hashes_match_lf_repository_fixtures(self):
         for dataset in self.sample["datasets"]:

@@ -1,11 +1,15 @@
 """Schemas for AI research endpoints."""
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, Dict, Any
 from datetime import datetime
+from math import isfinite
+
+from app.precise_time import parse_instant
 
 from app.strategies.cost_model import (
     quoted_price,
+    validate_instrument,
     LEGACY_COST_MODEL_VERSION,
     resolve_cost_model_version,
 )
@@ -48,17 +52,34 @@ class SignalRequest(BaseModel):
     lookback_period: str = Field(default="90d")
     risk_budget: Optional[float] = Field(default=None, description="Max position risk %")
     prices: Optional[List[float]] = Field(
-        default=None, description="Historical price series (most recent last)"
+        default=None, max_length=10000, description="Finite positive observations up to 1e12. Only the final price must round to a positive cent quote."
     )
     timestamps: Optional[List[str]] = Field(
-        default=None, description="ISO timestamps for each price point"
+        default=None, max_length=10000, description="ISO timestamps for each price point"
     )
+
+    _instrument = field_validator("instrument_id")(validate_instrument)
+
+    @model_validator(mode="after")
+    def validate_times(self):
+        if self.timestamps is not None:
+            if len(self.timestamps) != len(self.prices or []):
+                raise ValueError("Supply one timestamp per price")
+            previous = None
+            for text in self.timestamps:
+                instant = parse_instant(text)
+                if instant.utcoffset() is None or (previous is not None and instant <= previous):
+                    raise ValueError("Expected strictly increasing timestamps with offsets")
+                previous = instant
+        return self
 
     @field_validator("prices")
     @classmethod
     def validate_prices(cls, prices):
-        for price in prices or ():
-            quoted_price(price)
+        if prices:
+            if any(not isfinite(price) or not 0 < price <= 1e12 for price in prices):
+                raise ValueError("Prices must be finite, positive and at most 1e12")
+            quoted_price(prices[-1])
         return prices
 
 
@@ -71,6 +92,7 @@ class EstimatedCosts(BaseModel):
     slippage: float
     tax: float
     total: float
+    amounts_cents: Optional[Dict[str, int]] = None
     total_rate: float = Field(
         ..., description="Scheduled rate as a fraction of notional"
     )
@@ -103,7 +125,7 @@ class SuggestedPlan(BaseModel):
     side: str = Field(..., pattern="^(BUY|SELL)$")
     quantity: int
     price: str
-    timestamp: str
+    timestamp: Optional[str] = Field(None, description="Final observation time, if supplied")
     thesis: str
     evidence: str
     human_approval: bool

@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, redirect_stdout
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
+from http.client import IncompleteRead
 from pathlib import Path
 from threading import Event
 from unittest.mock import patch
@@ -264,6 +265,7 @@ class MarketDataTest(unittest.TestCase):
             ("publication_id", True, "Invalid decision snapshot fields"),
             ("decision_at", fresh.decision_at, "does not match"),
             ("archive_id", "different-archive", "does not match"),
+            ("prefix_sha256", fresh.prefix_sha256, "does not match"),
             ("snapshot_id", fresh.snapshot_id, "does not match"),
             ("snapshot_id", "unknown-snapshot", "No capture receipt"),
         ):
@@ -336,6 +338,15 @@ class MarketDataTest(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stderr)
         self.assertIn("publication prefix does not match", result.stderr)
         self.assertEqual(result.stdout, "")
+
+        # Even rewriting both local databases cannot alter a separately held decision.
+        with closing(sqlite3.connect(fork / "observations.sqlite")) as db:
+            forged = market._publication_prefix_sha256(db, original.publication_id)
+        self.assertNotEqual(forged, original.prefix_sha256)
+        with closing(sqlite3.connect(fork / "observations.decisions.sqlite")) as receipts, receipts:
+            receipts.execute("UPDATE decision_prefixes SET sha256 = ?", (forged,))
+        with self.assertRaisesRegex(ValueError, "Receipt prefix does not match"):
+            replay(fork)
 
         # This response is timestamped before the old cutoff but published later.
         self.collect_at(symbol, dict(quote, price="2700"), "2025-01-03T00:00:00.000300Z")
@@ -448,6 +459,42 @@ class MarketDataTest(unittest.TestCase):
             """, (original["updatedAt"],)).fetchone()
             self.assertEqual(tuple(stored), (first["retrievalId"], repeat["retrievalId"]))
 
+    def test_unrepresentable_legacy_gold_does_not_abort_collection(self):
+        old = {"symbol": "XAU", "currency": "USD", "price": "2500",
+               "updatedAt": "2025-01-03T00:00:00.0008001Z"}
+        legacy = "2025-01-03T00:00:00.000Z"
+        with patch.object(market, "normalize", return_value=(legacy, legacy, "2500")):
+            self.fetch(["XAUUSD"], old)
+        gold = dict(old, updatedAt="2025-01-03T00:00:00.000800Z")
+        rate = {"base": "EUR", "quote": "USD", "rate": 1.23, "date": "2025-01-02"}
+
+        def respond(request, **kwargs):
+            data = gold if request.full_url == market.FEEDS["XAUUSD"][3] else rate
+            return io.BytesIO(json.dumps(data).encode())
+
+        with patch.object(market, "urlopen", side_effect=respond):
+            for status in ("saved", "unchanged"):
+                batch = market.collect(["XAUUSD", "EURUSD"], self.directory)
+                self.assertEqual([row["status"] for row in batch], [status, status])
+        with self.read_only() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM replay_publications").fetchone()[0], 5)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM observations").fetchone()[0], 3)
+            row = db.execute("SELECT observed_at, payload FROM observations o JOIN retrievals r "
+                             "ON r.id=o.retrieval_id WHERE r.id=1").fetchone()
+            self.assertEqual((row[0], json.loads(row[1])), (legacy, old))
+
+    def test_incomplete_read_is_isolated_to_one_feed(self):
+        def respond(request, **kwargs):
+            if request.full_url == market.FEEDS["XAUUSD"][3]:
+                raise IncompleteRead(b"partial")
+            return io.BytesIO(b'{"base":"EUR","quote":"USD","rate":1.23,"date":"2025-01-02"}')
+
+        with patch.object(market, "urlopen", side_effect=respond):
+            gold, eur = market.collect(["XAUUSD", "EURUSD"], self.directory)
+        self.assertEqual((gold["status"], eur["status"]), ("error", "saved"))
+        with self.read_only() as db:
+            self.assertEqual(db.execute("SELECT symbol FROM observations").fetchall(), [("EURUSD",)])
+
     def test_legacy_archive_without_visibility_evidence_stays_readable(self):
         rate = {"base": "EUR", "quote": "USD", "rate": "1.23", "date": "2025-01-02"}
         self.fetch(["EURUSD"], rate)
@@ -472,6 +519,15 @@ class MarketDataTest(unittest.TestCase):
         with self.read_only() as db:
             rows = market.history_as_of(db, "EURUSD", 1, datetime.fromisoformat(after.decision_at), decision=after)
             self.assertEqual([row["value"] for row in rows], ["1.23"])
+
+    def test_candles_reject_lossy_boundaries_and_malformed_rows(self):
+        with self.assertRaisesRegex(ValueError, "milliseconds"):
+            market.boundary_millis("2025-01-01T00:00:00.000001Z")
+        start = market.boundary_millis("2025-01-01")
+        for row in ([], [start, "2", "3", "NaN", "2.5", "12", start + 59999]):
+            with patch.object(market, "urlopen", return_value=io.BytesIO(json.dumps([row]).encode())):
+                with self.assertRaises(ValueError):
+                    market.ingest_bars("BTCUSD", "1m", "2025-01-01", "2025-01-02", self.directory)
 
     def test_closed_bars_are_idempotent_and_partial_bars_are_skipped(self):
         start = market.boundary_millis("2025-01-01")

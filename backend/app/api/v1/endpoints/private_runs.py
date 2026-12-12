@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.endpoints.account import from_frontend
 from app.api.v1.endpoints.workspace_plans import get_workspace_member
 from app.db.session import get_db
-from app.private_runs import allowed, enqueue, jobs
+from app.private_runs import QueueFull, allowed, enqueue, jobs
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/pair-runs")
 
@@ -30,7 +30,10 @@ def submit(body: Submission, request: Request, member=Depends(get_workspace_memb
            db: Session = Depends(get_db)):
     from_frontend(request)
     authorize(db, member)
-    job_id = enqueue(db, member["workspace_id"], member["user_id"], body.request_key, body.fixture)
+    try:
+        job_id = enqueue(db, member["workspace_id"], member["user_id"], body.request_key, body.fixture)
+    except QueueFull as exc:
+        raise HTTPException(429, "Too many pending runs in this workspace") from exc
     if not job_id:
         raise HTTPException(409, "Request key already used for another input")
     return {"job_id": job_id}

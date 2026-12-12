@@ -6,9 +6,8 @@ All outputs carry evidence classification labels.
 
 from dataclasses import dataclass
 from typing import Optional, List
-from datetime import datetime, timezone
 
-from app.strategies.cost_model import CostModel, DEFAULT_COST_MODEL, quoted_price
+from app.strategies.cost_model import CostModel, DEFAULT_COST_MODEL, quoted_price, validate_instrument
 
 
 @dataclass
@@ -20,7 +19,7 @@ class Signal:
     side: str  # "BUY" | "SELL" | "HOLD"
     strength: float  # 0.0 to 1.0
     price: float
-    timestamp: str
+    timestamp: Optional[str]
     cost_model: CostModel
     evidence_classification: str = "HYPOTHESIS"
     reasoning: str = ""
@@ -40,6 +39,26 @@ class Signal:
             "human_review_required": True,
             "research_only": True,
         }
+
+
+def _order_plan(instrument_id: str, side: str, current_price: float, timestamp: Optional[str],
+                cost_model: CostModel, *, thesis: str, evidence: str) -> Optional[dict]:
+    if side not in ("BUY", "SELL"):
+        return None
+    validate_instrument(instrument_id)
+    quantity = 100  # Illustrative size for human review.
+    quote = quoted_price(current_price)
+    return {
+        "instrument_id": instrument_id,
+        "side": side,
+        "quantity": quantity,
+        "price": str(quote),
+        "timestamp": timestamp,
+        "thesis": thesis,
+        "evidence": evidence,
+        "human_approval": False,
+        "estimated_costs": cost_model.compute_costs(quote * quantity, is_buy=side == "BUY", include_cents=True),
+    }
 
 
 class TrendFollowingSignal:
@@ -73,7 +92,7 @@ class TrendFollowingSignal:
                 side="HOLD",
                 strength=0.0,
                 price=prices[-1] if prices else 0.0,
-                timestamp=timestamps[-1] if timestamps else datetime.now(timezone.utc).isoformat(),
+                timestamp=timestamps[-1] if timestamps else None,
                 cost_model=cost_model,
                 evidence_classification="HYPOTHESIS",
                 reasoning="Insufficient data for trend signal (need >= {} bars)".format(
@@ -88,7 +107,7 @@ class TrendFollowingSignal:
         prev_slow_ma = sum(prices[-(self.slow_window + 1) : -1]) / self.slow_window
 
         current_price = prices[-1]
-        timestamp = timestamps[-1] if timestamps else datetime.now(timezone.utc).isoformat()
+        timestamp = timestamps[-1] if timestamps else None
 
         # Bullish crossover: fast crossed above slow
         if prev_fast_ma <= prev_slow_ma and fast_ma > slow_ma:
@@ -123,23 +142,10 @@ class TrendFollowingSignal:
                     f"Awaiting confirmation."
                 )
 
-        suggested_plan = None
-        if side in ("BUY", "SELL"):
-            quantity = 100  # illustrative; human must adjust
-            quote = quoted_price(current_price)
-            price = str(quote)
-            costs = cost_model.compute_costs(quote * quantity, is_buy=(side == "BUY"))
-            suggested_plan = {
-                "instrument_id": instrument_id,
-                "side": side,
-                "quantity": quantity,
-                "price": price,
-                "timestamp": timestamp,
-                "thesis": reasoning,
-                "evidence": "Moving average crossover; cost model applied",
-                "human_approval": False,
-                "estimated_costs": costs,
-            }
+        suggested_plan = _order_plan(
+            instrument_id, side, current_price, timestamp, cost_model,
+            thesis=reasoning, evidence="Moving average crossover; cost model applied",
+        )
 
         return Signal(
             instrument_id=instrument_id,
@@ -187,7 +193,7 @@ class MeanReversionSignal:
                 side="HOLD",
                 strength=0.0,
                 price=prices[-1] if prices else 0.0,
-                timestamp=timestamps[-1] if timestamps else datetime.now(timezone.utc).isoformat(),
+                timestamp=timestamps[-1] if timestamps else None,
                 cost_model=cost_model,
                 evidence_classification="HYPOTHESIS",
                 reasoning=f"Insufficient data for mean reversion (need >= {self.window} bars)",
@@ -204,7 +210,7 @@ class MeanReversionSignal:
             z_score = (prices[-1] - mean) / std
 
         current_price = prices[-1]
-        timestamp = timestamps[-1] if timestamps else datetime.now(timezone.utc).isoformat()
+        timestamp = timestamps[-1] if timestamps else None
 
         if z_score <= -self.entry_z:
             side = "BUY"
@@ -235,23 +241,10 @@ class MeanReversionSignal:
                 f"Awaiting extreme condition."
             )
 
-        suggested_plan = None
-        if side in ("BUY", "SELL"):
-            quantity = 100  # illustrative; human must adjust
-            quote = quoted_price(current_price)
-            price = str(quote)
-            costs = cost_model.compute_costs(quote * quantity, is_buy=(side == "BUY"))
-            suggested_plan = {
-                "instrument_id": instrument_id,
-                "side": side,
-                "quantity": quantity,
-                "price": price,
-                "timestamp": timestamp,
-                "thesis": reasoning,
-                "evidence": f"Z-score {z_score:.2f}; rolling mean {mean:.2f}; cost model applied",
-                "human_approval": False,
-                "estimated_costs": costs,
-            }
+        suggested_plan = _order_plan(
+            instrument_id, side, current_price, timestamp, cost_model,
+            thesis=reasoning, evidence=f"Z-score {z_score:.2f}; rolling mean {mean:.2f}; cost model applied",
+        )
 
         return Signal(
             instrument_id=instrument_id,
@@ -282,7 +275,7 @@ def compute_all_signals(
 
     return {
         "instrument_id": instrument_id,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": timestamps[-1] if timestamps else None,
         "trend": trend.compute(instrument_id, prices, timestamps, cost_model).to_dict(),
         "mean_reversion": mean_rev.compute(instrument_id, prices, timestamps, cost_model).to_dict(),
         "research_only": True,

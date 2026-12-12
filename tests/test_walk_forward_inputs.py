@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 from backend.app.walk_forward_inputs import evaluate, instant
@@ -36,6 +37,7 @@ class WalkForwardInputsTest(unittest.TestCase):
 
     def test_visibility_precision_across_midnight(self):
         cutoff = instant("2025-01-05T16:05:00Z")
+        self.assertEqual(instant("2025-01-05t16:05:00z"), cutoff)
         self.assertEqual(instant("2025-01-06T00:05:00.0000000+08:00"), cutoff)
         self.assertGreater(instant("2025-01-06T00:05:00.000001+08:00"), cutoff)
         row = next(r for r in self.fixture["observations"] if r["close"] == "105")
@@ -77,13 +79,26 @@ class WalkForwardInputsTest(unittest.TestCase):
         self.assertEqual(evaluate(self.fixture)["folds"][0]["validation"], ["2025-01-03T16:05:00Z"])
 
         fold["test"]["start"] = "2025-01-04T16:04:59Z"
-        with self.assertRaisesRegex(ValueError, "Fold windows"):
+        with self.assertRaisesRegex(ValueError, "overlaps or precedes the preceding phase"):
             evaluate(self.fixture)
 
     def test_overlapping_test_folds_are_rejected(self):
         self.fixture["splits"][0]["test"]["end"] = "2025-01-05T00:00:01Z"
-        with self.assertRaisesRegex(ValueError, "across folds"):
+        with self.assertRaisesRegex(ValueError, "overlaps the preceding test window"):
             evaluate(self.fixture)
+
+    def test_cli_rejects_duplicate_test_windows_before_output(self):
+        self.fixture["splits"][1] = deepcopy(self.fixture["splits"][0])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "duplicate.json"
+            path.write_text(json.dumps(self.fixture), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, "-m", "backend.app.walk_forward_inputs", str(path)],
+                cwd=ROOT, capture_output=True, text=True,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("overlaps the preceding test window", result.stderr)
 
     def test_cli_stdout_matches_the_manifest_and_archived_result(self):
         manifest = json.loads((ROOT / "examples/walk-forward-inputs.manifest.json").read_text(encoding="utf-8"))
