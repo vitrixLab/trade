@@ -106,7 +106,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
     </div>}
     {view.kind === "guest" && <>
       {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
-        <h2>Local test account</h2>
+        <h2>Local development test account</h2>
         <label htmlFor="test-username">Username</label>
         <input id="test-username" name="username" autoComplete="username" required />
         <label htmlFor="test-password">Password</label>
