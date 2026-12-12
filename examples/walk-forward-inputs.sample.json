@@ -1,0 +1,37 @@
+{
+  "dataset_id": "synthetic-walk-forward-inputs",
+  "version": "1.0.0",
+  "eligibility": [
+    {"instrument_id": "SYNTH-A", "effective_at": "2025-01-02T00:00:00Z", "available_at": "2025-01-02T00:00:00Z", "eligible": true},
+    {"instrument_id": "SYNTH-B", "effective_at": "2025-01-02T00:00:00Z", "available_at": "2025-01-02T00:00:00Z", "eligible": true},
+    {"instrument_id": "SYNTH-B", "effective_at": "2025-01-05T00:00:00Z", "available_at": "2025-01-03T00:00:00Z", "eligible": false},
+    {"instrument_id": "SYNTH-C", "effective_at": "2025-01-05T00:00:00Z", "available_at": "2025-01-06T00:00:00Z", "eligible": true}
+  ],
+  "observations": [
+    {"instrument_id": "SYNTH-A", "observed_at": "2025-01-02T16:00:00Z", "available_at": "2025-01-02T16:01:00Z", "close": "100"},
+    {"instrument_id": "SYNTH-A", "observed_at": "2025-01-02T16:00:00Z", "available_at": "2025-01-05T16:05:00Z", "close": "105"},
+    {"instrument_id": "SYNTH-A", "observed_at": "2025-01-03T16:00:00Z", "available_at": "2025-01-03T16:01:00Z", "close": "101"},
+    {"instrument_id": "SYNTH-A", "observed_at": "2025-01-04T16:00:00Z", "available_at": "2025-01-04T16:06:00Z", "close": "102"},
+    {"instrument_id": "SYNTH-A", "observed_at": "2025-01-05T16:00:00Z", "available_at": "2025-01-05T16:01:00Z", "close": "103"},
+    {"instrument_id": "SYNTH-B", "observed_at": "2025-01-04T16:00:00Z", "available_at": "2025-01-04T16:01:00Z", "close": "200"},
+    {"instrument_id": "SYNTH-C", "observed_at": "2025-01-05T16:00:00Z", "available_at": "2025-01-05T16:01:00Z", "close": "300"}
+  ],
+  "decisions": [
+    {"decision_at": "2025-01-02T16:05:00Z", "expected_close_at": "2025-01-02T16:00:00Z"},
+    {"decision_at": "2025-01-03T16:05:00Z", "expected_close_at": "2025-01-03T16:00:00Z"},
+    {"decision_at": "2025-01-04T16:05:00Z", "expected_close_at": "2025-01-04T16:00:00Z"},
+    {"decision_at": "2025-01-05T16:05:00Z", "expected_close_at": "2025-01-05T16:00:00Z"}
+  ],
+  "splits": [
+    {
+      "train": {"start": "2025-01-02T00:00:00Z", "end": "2025-01-03T00:00:00Z"},
+      "validation": {"start": "2025-01-03T00:00:00Z", "end": "2025-01-04T00:00:00Z"},
+      "test": {"start": "2025-01-04T00:00:00Z", "end": "2025-01-05T00:00:00Z"}
+    },
+    {
+      "train": {"start": "2025-01-02T00:00:00Z", "end": "2025-01-04T00:00:00Z"},
+      "validation": {"start": "2025-01-04T00:00:00Z", "end": "2025-01-05T00:00:00Z"},
+      "test": {"start": "2025-01-05T00:00:00Z", "end": "2025-01-06T00:00:00Z"}
+    }
+  ]
+}

@@ -487,6 +487,37 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(r2.status_code, 200, r2.text)
         self.assertEqual(r2.json()["plan_id"], plan_id)
+        self.assertEqual(r2.json()["submitted_at"], r1.json()["submitted_at"])
+
+    def test_decision_retry_preserves_utc_instant(self):
+        plans = "/api/v1/workspaces/ws-alpha/plans"
+        evidence = self._post(self.client, "/api/v1/workspaces/ws-alpha/evidence", json={
+            "source": "Synthetic ledger",
+            "observed_at": "2026-12-12T08:00:00+08:00",
+        }).json()
+        submit = self._post(self.client, plans, json={
+            "summary": "Synthetic review", "evidence_edition_ids": [evidence["edition_id"]],
+        }).json()
+        reviewer = self._as("user-reviewer")
+        url = f"{plans}/{submit['plan_id']}"
+        body = {"outcome": "rejected", "reason": "Synthetic inputs"}
+        headers = {"Idempotency-Key": "retry-time"}
+        first, retry = [
+            self._post(reviewer, url + "/decisions", json=body, headers=headers)
+            for _ in range(2)
+        ]
+        self.assertEqual((first.status_code, retry.status_code), (200, 200))
+        self.assertEqual(first.json(), retry.json())
+        instant = datetime.fromisoformat(retry.json()["decided_at"].replace("Z", "+00:00"))
+        self.assertEqual(instant.tzinfo, timezone.utc)
+        detail = reviewer.get(url).json()
+        queue = reviewer.get(plans, params={"status": "decided"}).json()["plans"]
+        for record in (detail, queue[0]):
+            self.assertEqual(record["submitted_at"], submit["submitted_at"])
+            self.assertEqual(record["evidence_editions"][0]["created_at"], evidence["created_at"])
+            self.assertEqual(record["evidence_editions"][0]["observed_at"], evidence["observed_at"])
+            decision = datetime.fromisoformat(record["decision"]["decided_at"].replace("Z", "+00:00"))
+            self.assertEqual(decision, instant)
 
     def test_idempotency_different_content_409(self):
         headers = {"Idempotency-Key": "key-submit-2", "Origin": ORIGIN}

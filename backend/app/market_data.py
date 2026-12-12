@@ -2,9 +2,11 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -14,6 +16,9 @@ import time
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from uuid import uuid4
+
+from .precise_time import parse_instant
 
 
 FEEDS = {
@@ -25,25 +30,38 @@ FEEDS = {
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "data" / "market"
 
 
-def utc(value):
-    if value.tzinfo is None or value > datetime.now(timezone.utc) + timedelta(minutes=5):
+@dataclass(frozen=True)
+class ReplayDecision:
+    archive_id: str
+    decision_at: str
+    publication_id: int
+    snapshot_id: str
+
+
+def utc(value, *, validate_future=True):
+    if value.utcoffset() is None or (
+        validate_future and value > datetime.now(timezone.utc) + timedelta(minutes=5)
+    ):
         raise ValueError("Expected a dated observation with a valid timezone")
-    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    value = value.astimezone(timezone.utc)
+    precision = "microseconds" if value.microsecond % 1000 else "milliseconds"
+    return value.isoformat(timespec=precision).replace("+00:00", "Z")
 
 
-def normalize(symbol, payload):
+def normalize(symbol, payload, *, validate_future=True):
     """Keep the ECB observation date separate from intraday UTC timestamps."""
     if symbol == "XAUUSD":
         if payload["symbol"] != "XAU" or payload["currency"] != "USD":
             raise ValueError("Unexpected metal or quote currency")
-        observed = utc(datetime.fromisoformat(payload["updatedAt"].replace("Z", "+00:00")))
+        observed = utc(parse_instant(payload["updatedAt"]),
+                       validate_future=validate_future)
         value = payload["price"]
         source_id = observed
     elif symbol == "EURUSD":
         if payload["base"] != "EUR" or payload["quote"] != "USD":
             raise ValueError("Unexpected reference-rate pair")
         day = date.fromisoformat(payload["date"])
-        if day > datetime.now(timezone.utc).date():
+        if validate_future and day > datetime.now(timezone.utc).date():
             raise ValueError("Future reference date")
         observed = source_id = day.isoformat()
         value = payload["rate"]
@@ -51,7 +69,8 @@ def normalize(symbol, payload):
         trade = payload[0]
         if type(trade["time"]) is not int or trade["time"] <= 0 or type(trade["id"]) is not int:
             raise ValueError("Invalid trade identity or time")
-        observed = utc(datetime.fromtimestamp(trade["time"] / 1000, timezone.utc))
+        observed = utc(datetime.fromtimestamp(trade["time"] / 1000, timezone.utc),
+                       validate_future=validate_future)
         source_id = str(trade["id"])
         value = trade["price"]
     price = Decimal(str(value))
@@ -89,6 +108,15 @@ def connect(directory):
             retrieved_at TEXT NOT NULL, status TEXT NOT NULL, error TEXT, payload BLOB
         );
         CREATE INDEX IF NOT EXISTS retrieval_time ON retrievals(symbol, retrieved_at DESC, id DESC);
+        CREATE TABLE IF NOT EXISTS replay_publications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            retrieval_id INTEGER NOT NULL UNIQUE REFERENCES retrievals(id)
+        );
+        CREATE TABLE IF NOT EXISTS replay_archive (
+            singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+            archive_id TEXT NOT NULL
+        );
+        INSERT OR IGNORE INTO replay_archive VALUES (1, lower(hex(randomblob(16))));
         CREATE TABLE IF NOT EXISTS observations (
             id INTEGER PRIMARY KEY, retrieval_id INTEGER NOT NULL REFERENCES retrievals(id),
             symbol TEXT NOT NULL, provider TEXT NOT NULL, observed_at TEXT NOT NULL,
@@ -111,8 +139,175 @@ def history(db, symbol, limit):
                COALESCE(s.retrieved_at, r.retrieved_at) AS retrievedAt, r.url
         FROM observations o JOIN retrievals r ON r.id = o.retrieval_id
         LEFT JOIN last_seen s ON s.observation_id = o.id
-        WHERE o.symbol = ? ORDER BY o.observed_at DESC, retrievedAt DESC, COALESCE(s.retrieval_id, r.id) DESC LIMIT ?
+        WHERE o.symbol = ? ORDER BY rtrim(o.observed_at, 'Z') DESC, rtrim(retrievedAt, 'Z') DESC,
+        COALESCE(s.retrieval_id, r.id) DESC LIMIT ?
     """, (symbol, limit))]
+
+
+def replay_frontier(db):
+    if not db.execute("""
+        SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'replay_archive'
+    """).fetchone():
+        raise ValueError("Archive has no replay publication log")
+    row = db.execute("""
+        SELECT archive_id, (SELECT COALESCE(MAX(id), 0) FROM replay_publications)
+        FROM replay_archive WHERE singleton = 1
+    """).fetchone()
+    if row is None:
+        raise ValueError("Archive has no replay identity")
+    return tuple(row)
+
+
+@contextmanager
+def _archive_read_snapshot(db):
+    # Keep verification and replay on one SQLite view without committing any
+    # transaction the caller already owns.
+    db.execute("SAVEPOINT replay_read")
+    try:
+        yield
+    finally:
+        db.execute("RELEASE replay_read")
+
+
+def _publication_prefix_sha256(db, publication_id):
+    digest = sha256(b"trade/replay-publication-prefix/v1\n")
+    for row in db.execute("""
+        SELECT p.id, p.retrieval_id, r.symbol, r.provider, r.url,
+               r.retrieved_at, r.status, r.error, r.payload
+        FROM replay_publications p LEFT JOIN retrievals r ON r.id = p.retrieval_id
+        WHERE p.id <= ?
+        ORDER BY p.id
+    """, (publication_id,)):
+        # Canonical JSON frames each row and distinguishes NULL, TEXT and BLOB.
+        fields = [{"blob": value.hex()} if isinstance(value, bytes) else value for value in row]
+        digest.update(json.dumps(fields, ensure_ascii=True, separators=(",", ":"), allow_nan=False).encode("ascii"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+def decision_receipt_path(db):
+    archive = db.execute("SELECT file FROM pragma_database_list WHERE name = 'main'").fetchone()[0]
+    if not archive:
+        raise ValueError("Decision capture receipts require a file-backed archive")
+    return Path(archive).with_suffix(".decisions.sqlite")
+
+
+def capture_replay_decision(db):
+    """Capture the live publication boundary and persist its original receipt."""
+    if db.in_transaction:
+        raise ValueError("Capture the decision on a connection without an active transaction")
+    with _archive_read_snapshot(db):
+        archive_id, publication_id = replay_frontier(db)
+        decision_at = utc(datetime.now(timezone.utc), validate_future=False)
+        prefix_sha256 = _publication_prefix_sha256(db, publication_id)
+    decision = ReplayDecision(archive_id, decision_at, publication_id, uuid4().hex)
+    # The receipt is independent of the archive writer's lock. A decision can
+    # record what a read-only connection saw while a publication is pending.
+    try:
+        with closing(sqlite3.connect(decision_receipt_path(db), timeout=30)) as receipts, receipts:
+            receipts.execute("""
+                CREATE TABLE IF NOT EXISTS decision_receipts (
+                    snapshot_id TEXT PRIMARY KEY NOT NULL,
+                    archive_id TEXT NOT NULL,
+                    decision_at TEXT NOT NULL,
+                    publication_id INTEGER NOT NULL CHECK (publication_id >= 0)
+                )
+            """)
+            receipts.execute("""
+                CREATE TABLE IF NOT EXISTS decision_prefixes (
+                    snapshot_id TEXT PRIMARY KEY NOT NULL REFERENCES decision_receipts(snapshot_id),
+                    sha256 TEXT NOT NULL
+                )
+            """)
+            receipts.execute("""
+                INSERT INTO decision_receipts (snapshot_id, archive_id, decision_at, publication_id)
+                VALUES (?, ?, ?, ?)
+            """, (decision.snapshot_id, archive_id, decision_at, publication_id))
+            receipts.execute("INSERT INTO decision_prefixes VALUES (?, ?)", (decision.snapshot_id, prefix_sha256))
+    except sqlite3.Error as exc:
+        raise ValueError("Could not record the decision capture receipt") from exc
+    return decision
+
+
+def verify_decision_receipt(db, decision):
+    text_fields = (decision.snapshot_id, decision.archive_id, decision.decision_at)
+    if type(decision.publication_id) is not int or any(type(value) is not str for value in text_fields):
+        raise ValueError("Invalid decision snapshot fields")
+    receipt_uri = decision_receipt_path(db).resolve().as_uri() + "?mode=ro"
+    try:
+        with closing(sqlite3.connect(receipt_uri, uri=True)) as receipts:
+            recorded = receipts.execute("""
+                SELECT archive_id, decision_at, publication_id
+                FROM decision_receipts WHERE snapshot_id = ?
+            """, (decision.snapshot_id,)).fetchone()
+            if recorded is None:
+                raise ValueError("No capture receipt for this decision snapshot")
+            if recorded != (decision.archive_id, decision.decision_at, decision.publication_id):
+                raise ValueError("Decision snapshot does not match the original capture receipt")
+            has_prefixes = receipts.execute("""
+                SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'decision_prefixes'
+            """).fetchone()
+            prefix = receipts.execute("SELECT sha256 FROM decision_prefixes WHERE snapshot_id = ?",
+                                      (decision.snapshot_id,)).fetchone() if has_prefixes else None
+    except sqlite3.Error as exc:
+        raise ValueError("Decision capture receipt store is unavailable") from exc
+    if prefix is None:
+        raise ValueError("Decision capture receipt has no archive prefix digest")
+    return prefix[0]
+
+
+def history_as_of(db, symbol, limit, as_of, *, decision=None, feature_close=None):
+    """Replay the captured decision's publications through the feature close."""
+    if decision is None:
+        raise ValueError("Replay requires the original decision snapshot")
+    if feature_close is None:
+        feature_close = as_of
+    if as_of.utcoffset() is None or feature_close.utcoffset() is None:
+        raise ValueError("Include a UTC offset for each historical cutoff")
+    as_of, feature_close = (moment.astimezone(timezone.utc) for moment in (as_of, feature_close))
+    if feature_close > as_of:
+        raise ValueError("Feature close cannot follow the decision cutoff")
+    expected_prefix = verify_decision_receipt(db, decision)
+    if decision.decision_at != utc(as_of, validate_future=False):
+        raise ValueError("Decision cutoff must match the captured decision")
+    cutoff = utc(as_of, validate_future=False).removesuffix("Z")
+    event_cutoff = (feature_close.date().isoformat() if symbol == "EURUSD"
+                    else utc(feature_close, validate_future=False).removesuffix("Z"))
+    with _archive_read_snapshot(db):
+        archive_id, current_publication_id = replay_frontier(db)
+        if decision.archive_id != archive_id:
+            raise ValueError("Captured decision belongs to a different archive")
+        if not 0 <= decision.publication_id <= current_publication_id:
+            raise ValueError("Captured publication boundary is unavailable in this archive")
+        if _publication_prefix_sha256(db, decision.publication_id) != expected_prefix:
+            raise ValueError("Archive publication prefix does not match the capture receipt")
+        return _replay_quotes(db, symbol, limit, cutoff, event_cutoff, decision)
+
+
+def _replay_quotes(db, symbol, limit, cutoff, event_cutoff, decision):
+    latest = {}
+    # Replay the raw responses to retain every transition. The indexed bound
+    # includes the cutoff millisecond; both eligibility checks precede LIMIT.
+    for retrieval_id, provider, url, retrieved, payload in db.execute("""
+        SELECT r.id, r.provider, r.url, r.retrieved_at, r.payload
+        FROM retrievals r JOIN replay_publications p ON p.retrieval_id = r.id
+        WHERE r.symbol = ? AND r.retrieved_at <= ? AND r.status IN ('saved', 'unchanged')
+          AND rtrim(r.retrieved_at, 'Z') <= ? AND p.id <= ?
+        ORDER BY rtrim(r.retrieved_at, 'Z'), r.id
+    """, (symbol, cutoff[:23] + "Z", cutoff, decision.publication_id)):
+        # The collector already applied its clock-based validation on ingestion.
+        observed, source_id, value = normalize(
+            symbol, json.loads(payload, parse_float=Decimal), validate_future=False,
+        )
+        if observed.removesuffix("Z") <= event_cutoff:
+            latest[(provider, observed, source_id)] = (retrieval_id, dict(
+                observedAt=observed, value=value, provider=provider, retrievedAt=retrieved,
+                visibleBy=decision.decision_at, url=url,
+            ))
+    ordered = sorted(latest.values(), key=lambda item: (
+        item[1]["observedAt"].removesuffix("Z"), item[1]["retrievedAt"].removesuffix("Z"), item[0]
+    ), reverse=True)
+    return [record for _, record in ordered[:limit]]
 
 
 def read_snapshot(directory):
@@ -132,7 +327,7 @@ def publish_latest(db, directory):
         for symbol, (provider, unit, kind, url) in FEEDS.items():
             last = db.execute("""
                 SELECT retrieved_at AS retrievedAt, status FROM retrievals WHERE symbol = ?
-                ORDER BY retrieved_at DESC, id DESC LIMIT 1
+                ORDER BY rtrim(retrieved_at, 'Z') DESC, id DESC LIMIT 1
             """, (symbol,)).fetchone()
             values = history(db, symbol, 1)
             rows.append(dict(symbol=symbol, provider=provider, unit=unit, kind=kind, url=url,
@@ -147,6 +342,30 @@ def publish_latest(db, directory):
             os.replace(temp_path, directory / "latest.json")
         finally:
             temp_path.unlink(missing_ok=True)
+
+
+def refine_legacy_gold_observation(db, provider, observation):
+    observed, source_id, value = observation
+    if len(observed) == 24:
+        return
+
+    # Older archives used the truncated event time as the gold quote identity.
+    # Match the original payload before rekeying, since the same millisecond
+    # can contain several distinct quotes with the same price.
+    legacy_time = observed[:23] + "Z"
+    legacy = db.execute("""
+        SELECT o.id, r.payload FROM observations o
+        JOIN retrievals r ON r.id = o.retrieval_id
+        WHERE o.symbol = 'XAUUSD' AND o.provider = ? AND o.observed_at = ?
+          AND o.source_id = ? AND o.value = ?
+    """, (provider, legacy_time, legacy_time, value)).fetchone()
+    if legacy is None:
+        return
+    original = normalize("XAUUSD", json.loads(legacy["payload"], parse_float=Decimal),
+                         validate_future=False)
+    if original == observation:
+        db.execute("UPDATE OR IGNORE observations SET observed_at = ?, source_id = ? WHERE id = ?",
+                   (observed, source_id, legacy["id"]))
 
 
 def collect(symbols=tuple(FEEDS), directory=None):
@@ -167,6 +386,8 @@ def collect(symbols=tuple(FEEDS), directory=None):
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, (symbol, provider, url, retrieved_at, status, error, raw)).lastrowid
                 if observation:
+                    if symbol == "XAUUSD":
+                        refine_legacy_gold_observation(db, provider, observation)
                     cursor = db.execute("""
                         INSERT INTO observations(retrieval_id, symbol, provider, observed_at, source_id, value)
                         VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(symbol, provider, observed_at, source_id, value) DO NOTHING
@@ -177,16 +398,21 @@ def collect(symbols=tuple(FEEDS), directory=None):
                         SELECT id, ?, ? FROM observations WHERE symbol=? AND provider=? AND observed_at=? AND source_id=? AND value=?
                         ON CONFLICT(observation_id) DO UPDATE SET
                         retrieval_id=excluded.retrieval_id, retrieved_at=excluded.retrieved_at
-                        WHERE (excluded.retrieved_at, excluded.retrieval_id) > (last_seen.retrieved_at, last_seen.retrieval_id)
+                        WHERE (rtrim(excluded.retrieved_at, 'Z'), excluded.retrieval_id)
+                            > (rtrim(last_seen.retrieved_at, 'Z'), last_seen.retrieval_id)
                     """, (run_id, retrieved_at, symbol, provider, *observation))
                     db.execute("UPDATE retrievals SET status=? WHERE id=?", (status, run_id))
                 report.append(dict(symbol=symbol, retrievalId=run_id, status=status, error=error))
+        # The marker's order becomes observable only when this transaction commits.
+        with db:
+            db.executemany("INSERT INTO replay_publications (retrieval_id) VALUES (?)",
+                           ((row["retrievalId"],) for row in report))
         publish_latest(db, directory)
     return report
 
 
 def boundary_millis(text):
-    moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    moment = parse_instant(text)
     if len(text) == 10:
         moment = moment.replace(tzinfo=timezone.utc)
     if moment.tzinfo is None:
@@ -259,6 +485,10 @@ def main():
     read = commands.add_parser("history", help="Read previously saved observations, newest first")
     read.add_argument("symbol", choices=FEEDS)
     read.add_argument("--limit", type=int, default=20)
+    read.add_argument("--as-of", metavar="TIMESTAMP", help="Replay observations visible by this decision time")
+    read.add_argument("--feature-close", metavar="TIMESTAMP", help="Event cutoff for replay (defaults to --as-of)")
+    read.add_argument("--decision-snapshot", type=Path, help="Decision JSON from capture-decision")
+    commands.add_parser("capture-decision", help="Capture the committed publication boundary as JSON")
     bars = commands.add_parser("bars", help="Backfill closed Binance.US OHLCV candles between UTC boundaries")
     bars.add_argument("symbol", choices=("BTCUSD", "ETHUSD"))
     bars.add_argument("interval")
@@ -267,6 +497,15 @@ def main():
     args = parser.parse_args()
     if args.command == "bars":
         print(json.dumps(ingest_bars(args.symbol, args.interval, args.start, args.end, args.directory), indent=2))
+        return 0
+    if args.command == "capture-decision":
+        uri = (args.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            try:
+                decision = capture_replay_decision(db)
+            except ValueError as exc:
+                parser.error(str(exc))
+        print(json.dumps(asdict(decision), indent=2))
         return 0
     if args.command == "collect":
         symbols = args.symbols or FEEDS
@@ -285,6 +524,33 @@ def main():
             return 130
     if not 1 <= args.limit <= 10000:
         parser.error("--limit must be between 1 and 10000")
+    if args.feature_close is not None and args.as_of is None:
+        parser.error("--feature-close requires --as-of")
+    if (args.decision_snapshot is None) != (args.as_of is None):
+        parser.error("--decision-snapshot and --as-of must be used together")
+    if args.as_of is not None:
+        feature_close = None
+        try:
+            cutoff = parse_instant(args.as_of)
+            if args.feature_close is not None:
+                feature_close = parse_instant(args.feature_close)
+            if cutoff.utcoffset() is None or (feature_close is not None and feature_close.utcoffset() is None):
+                raise ValueError
+        except ValueError:
+            parser.error("--as-of and --feature-close must be timestamps with UTC offsets")
+        try:
+            decision = ReplayDecision(**json.loads(args.decision_snapshot.read_bytes()))
+        except (OSError, TypeError, ValueError) as exc:
+            parser.error(f"Invalid decision snapshot: {exc}")
+        uri = (args.directory / "observations.sqlite").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            try:
+                rows = history_as_of(db, args.symbol, args.limit, cutoff, decision=decision,
+                                     feature_close=feature_close)
+            except ValueError as exc:
+                parser.error(str(exc))
+            print(json.dumps(rows, indent=2))
+        return 0
     with closing(connect(args.directory)) as db:
         print(json.dumps(history(db, args.symbol, args.limit), indent=2))
     return 0

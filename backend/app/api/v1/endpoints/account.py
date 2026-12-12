@@ -1,9 +1,15 @@
 """Google sign-in and first-time workspace setup, served through the frontend origin."""
 
+import errno
 import hashlib
+import logging
+import os
 import secrets
+import ssl
 import time
+from socket import timeout as SocketTimeout
 from typing import Annotated
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from uuid import uuid4
 
@@ -18,6 +24,111 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.db.accounts import challenges, members, sessions, users, workspaces
 from app.db.session import get_db
+
+logger = logging.getLogger(__name__)
+
+# Environment variables whose presence (never their values) is logged as
+# diagnostic context for JWKS retrieval failures.
+_PROXY_ENVIRONMENT_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY")
+_CERTIFICATE_AUTHORITY_ENVIRONMENT_VARIABLES = ("SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
+
+
+def _correlation_id() -> str:
+    return uuid4().hex[:16]
+
+
+def _elapsed_ms(start: float) -> int:
+    return int((time.monotonic() - start) * 1000)
+
+
+def _proxy_variables_present() -> bool:
+    return any(name in os.environ for name in _PROXY_ENVIRONMENT_VARIABLES)
+
+
+def _custom_certificate_authority_present() -> bool:
+    return any(name in os.environ for name in _CERTIFICATE_AUTHORITY_ENVIRONMENT_VARIABLES)
+
+
+_NETWORK_ERRORS = {
+    getattr(errno, name): name
+    for name in ("ECONNREFUSED", "ETIMEDOUT", "ENETUNREACH", "EHOSTUNREACH",
+                 "ECONNRESET", "ECONNABORTED", "EPIPE")
+}
+# Winsock codes can have WSA-prefixed aliases in errno.errorcode.
+_NETWORK_ERRORS.update({10061: "ECONNREFUSED", 10060: "ETIMEDOUT", 10051: "ENETUNREACH",
+                        10065: "EHOSTUNREACH", 10054: "ECONNRESET", 10053: "ECONNABORTED"})
+
+
+def _http_reason(code):
+    return f"http-{code}" if type(code) is int and 100 <= code <= 599 else "url-error"
+
+
+def _jwks_failure_reason_code(exc: BaseException) -> str:
+    """Map a JWKS retrieval failure to a whitelisted, non-secret reason code.
+
+    Returns an errno name (for example ECONNREFUSED, ETIMEDOUT, ENETUNREACH),
+    ``http-<status>`` for an upstream HTTP response, ``timeout``,
+    ``ssl-certificate-verify``, ``ssl-hostname-mismatch``, ``ssl-other``,
+    ``url-error`` or ``unknown``. Raw exception messages, which may contain
+    URLs or request details, are never returned.
+    """
+    current: BaseException | None = exc
+    seen: set[int] = set()
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, HTTPError):
+            return _http_reason(current.code)
+        if isinstance(current, URLError):
+            reason = getattr(current, "reason", None)
+            if isinstance(reason, HTTPError):
+                return _http_reason(reason.code)
+            if reason is None:
+                return "url-error"
+            if isinstance(reason, SocketTimeout):
+                return "timeout"
+            if isinstance(reason, ssl.SSLError):
+                message = str(reason).lower()
+                if "certificate verify failed" in message or (
+                    "certificate" in message and "verify" in message
+                ):
+                    return "ssl-certificate-verify"
+                if "hostname" in message or "mismatch" in message:
+                    return "ssl-hostname-mismatch"
+                return "ssl-other"
+            if isinstance(reason, OSError):
+                number = getattr(reason, "errno", None)
+                return _NETWORK_ERRORS.get(number, "os-error")
+            return "url-error"
+        current = getattr(current, "__cause__", None) or getattr(current, "cause", None)
+    return "unknown"
+
+
+def _auth_error(status_code: int, detail: str, correlation_id: str) -> HTTPException:
+    """Build an auth error carrying only a safe opaque request identifier."""
+    return HTTPException(status_code, detail, headers={"X-Request-ID": correlation_id})
+
+
+def _log_auth_event(correlation_id: str, stage: str, outcome: str,
+                    duration_ms: int = 0, reason: str | None = None) -> None:
+    """Emit a sanitized Google-auth diagnostic event.
+
+    Only the correlation id, stage, outcome, elapsed milliseconds, a
+    whitelisted reason code, proxy-variable presence and custom-CA presence
+    are emitted. Tokens, nonces, cookies, secrets and raw exception text are
+    never logged.
+    """
+    logger.info(
+        "google.auth.verify",
+        extra={
+            "correlation_id": correlation_id,
+            "stage": stage,
+            "outcome": outcome,
+            "duration_ms": duration_ms,
+            "proxy_present": _proxy_variables_present(),
+            "custom_ca_present": _custom_certificate_authority_present(),
+            "reason": reason,
+        },
+    )
 
 router = APIRouter(prefix="/auth")
 google_keys = jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=15)
@@ -124,22 +235,38 @@ def challenge(request: Request, response: Response, db: Session = Depends(get_db
     return {"client_id": settings.GOOGLE_CLIENT_ID, "nonce": nonce}
 
 
-def verify_google(credential: str):
+def verify_google(credential: str, correlation_id: str | None = None):
     if not settings.GOOGLE_CLIENT_ID:
-        raise HTTPException(503, "Google sign-in has not been configured.")
+        correlation_id = correlation_id or _correlation_id()
+        _log_auth_event(correlation_id, "jwks", "not-configured")
+        raise _auth_error(503, "Google sign-in has not been configured.", correlation_id)
+    correlation_id = correlation_id or _correlation_id()
+    # Stage 1: retrieve and select the Google signing key from the JWKS endpoint.
+    jwks_start = time.monotonic()
     try:
         key = google_keys.get_signing_key_from_jwt(credential)
+    except PyJWKClientConnectionError as exc:
+        _log_auth_event(correlation_id, "jwks", "connection-failure",
+                        _elapsed_ms(jwks_start), _jwks_failure_reason_code(exc))
+        raise _auth_error(503, "Google verification is temporarily unavailable.", correlation_id) from None
+    # Stage 2: verify the signature and decode the claims.
+    decode_start = time.monotonic()
+    try:
         claims = jwt.decode(credential, key.key, algorithms=["RS256"], audience=settings.GOOGLE_CLIENT_ID,
                             issuer=["accounts.google.com", "https://accounts.google.com"],
                             options={"require": ["exp", "iat", "sub", "email", "nonce"], "strict_aud": True})
-    except PyJWKClientConnectionError:
-        raise HTTPException(503, "Google verification is temporarily unavailable.") from None
-    except PyJWTError:
-        raise HTTPException(401, "Google could not verify this sign-in.") from None
+    except PyJWTError as exc:
+        _log_auth_event(correlation_id, "jwt-decode", "rejected",
+                        _elapsed_ms(decode_start), type(exc).__name__)
+        raise _auth_error(401, "Google could not verify this sign-in.", correlation_id) from None
+    # Stage 3: enforce the application's claim policy after decoding.
+    claims_start = time.monotonic()
     if (claims.get("email_verified") is not True or not isinstance(claims["email"], str)
             or not 0 < len(claims["email"]) <= 320 or not 0 < len(claims["sub"]) <= 255
             or not isinstance(claims["nonce"], str)):
-        raise HTTPException(401, "A verified Google account is required.")
+        _log_auth_event(correlation_id, "claims", "rejected",
+                        _elapsed_ms(claims_start), "claims-policy")
+        raise _auth_error(401, "A verified Google account is required.", correlation_id)
     return claims
 
 
@@ -174,18 +301,24 @@ def start_browser_session(db: Session, user_id: str, request: Request, response:
 
 @router.post("/google", dependencies=[Depends(from_frontend)])
 def google_login(body: GoogleCredential, request: Request, response: Response, db: Session = Depends(get_db)):
+    correlation_id = _correlation_id()
+    response.headers["X-Request-ID"] = correlation_id
     challenge_key = request.cookies.get(CHALLENGE)
     if not challenge_key:
-        raise HTTPException(401, "Restart Google sign-in.")
-    claims = verify_google(body.credential)
+        _log_auth_event(correlation_id, "challenge", "missing-cookie")
+        raise _auth_error(401, "Restart Google sign-in.", correlation_id)
+    claims = verify_google(body.credential, correlation_id)
     now = int(time.time())
     with db.begin():
         consumed = db.execute(delete(challenges).where(challenges.c.digest == digest(challenge_key),
                               challenges.c.nonce == claims["nonce"], challenges.c.expires > now))
         if consumed.rowcount != 1:
-            raise HTTPException(401, "Google sign-in expired. Try again.")
+            _log_auth_event(correlation_id, "challenge", "not-consumed")
+            raise _auth_error(401, "Google sign-in expired. Try again.", correlation_id)
         user_id = resolve_identity(db, claims["sub"], claims["email"])
-        return start_browser_session(db, user_id, request, response)
+        view = start_browser_session(db, user_id, request, response)
+    _log_auth_event(correlation_id, "session", "created")
+    return view
 
 
 def first_workspace(db: Session, user_id: str, display_name: str, workspace_name: str):
