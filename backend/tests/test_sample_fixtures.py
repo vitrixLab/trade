@@ -77,6 +77,8 @@ class SampleFixtureSchemaTests(unittest.TestCase):
         entry = match.group(1)
         self.assertIn(f"**Title:** {sample['title']}", entry)
         self.assertIn(f"**Finding type:** {sample['finding_type']}", entry)
+        self.assertIn(f"**Executive finding:** {sample['executive_finding']}", entry)
+        self.assertIn(f"**Limitations / confounders:** {sample['limitations']}", entry)
 
     def test_portfolio_sample_keeps_user_reported_provenance(self):
         sample = load_json(EXAMPLES_DIR / "portfolio-snapshot.sample.json")

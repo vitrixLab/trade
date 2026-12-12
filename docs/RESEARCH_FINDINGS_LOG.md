@@ -153,12 +153,12 @@ This is the durable record of what the analysis found, why it matters, and wheth
 - **Instrument / market scope:** Options markets
 - **Question investigated:** Does BSM forecast stock expected returns?
 - **Finding type:** ANALYSIS
-- **Executive finding:** Expected stock drift μ cancels out of the replication argument. BSM prices options relative to underlying, risk-free rate, time, and volatility only.
-- **Evidence and source references:** Derivation in docs/QUANT_TRADING_FULL_SWING_RESEARCH.md §3.2; market practice; §19 (claim #8)
+- **Executive finding:** The expected stock return cancels from the replication argument. For a European call or put, the model uses spot, strike, time to expiry, the risk-free rate, volatility and any constant continuous dividend yield. Set the yield to zero for a stock that pays no dividends.
+- **Evidence and source references:** [Black and Scholes (1973)](https://doi.org/10.1086/260062), [Merton (1973)](https://doi.org/10.2307/3003143) and docs/QUANT_TRADING_FULL_SWING_RESEARCH.md §3.2, §19 (claim #8).
 - **Data period / freshness:** N/A (theoretical result)
 - **Method:** Replication argument analysis
 - **Results:** Drift term disappears from BSM PDE
-- **Limitations / confounders:** None for the theoretical result
+- **Limitations / confounders:** The formula assumes continuous frictionless hedging and a diffusion with constant volatility. Discrete hedging, costs, jumps and changing volatility can produce replication errors.
 - **Alternative explanations:** None — derivation is unambiguous
 - **Confidence:** high — mathematically certain
 - **Portfolio relevance:** Do not use BSM to forecast directional returns; use for relative pricing and Greeks only
