@@ -1,5 +1,7 @@
 """Tests for the workspace-scoped plan workflow (docs/saas/plan.md)."""
 
+import os
+from unittest.mock import patch
 import time
 import json
 import unittest
@@ -35,6 +37,7 @@ from app.db.plans import (
 from app.api.v1.endpoints.workspace_plans import _request_hash
 from app.db.session import get_db
 from app.main import app
+from app.private_runs import grants, jobs, process_one
 
 ORIGIN = "http://localhost:3000"
 
@@ -988,3 +991,92 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(page1["total"], page2["total"])
         self.assertEqual(page1["total"], 2)
         self.assertEqual(page2["plans"][0]["plan_id"], p1)
+
+    runs = "/api/v1/workspaces/ws-alpha/pair-runs"
+
+    def grant(self, user="user-owner", workspace="ws-alpha"):
+        with self.Session.begin() as db:
+            db.execute(insert(grants).values(workspace_id=workspace, user_id=user,
+                                             enabled=True, can_export=True))
+
+    def submit_pair(self, key="one", fixture="synthetic-pair-success"):
+        return self._post(self.client, self.runs, {"request_key": key, "fixture": fixture})
+
+    def test_pair_job_isolation_and_downgrade(self):
+        self.assertEqual(self.submit_pair().status_code, 403)
+        self.grant()
+        self.grant("user-analyst")
+        analyst = self._as("user-analyst")
+        with self.Session.begin() as db:
+            db.execute(insert(workspaces).values(workspace_id="ws-beta", name="Beta"))
+            db.execute(insert(members).values(workspace_id="ws-beta", user_id="user-owner",
+                                              role="owner", status="active"))
+        self.grant(workspace="ws-beta")
+        job = self.submit_pair().json()
+        self.assertEqual(job, self.submit_pair().json())
+        self.assertEqual(self.submit_pair(fixture="synthetic-replay-failure").status_code, 409)
+        url = self.runs + "/" + job["job_id"]
+        self.engine.dispose()
+        with patch("app.private_runs.run_pair", return_value=({"slope": 2}, {"input": 1})):
+            self.assertTrue(process_one(self.Session))
+            self.assertFalse(process_one(self.Session))
+        self.assertEqual(self.client.get(url).json()["result"], {"slope": 2})
+        self.assertEqual(self.client.get(url + "/evidence").json(), {"input": 1})
+        for suffix in ("", "/evidence"):
+            self.assertEqual(analyst.get(url + suffix).status_code, 404)
+            self.assertEqual(self.client.get(url.replace("alpha", "beta") + suffix).status_code, 404)
+        with self.Session.begin() as db:
+            db.execute(update(grants).values(can_export=False))
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(url + "/evidence").status_code, 403)
+        with self.Session.begin() as db:
+            db.execute(update(grants).values(enabled=False))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.submit_pair().status_code, 403)
+
+    def test_pair_job_revoked_before_execution(self):
+        self.grant()
+        url = self.runs + "/" + self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(members).where(members.c.user_id == "user-owner").values(status="revoked"))
+        with patch("app.private_runs.run_pair") as run:
+            process_one(self.Session)
+            run.assert_not_called()
+        for suffix in ("", "/evidence"):
+            self.assertEqual(self.client.get(url + suffix).status_code, 404)
+        with self.Session() as db:
+            self.assertEqual(db.scalar(select(jobs.c.error)), "ACCESS_REVOKED")
+
+    def test_pair_job_bounded_retries_and_crash_recovery(self):
+        self.grant()
+        url = self.runs + "/" + self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(jobs).values(state="running", attempt=1, lease_until=0))
+        with patch("app.private_runs.run_pair", side_effect=OSError("private path")):
+            self.assertTrue(process_one(self.Session))
+            self.assertEqual(self.client.get(url).json()["state"], "queued")
+            self.assertTrue(process_one(self.Session))
+            self.assertFalse(process_one(self.Session))
+        row = self.client.get(url).json()
+        self.assertEqual((row["state"], row["attempt"], row["error"], row["result"]),
+                         ("failed", 3, "WORKER_UNAVAILABLE", None))
+        self.assertEqual(self.client.get(url + "/evidence").status_code, 409)
+
+    @unittest.skipUnless(os.getenv("TRADE_WORKER_FIXTURE_DIR") and os.getenv("TRADE_WORKER_REPLAY_ROOT"),
+                         "requires pinned #50 replay inputs")
+    def test_pair_job_pinned_replay(self):
+        self.grant()
+        for fixture, expected in [("synthetic-pair-success", "completed"),
+                                  ("synthetic-replay-failure", "failed")]:
+            url = self.runs + "/" + self.submit_pair(fixture, fixture).json()["job_id"]
+            process_one(self.Session)
+            row = self.client.get(url).json()
+            self.assertEqual(row["state"], expected, row)
+            if expected == "completed":
+                self.assertEqual(row["result"]["model"], "synthetic-btc-on-eth-ols-v1")
+                self.assertAlmostEqual(row["result"]["slope"], 250 / 7)
+                self.assertAlmostEqual(row["result"]["intercept"], -220250 / 7)
+                self.assertEqual(len(self.client.get(url + "/evidence").json()["BTCUSD"]), 3)
+            else:
+                self.assertIsNone(row["result"])
+                self.assertEqual(row["error"], "REPLAY_VERIFICATION_FAILED")
