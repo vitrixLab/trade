@@ -25,7 +25,7 @@ export const demoPlans: DemoPlan[] = [
     thesis: "Check the captured bid and ask before using this snapshot in a paper replay.",
     evidence: {
       symbol: "USGOLD", name: "US spot gold", observedAt: "2026-12-04T01:01:59Z",
-      source: "Gold paper scenario", href: samples + "usgold-paper.sample.json",
+      source: "Gold paper scenario", href: "/api-tester",
       measures: [["Bid · USD / oz", "$3,500.990"], ["Ask · USD / oz", "$3,501.010"]],
     },
     initial: { submittedAt: "2026-12-04T01:02:00Z" },
