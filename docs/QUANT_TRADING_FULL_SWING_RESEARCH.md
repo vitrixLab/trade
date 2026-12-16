@@ -851,6 +851,10 @@ Model inventory, version control, data lineage, validation reports, and an inves
 
 ## 17. A 12-week research plan
 
+For Week 2, follow the [specialist review pilot](research/ai-quant-specialists/README.md)
+and the [option pricing and hedge checks](https://github.com/vitrixLab/trade/blob/f217b8fcdedd8f948deca14f357d42eb8a6082e3/docs/research/black-scholes-merton/README.md#human-review).
+Both use synthetic evidence and require independent review.
+
 | Week | Focus | Deliverable |
 |---|---|---|
 | 1–2 | Foundations and data audit | Data-source registry, point-in-time pipeline, survivorship-bias check, freshness logs. |

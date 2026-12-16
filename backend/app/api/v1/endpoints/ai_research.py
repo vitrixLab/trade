@@ -25,6 +25,7 @@ from app.schemas.ai_research import (
     ChatResponse,
 )
 from app.strategies.baseline import (
+    Signal,
     TrendFollowingSignal,
     MeanReversionSignal,
     compute_all_signals,
@@ -117,6 +118,7 @@ def generate_signal(
             human_review_required=True,
             generated_at=now,
             strategy_family=request.strategy_family,
+            cost_model_version=DEFAULT_COST_MODEL.version,
         )
         save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
         return signal
@@ -133,45 +135,13 @@ def generate_signal(
         )
     else:
         # Unsupported family - return HOLD
-        signal_obj = type(
-            "DummySignal",
-            (),
-            {
-                "instrument_id": request.instrument_id,
-                "strategy_family": strategy_family,
-                "side": "HOLD",
-                "strength": 0.0,
-                "price": prices[-1],
-                "timestamp": now.isoformat(),
-                "cost_model": DEFAULT_COST_MODEL,
-                "evidence_classification": "HYPOTHESIS",
-                "reasoning": (
-                    f"Strategy family '{request.strategy_family}' not implemented. "
-                    f"Supported: trend, mean_reversion. {EVIDENCE_DISCLAIMER}"
-                ),
-                "suggested_plan": None,
-                "to_dict": lambda self: {
-                    "instrument_id": self.instrument_id,
-                    "strategy_family": self.strategy_family,
-                    "side": self.side,
-                    "strength": self.strength,
-                    "price": self.price,
-                    "timestamp": self.timestamp,
-                    "evidence_classification": self.evidence_classification,
-                    "reasoning": self.reasoning,
-                    "suggested_plan": self.suggested_plan,
-                    "human_review_required": True,
-                    "research_only": True,
-                },
-            },
-        )(
-            request.instrument_id,
-            strategy_family,
-            "HOLD",
-            0.0,
-            prices[-1],
-            now.isoformat(),
-            DEFAULT_COST_MODEL,
+        signal_obj = Signal(
+            request.instrument_id, strategy_family, "HOLD", 0.0, prices[-1],
+            now.isoformat(), DEFAULT_COST_MODEL,
+            reasoning=(
+                f"Strategy family '{request.strategy_family}' not implemented. "
+                f"Supported: trend, mean_reversion. {EVIDENCE_DISCLAIMER}"
+            ),
         )
 
     signal = SignalResponse(
@@ -185,6 +155,7 @@ def generate_signal(
         human_review_required=True,
         generated_at=now,
         strategy_family=signal_obj.strategy_family,
+        cost_model_version=signal_obj.cost_model.version,
     )
     save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
     return signal
