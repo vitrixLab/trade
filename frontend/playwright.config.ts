@@ -28,7 +28,16 @@ export default defineConfig({
     },
     {
       command: "npm run start -- --hostname 127.0.0.1 --port 13000",
-      env: { BACKEND_ORIGIN: backend },
+      env: {
+        BACKEND_ORIGIN: backend,
+        TRADE_WORKER_REPLAY_BOUNDARY: "loopback",
+        ...(process.env.TRADE_WORKER_FIXTURE_DIR
+          ? { TRADE_WORKER_FIXTURE_DIR: process.env.TRADE_WORKER_FIXTURE_DIR }
+          : {}),
+        ...(process.env.TRADE_WORKER_REPLAY_ROOT
+          ? { TRADE_WORKER_REPLAY_ROOT: process.env.TRADE_WORKER_REPLAY_ROOT }
+          : {}),
+      },
       url: frontend,
     },
   ],
