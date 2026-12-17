@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
+import { AcceptInvite, AuthorActions } from "./author-actions";
 import { GoogleSignIn } from "./google-sign-in";
 import { withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
@@ -91,8 +92,13 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
   function complete(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    void submit("onboarding", { display_name: String(data.get("display_name")).trim(),
-      workspace_name: String(data.get("workspace_name")).trim() });
+    const payload: { display_name: string; workspace_name?: string } = {
+      display_name: String(data.get("display_name")).trim(),
+    };
+    if (account?.workspaces.length === 0) {
+      payload.workspace_name = String(data.get("workspace_name")).trim();
+    }
+    void submit("onboarding", payload);
   }
 
   const account = view.kind === "member" ? view.account : null;
@@ -127,18 +133,24 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       {account.display_name === null ? <form className="account-card account-form" onSubmit={complete}>
         <label htmlFor="display-name">Your name</label>
         <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" />
-        <label htmlFor="workspace-name">Workspace name</label>
-        <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" />
-        <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
+        {account.workspaces.length === 0 ? <>
+          <label htmlFor="workspace-name">Workspace name</label>
+          <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" />
+          <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
+        </> : <button className="primary-action" disabled={busy}>Save account <ArrowRight size={16} aria-hidden="true" /></button>}
       </form> : <div className="account-card">
         <h2>Welcome, {account.display_name}</h2>
-        {account.workspaces.map(w => <div key={w.workspace_id} className="account-membership">
+        {account.workspaces.map(w => <div key={w.workspace_id}>
+          <div className="account-membership">
           <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
           <Link className="underline" href={`/workspace/overview?workspace=${encodeURIComponent(w.workspace_id)}`}>Private runs</Link>
           <Link className="underline" href={`/workspaces/${encodeURIComponent(w.workspace_id)}/reviews`}>Reviews</Link>
+          </div>
+          <AuthorActions workspace={w.workspace_id} role={w.role} accountEmail={account.email} />
         </div>)}
         {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
       </div>}
+      <AcceptInvite />
       <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>
     </>}
     {error && <p className="account-feedback" role="alert">{error}</p>}

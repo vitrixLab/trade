@@ -16,7 +16,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from jwt.exceptions import PyJWKClientConnectionError
 from pydantic import SecretStr
-from sqlalchemy import create_engine, update
+from sqlalchemy import create_engine, insert, select, update
 from sqlalchemy.orm import sessionmaker
 
 from app.api.v1.endpoints.account import (
@@ -47,7 +47,7 @@ def _make_connection_error(reason: BaseException) -> PyJWKClientConnectionError:
         raise PyJWKClientConnectionError("fetch failed") from inner
     except PyJWKClientConnectionError as outer:
         return outer
-from app.db.accounts import challenges, metadata, sessions
+from app.db.accounts import challenges, members, metadata, sessions, users, workspaces
 from app.db.session import get_db
 from app.main import app
 
@@ -121,6 +121,51 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/v1/auth/session", headers={"Cookie": f"{SESSION}={session}"}).status_code, 401)
         self.assertEqual(self.login(self.challenge(), email="new@example.test").json()["workspaces"], first_workspace)
         self.assertEqual(self.login(self.challenge(), sub="google-2", email="new@example.test").json()["workspaces"], [])
+
+    def test_invited_first_time_setup_preserves_membership_without_extra_workspace(self):
+        nonce = self.challenge()
+        login = self.login(nonce, sub="google-invitee", email="invitee@example.test")
+        self.assertEqual(login.status_code, 200, login.text)
+        self.assertIsNone(login.json()["display_name"])
+
+        with self.db.begin() as db:
+            user_id = db.scalar(select(users.c.user_id).where(users.c.email == "invitee@example.test"))
+            db.execute(insert(workspaces).values(workspace_id="ws-invited", name="Invited workspace"))
+            db.execute(insert(members).values(
+                workspace_id="ws-invited", user_id=user_id, role="reviewer", status="active"
+            ))
+
+        completed = self.client.post("/api/v1/auth/onboarding", json={"display_name": "Invited Reviewer"})
+        self.assertEqual(completed.status_code, 200, completed.text)
+        self.assertEqual(completed.json()["display_name"], "Invited Reviewer")
+        self.assertEqual(completed.json()["workspaces"], [{
+            "workspace_id": "ws-invited", "name": "Invited workspace", "role": "reviewer",
+        }])
+        with self.db() as db:
+            user_id = db.scalar(select(users.c.user_id).where(users.c.email == "invitee@example.test"))
+            self.assertEqual(db.scalars(select(workspaces.c.workspace_id)
+                                       .join(members).where(members.c.user_id == user_id)).all(),
+                             ["ws-invited"])
+
+    def test_revoked_invitation_does_not_complete_setup_without_workspace_name(self):
+        nonce = self.challenge()
+        login = self.login(nonce, sub="google-revoked", email="revoked@example.test")
+        self.assertEqual(login.status_code, 200, login.text)
+
+        with self.db.begin() as db:
+            user_id = db.scalar(select(users.c.user_id).where(users.c.email == "revoked@example.test"))
+            db.execute(insert(workspaces).values(workspace_id="ws-revoked", name="Revoked workspace"))
+            db.execute(insert(members).values(
+                workspace_id="ws-revoked", user_id=user_id, role="reviewer", status="active"
+            ))
+            db.execute(update(members).where(
+                members.c.workspace_id == "ws-revoked", members.c.user_id == user_id
+            ).values(status="revoked"))
+
+        rejected = self.client.post("/api/v1/auth/onboarding", json={"display_name": "Revoked Reviewer"})
+        self.assertEqual(rejected.status_code, 422, rejected.text)
+        with self.db() as db:
+            self.assertIsNone(db.scalar(select(users.c.display_name).where(users.c.email == "revoked@example.test")))
 
 
     def test_missing_and_expired_challenges_are_rejected(self):

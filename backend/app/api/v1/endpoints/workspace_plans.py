@@ -363,11 +363,12 @@ def invite_member(
     token = str(uuid4()).replace("-", "")
     now = int(time.time())
     invitation_id = str(uuid4())
+    invited_email = body.invited_email.lower()
     db.execute(
         insert(workspace_invitations).values(
             invitation_id=invitation_id,
             workspace_id=workspace_id,
-            invited_email=body.invited_email,
+            invited_email=invited_email,
             role=body.role,
             token=token,
             expires=now + 7 * 24 * 60 * 60,
@@ -379,7 +380,7 @@ def invite_member(
         invitation_id=invitation_id,
         workspace_id=workspace_id,
         token=token,
-        invited_email=body.invited_email,
+        invited_email=invited_email,
         role=body.role,
     )
 
@@ -420,8 +421,10 @@ def accept_invitation(
             workspace_invitations.c.invitation_id == invitation.invitation_id,
             workspace_invitations.c.workspace_id == workspace_id,
             workspace_invitations.c.token == token,
-            workspace_invitations.c.invited_email
-            == select(users.c.email).where(users.c.user_id == user_id).scalar_subquery(),
+            func.lower(workspace_invitations.c.invited_email)
+            == select(func.lower(users.c.email))
+            .where(users.c.user_id == user_id)
+            .scalar_subquery(),
             workspace_invitations.c.consumed_at.is_(None),
             workspace_invitations.c.expires > int(time.time()),
         )
@@ -920,6 +923,7 @@ def create_evidence(
     workspace_id: str,
     body: EvidenceCreate,
     request: Request,
+    response: Response,
     member: dict = Depends(get_workspace_member),
     db: Session = Depends(get_db),
 ):
@@ -929,25 +933,93 @@ def create_evidence(
             status.HTTP_403_FORBIDDEN,
             "Only an owner or analyst can create evidence editions.",
         )
+    idempotency_key = request.headers.get("Idempotency-Key")
+    payload = body.model_dump()
+    if idempotency_key:
+        cached = _check_idempotency(
+            db, workspace_id, member["user_id"], "create_evidence",
+            idempotency_key, payload,
+        )
+        if cached is not None:
+            existing = db.execute(
+                select(evidence_editions).where(
+                    evidence_editions.c.workspace_id == workspace_id,
+                    evidence_editions.c.edition_id == cached,
+                )
+            ).one_or_none()
+            if existing is None:
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    "The evidence saved for this request is no longer available.",
+                )
+            response.status_code = status.HTTP_200_OK
+            return EvidenceResponse(
+                edition_id=existing.edition_id,
+                workspace_id=existing.workspace_id,
+                created_by=existing.created_by,
+                created_at=_utc(existing.created_at),
+                source=existing.source,
+                observed_at=_utc(existing.observed_at),
+                measures=json.loads(existing.measures),
+                href=existing.href,
+            )
     edition_id = str(uuid4())
     now = _now()
     observed_at = body.observed_at
     if observed_at.tzinfo is not None:
         # SQLite cannot store a UTC offset; normalize to UTC so the instant is kept.
         observed_at = observed_at.astimezone(timezone.utc).replace(tzinfo=None)
-    db.execute(
-        insert(evidence_editions).values(
-            edition_id=edition_id,
-            workspace_id=workspace_id,
-            created_by=member["user_id"],
-            created_at=now,
-            source=body.source,
-            observed_at=observed_at,
-            measures=json.dumps(body.measures),
-            href=body.href,
+    try:
+        db.execute(
+            insert(evidence_editions).values(
+                edition_id=edition_id,
+                workspace_id=workspace_id,
+                created_by=member["user_id"],
+                created_at=now,
+                source=body.source,
+                observed_at=observed_at,
+                measures=json.dumps(body.measures),
+                href=body.href,
+            )
         )
-    )
-    db.commit()
+        if idempotency_key:
+            _record_idempotency(
+                db, workspace_id, member["user_id"], "create_evidence",
+                idempotency_key, payload, edition_id,
+            )
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if not idempotency_key:
+            raise
+        cached = _check_idempotency(
+            db, workspace_id, member["user_id"], "create_evidence",
+            idempotency_key, payload,
+        )
+        if cached is None:
+            raise
+        existing = db.execute(
+            select(evidence_editions).where(
+                evidence_editions.c.workspace_id == workspace_id,
+                evidence_editions.c.edition_id == cached,
+            )
+        ).one_or_none()
+        if existing is None:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The evidence saved for this request is no longer available.",
+            )
+        response.status_code = status.HTTP_200_OK
+        return EvidenceResponse(
+            edition_id=existing.edition_id,
+            workspace_id=existing.workspace_id,
+            created_by=existing.created_by,
+            created_at=_utc(existing.created_at),
+            source=existing.source,
+            observed_at=_utc(existing.observed_at),
+            measures=json.loads(existing.measures),
+            href=existing.href,
+        )
     return EvidenceResponse(
         edition_id=edition_id,
         workspace_id=workspace_id,

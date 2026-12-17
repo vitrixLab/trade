@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, event, insert, select, text, update
+from sqlalchemy import create_engine, event, func, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -888,6 +888,24 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(body["role"], "reviewer")
         self.assertEqual(body["status"], "active")
 
+    def test_invitation_email_matching_is_case_insensitive(self):
+        with self.Session() as db:
+            db.execute(update(users).where(users.c.user_id == "user-invitee")
+                       .values(email="INVITEE@EXAMPLE.TEST"))
+            db.commit()
+        created = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/invitations",
+            json={"invited_email": "Invitee@Example.Test", "role": "reviewer"},
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertEqual(created.json()["invited_email"], "invitee@example.test")
+        accepted = self._post(
+            self._as("user-invitee"),
+            f"/api/v1/workspaces/ws-alpha/invitations/{created.json()['token']}/accept",
+        )
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+
     def test_accept_wrong_email_is_indistinguishable_from_unknown(self):
         with self.Session() as db:
             token = "accept-wrong-token"
@@ -965,7 +983,24 @@ class WorkspacePlansTests(unittest.TestCase):
 
     def test_create_evidence_analyst(self):
         client = self._as("user-analyst")
+        body = {
+            "source": "Market bar data",
+            "observed_at": "2026-12-05T10:00:00Z",
+            "measures": [["price", "2600.25"]],
+        }
+        headers = {"Idempotency-Key": "evidence-create-retry"}
         response = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/evidence",
+            json=body,
+            headers=headers,
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        self.assertEqual(body["workspace_id"], "ws-alpha")
+        self.assertEqual(body["created_by"], "user-analyst")
+        self.assertIsInstance(body["edition_id"], str)
+        retried = self._post(
             client,
             "/api/v1/workspaces/ws-alpha/evidence",
             json={
@@ -973,12 +1008,27 @@ class WorkspacePlansTests(unittest.TestCase):
                 "observed_at": "2026-12-05T10:00:00Z",
                 "measures": [["price", "2600.25"]],
             },
+            headers=headers,
         )
-        self.assertEqual(response.status_code, 201, response.text)
-        body = response.json()
-        self.assertEqual(body["workspace_id"], "ws-alpha")
-        self.assertEqual(body["created_by"], "user-analyst")
-        self.assertIsInstance(body["edition_id"], str)
+        self.assertEqual(retried.status_code, 200, retried.text)
+        self.assertEqual(retried.json()["edition_id"], body["edition_id"])
+        changed = self._post(
+            client,
+            "/api/v1/workspaces/ws-alpha/evidence",
+            json={
+                "source": "Different source",
+                "observed_at": "2026-12-05T10:00:00Z",
+                "measures": [["price", "2600.25"]],
+            },
+            headers=headers,
+        )
+        self.assertEqual(changed.status_code, 409)
+        with self.Session() as db:
+            count = select(func.count()).select_from(evidence_editions).where(
+                evidence_editions.c.created_by == "user-analyst",
+                evidence_editions.c.source == "Market bar data",
+            )
+            self.assertEqual(db.scalar(count), 1)
 
     def test_create_evidence_viewer_forbidden(self):
         client = self._as("user-viewer")

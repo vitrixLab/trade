@@ -156,7 +156,7 @@ Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max
 
 class Onboarding(BaseModel):
     display_name: Name
-    workspace_name: Name
+    workspace_name: Name | None = None
 
 
 def digest(value: str) -> str:
@@ -321,11 +321,18 @@ def google_login(body: GoogleCredential, request: Request, response: Response, d
     return view
 
 
-def first_workspace(db: Session, user_id: str, display_name: str, workspace_name: str):
+def first_workspace(db: Session, user_id: str, display_name: str, workspace_name: str | None):
+    existing = db.execute(select(members.c.workspace_id).where(
+        members.c.user_id == user_id, members.c.status == "active"
+    ).limit(1)).one_or_none()
+    if existing is None and workspace_name is None:
+        raise HTTPException(422, "A workspace name or active membership is required.")
     # Claim first-time setup across retries and simultaneous logins.
     first = db.execute(update(users).where(users.c.user_id == user_id, users.c.display_name.is_(None))
                        .values(display_name=display_name))
     if first.rowcount == 1:
+        if existing is not None:
+            return
         workspace_id = str(uuid4())
         db.execute(insert(workspaces).values(workspace_id=workspace_id, name=workspace_name))
         db.execute(insert(members).values(workspace_id=workspace_id, user_id=user_id, role="owner", status="active"))
