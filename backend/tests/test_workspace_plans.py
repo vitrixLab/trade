@@ -1,16 +1,19 @@
 """Tests for the workspace-scoped plan workflow (docs/saas/plan.md)."""
 
+import os
+from unittest.mock import patch
 import time
 import json
 import unittest
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Barrier
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, insert, select, text, update
+from sqlalchemy import create_engine, event, insert, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
@@ -35,6 +38,7 @@ from app.db.plans import (
 from app.api.v1.endpoints.workspace_plans import _request_hash
 from app.db.session import get_db
 from app.main import app
+from app.private_runs import MAX_PENDING, _renew, grants, jobs, process_one
 
 ORIGIN = "http://localhost:3000"
 
@@ -331,6 +335,80 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text)
         self.assertGreaterEqual(response.json()["total"], 1)
 
+    def test_review_eligibility_requires_reviewer_role(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Role eligibility", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        owner_view = self.client.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()["plans"][0]
+        self.assertEqual(owner_view["plan_id"], plan_id)
+        self.assertEqual(
+            owner_view["review_eligibility"], {"eligible": False, "reason": "role"}
+        )
+        reviewer_view = self._as("user-reviewer").get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()["plans"][0]
+        self.assertEqual(
+            reviewer_view["review_eligibility"], {"eligible": True, "reason": "eligible"}
+        )
+
+    def test_review_eligibility_rejects_self_review(self):
+        with self.Session() as db:
+            db.execute(
+                insert(transaction_plans).values(
+                    workspace_id="ws-alpha",
+                    plan_id="plan-reviewer-own",
+                    submitted_by="user-reviewer",
+                    submitted_at=datetime.now(timezone.utc),
+                    status="submitted",
+                    summary="Reviewer's own plan",
+                    payload="{}",
+                )
+            )
+            db.commit()
+        reviewer = self._as("user-reviewer")
+        queue = reviewer.get(
+            "/api/v1/workspaces/ws-alpha/plans?status=pending",
+            headers={"Origin": ORIGIN},
+        ).json()
+        row = next(p for p in queue["plans"] if p["plan_id"] == "plan-reviewer-own")
+        self.assertEqual(
+            row["review_eligibility"], {"eligible": False, "reason": "self_review"}
+        )
+        detail = reviewer.get(
+            "/api/v1/workspaces/ws-alpha/plans/plan-reviewer-own",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(
+            detail["review_eligibility"], {"eligible": False, "reason": "self_review"}
+        )
+
+    def test_review_eligibility_closes_after_decision(self):
+        plan_id = self._post(
+            self.client,
+            "/api/v1/workspaces/ws-alpha/plans",
+            json={"summary": "Decided eligibility", "evidence_edition_ids": ["ed-1"]},
+        ).json()["plan_id"]
+        reviewer = self._as("user-reviewer")
+        self._post(
+            reviewer,
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}/decisions",
+            json={"outcome": "approved", "reason": "Reviewed"},
+        )
+        detail = reviewer.get(
+            f"/api/v1/workspaces/ws-alpha/plans/{plan_id}",
+            headers={"Origin": ORIGIN},
+        ).json()
+        self.assertEqual(
+            detail["review_eligibility"],
+            {"eligible": False, "reason": "already_decided"},
+        )
+
     # ---------------------------------------------------------------- inspect
 
     def test_get_plan_returns_summary_and_decided_status(self):
@@ -484,6 +562,78 @@ class WorkspacePlansTests(unittest.TestCase):
         )
         self.assertEqual(r2.status_code, 200, r2.text)
         self.assertEqual(r2.json()["plan_id"], plan_id)
+        self.assertEqual(self._utc_instant(r2.json()["submitted_at"]),
+                         self._utc_instant(r1.json()["submitted_at"]))
+
+    def _utc_instant(self, value):
+        instant = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        self.assertEqual(instant.tzinfo, timezone.utc)
+        return instant
+
+    def _dated_review(self):
+        plans = "/api/v1/workspaces/ws-alpha/plans"
+        evidence = self._post(self.client, "/api/v1/workspaces/ws-alpha/evidence", json={
+            "source": "Synthetic ledger",
+            "observed_at": "2026-12-12T08:00:00+08:00",
+        }).json()
+        submit = self._post(self.client, plans, json={
+            "summary": "Synthetic review", "evidence_edition_ids": [evidence["edition_id"]],
+        }).json()
+        return plans, evidence, submit
+
+    def _decide_dated_review(self):
+        plans, evidence, submit = self._dated_review()
+        reviewer = self._as("user-reviewer")
+        url = f"{plans}/{submit['plan_id']}"
+        body = {"outcome": "rejected", "reason": "Synthetic inputs"}
+        headers = {"Idempotency-Key": "retry-time"}
+        first = self._post(reviewer, url + "/decisions", json=body, headers=headers)
+        self.assertEqual(first.status_code, 200, first.text)
+        return reviewer, url, body, headers, first.json(), evidence
+
+    def test_decision_retry_preserves_utc_instant(self):
+        reviewer, url, body, headers, first, _ = self._decide_dated_review()
+        retry = self._post(reviewer, url + "/decisions", json=body, headers=headers)
+        self.assertEqual(retry.status_code, 200, retry.text)
+        replay = retry.json()
+        self.assertEqual(self._utc_instant(first.pop("decided_at")),
+                         self._utc_instant(replay.pop("decided_at")))
+        self.assertEqual(first, replay)
+
+    def test_detail_and_queue_preserve_submission_and_creation_utc(self):
+        plans, evidence, submit = self._dated_review()
+        reviewer = self._as("user-reviewer")
+        url = f"{plans}/{submit['plan_id']}"
+        for status in ("pending", "decided"):
+            if status == "decided":
+                response = self._post(reviewer, url + "/decisions", json={
+                    "outcome": "approved", "reason": "Evidence checked",
+                })
+                self.assertEqual(response.status_code, 200, response.text)
+            detail = reviewer.get(url).json()
+            queue = reviewer.get(plans, params={"status": status}).json()["plans"]
+            for source, record in (("detail", detail), ("queue", queue[0])):
+                self.assertEqual(record["plan_id"], submit["plan_id"])
+                for field, actual, expected in (
+                    ("submitted_at", record, submit),
+                    ("created_at", record["evidence_editions"][0], evidence),
+                ):
+                    with self.subTest(status=status, source=source, field=field):
+                        self.assertEqual(self._utc_instant(actual[field]),
+                                         self._utc_instant(expected[field]))
+
+    def test_reopened_evidence_and_decision_retain_utc(self):
+        reviewer, url, _, _, first, evidence = self._decide_dated_review()
+        detail = reviewer.get(url).json()
+        plans = url.rsplit("/", 1)[0]
+        queue = reviewer.get(plans, params={"status": "decided"}).json()["plans"]
+        for source, record in (("detail", detail), ("queue", queue[0])):
+            with self.subTest(source=source):
+                observed = record["evidence_editions"][0]["observed_at"]
+                self.assertEqual(self._utc_instant(observed), self._utc_instant(evidence["observed_at"]))
+                self.assertEqual(self._utc_instant(observed), datetime(2026, 12, 12, tzinfo=timezone.utc))
+                decision = self._utc_instant(record["decision"]["decided_at"])
+                self.assertEqual(decision, self._utc_instant(first["decided_at"]))
 
     def test_idempotency_different_content_409(self):
         headers = {"Idempotency-Key": "key-submit-2", "Origin": ORIGIN}
@@ -738,7 +888,7 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(body["role"], "reviewer")
         self.assertEqual(body["status"], "active")
 
-    def test_accept_wrong_email_forbidden(self):
+    def test_accept_wrong_email_is_indistinguishable_from_unknown(self):
         with self.Session() as db:
             token = "accept-wrong-token"
             db.execute(
@@ -758,7 +908,50 @@ class WorkspacePlansTests(unittest.TestCase):
             invitee,
             f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
         )
-        self.assertEqual(response.status_code, 403)
+        missing = self._post(invitee, "/api/v1/workspaces/ws-alpha/invitations/unknown/accept")
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), missing.json())
+        with self.Session() as db:
+            self.assertIsNone(db.scalar(select(workspace_invitations.c.consumed_at)))
+
+    def test_invite_single_use_when_both_requests_read_before_claim(self):
+        base = "/api/v1/workspaces/ws-alpha/invitations"
+        token = self._post(self.client, base, json={"invited_email": "invitee@example.test"}).json()["token"]
+        clients = [self._as("user-invitee") for _ in range(2)]
+        readers = Barrier(2, timeout=10)
+
+        def pause_after_read(conn, cursor, statement, parameters, context, many):
+            if statement.lstrip().upper().startswith("SELECT") and "FROM workspace_invitations" in statement:
+                readers.wait()
+
+        event.listen(self.engine, "after_cursor_execute", pause_after_read)
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(
+                    lambda client: self._post(client, f"{base}/{token}/accept").status_code,
+                    clients,
+                ))
+        finally:
+            event.remove(self.engine, "after_cursor_execute", pause_after_read)
+        self.assertEqual(sorted(results), [200, 404])
+        with self.Session() as db:
+            self.assertIsNotNone(db.scalar(select(workspace_invitations.c.consumed_at)))
+            self.assertEqual(db.scalars(select(members.c.role).where(
+                members.c.user_id == "user-invitee"
+            )).all(), ["reviewer"])
+
+    def test_existing_membership_retains_actual_role(self):
+        base = "/api/v1/workspaces/ws-alpha/invitations"
+        token = self._post(self.client, base, json={
+            "invited_email": "invitee@example.test", "role": "owner"
+        }).json()["token"]
+        with self.Session.begin() as db:
+            db.execute(insert(members).values(
+                workspace_id="ws-alpha", user_id="user-invitee", role="viewer", status="active"
+            ))
+        result = self._post(self._as("user-invitee"), f"{base}/{token}/accept")
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json()["role"], "viewer")
 
     def test_accept_unknown_token_404(self):
         invitee = self._as("user-invitee")
@@ -988,3 +1181,180 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(page1["total"], page2["total"])
         self.assertEqual(page1["total"], 2)
         self.assertEqual(page2["plans"][0]["plan_id"], p1)
+
+    runs = "/api/v1/workspaces/ws-alpha/pair-runs"
+
+    def grant(self, user="user-owner", workspace="ws-alpha"):
+        with self.Session.begin() as db:
+            db.execute(insert(grants).values(workspace_id=workspace, user_id=user,
+                                             enabled=True, can_export=True))
+
+    def submit_pair(self, key="one", fixture="synthetic-pair-success"):
+        return self._post(self.client, self.runs, {"request_key": key, "fixture": fixture})
+
+    def test_pair_job_isolation_and_downgrade(self):
+        self.assertEqual(self.submit_pair().status_code, 403)
+        self.grant()
+        self.grant("user-analyst")
+        analyst = self._as("user-analyst")
+        with self.Session.begin() as db:
+            db.execute(insert(workspaces).values(workspace_id="ws-beta", name="Beta"))
+            db.execute(insert(members).values(workspace_id="ws-beta", user_id="user-owner",
+                                              role="owner", status="active"))
+        self.grant(workspace="ws-beta")
+        job = self.submit_pair().json()
+        self.assertEqual(job, self.submit_pair().json())
+        self.assertEqual(self.submit_pair(fixture="synthetic-replay-failure").status_code, 409)
+        url = self.runs + "/" + job["job_id"]
+        self.engine.dispose()
+        with patch("app.private_runs.run_pair", return_value=({"slope": 2}, {"input": 1})):
+            self.assertTrue(process_one(self.Session))
+            self.assertFalse(process_one(self.Session))
+        self.assertEqual(self.client.get(url).json()["result"], {"slope": 2})
+        self.assertEqual(self.client.get(url + "/evidence").json(), {"input": 1})
+        for suffix in ("", "/evidence"):
+            self.assertEqual(analyst.get(url + suffix).status_code, 404)
+            self.assertEqual(self.client.get(url.replace("alpha", "beta") + suffix).status_code, 404)
+        with self.Session.begin() as db:
+            db.execute(update(grants).values(can_export=False))
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(url + "/evidence").status_code, 403)
+        with self.Session.begin() as db:
+            db.execute(update(grants).values(enabled=False))
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.submit_pair().status_code, 403)
+
+    def test_pair_job_revoked_before_execution(self):
+        self.grant()
+        url = self.runs + "/" + self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(members).where(members.c.user_id == "user-owner").values(status="revoked"))
+        with patch("app.private_runs.run_pair") as run:
+            process_one(self.Session)
+            run.assert_not_called()
+        for suffix in ("", "/evidence"):
+            self.assertEqual(self.client.get(url + suffix).status_code, 404)
+        with self.Session() as db:
+            self.assertEqual(db.scalar(select(jobs.c.error)), "ACCESS_REVOKED")
+
+    def test_pair_job_quota_preserves_idempotency(self):
+        self.grant()
+        first = self.submit_pair("0").json()
+        for i in range(1, MAX_PENDING):
+            self.assertEqual(self.submit_pair(str(i)).status_code, 202)
+        self.assertEqual(self.submit_pair("overflow").status_code, 429)
+        self.assertEqual(self.submit_pair("0").json(), first)
+        self.assertEqual(self.submit_pair("0", "synthetic-replay-failure").status_code, 409)
+        with patch("app.private_runs.run_pair", side_effect=RuntimeError("private detail")):
+            with self.assertLogs("app.private_runs", level="ERROR"):
+                self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            failed = db.execute(select(jobs).where(jobs.c.state == "failed")).one()
+            self.assertEqual(failed.error, "WORKER_ERROR")
+        self.assertEqual(self.submit_pair("overflow").status_code, 202)
+
+    def test_pair_job_renewal_only_extends_live_attempt(self):
+        self.grant()
+        job_id = self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(jobs).values(state="running", attempt=2, lease_until=110))
+        for attempt, now, expected in ((1, 100, 110), (2, 100, 190), (2, 190, 190)):
+            with patch("app.private_runs.time") as clock, patch("app.private_runs.Event") as event:
+                clock.time.return_value = now
+                event.return_value.wait.side_effect = [False, True]
+                _renew(self.Session, job_id, attempt, event.return_value)
+            with self.Session() as db:
+                self.assertEqual(db.scalar(select(jobs.c.lease_until)), expected)
+
+    def test_lease_expires_while_waiting_for_sqlite_writer(self):
+        self.grant()
+        self.submit_pair()
+        with patch("app.private_runs.time") as clock:
+            clock.time.return_value = 100
+
+            def before_write(conn, cursor, statement, params, context, many):
+                # Simulate a lock wait at the first write after replay.
+                if statement.startswith(("BEGIN IMMEDIATE", "UPDATE pair_worker_jobs")):
+                    clock.time.return_value = 190
+
+            def replay(fixture):
+                event.listen(self.engine, "before_cursor_execute", before_write)
+                return {"stale": True}, {"stale": True}
+
+            with patch("app.private_runs.run_pair", side_effect=replay):
+                self.assertTrue(process_one(self.Session))
+            event.remove(self.engine, "before_cursor_execute", before_write)
+            self.assertEqual(clock.time.return_value, 190)
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.state, job.result, job.evidence), ("running", None, None))
+
+    def test_reclaimed_attempt_fences_late_completion(self):
+        self.grant()
+        self.submit_pair()
+
+        def race(fixture):
+            with self.Session.begin() as db:
+                db.execute(update(jobs).values(lease_until=0))
+            with patch("app.private_runs.run_pair", return_value=({"fresh": True}, {"attempt": 2})):
+                self.assertTrue(process_one(self.Session))
+            return {"stale": True}, {"attempt": 1}
+
+        with patch("app.private_runs.run_pair", side_effect=race):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.attempt, job.result, job.evidence), (2, {"fresh": True}, {"attempt": 2}))
+
+    def test_expired_attempt_cannot_publish_before_reclaim(self):
+        self.grant()
+        self.submit_pair()
+
+        def expire(fixture):
+            with self.Session.begin() as db:
+                db.execute(update(jobs).values(lease_until=0))
+            return {"stale": True}, {"stale": True}
+
+        with patch("app.private_runs.run_pair", side_effect=expire):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            job = db.execute(select(jobs)).one()
+            self.assertEqual((job.state, job.result, job.evidence), ("running", None, None))
+        with patch("app.private_runs.run_pair", return_value=({"fresh": True}, {})):
+            self.assertTrue(process_one(self.Session))
+        with self.Session() as db:
+            self.assertEqual(db.scalar(select(jobs.c.result)), {"fresh": True})
+
+    def test_pair_job_bounded_retries_and_crash_recovery(self):
+        self.grant()
+        url = self.runs + "/" + self.submit_pair().json()["job_id"]
+        with self.Session.begin() as db:
+            db.execute(update(jobs).values(state="running", attempt=1, lease_until=0))
+        with patch("app.private_runs.run_pair", side_effect=OSError("private path")):
+            self.assertTrue(process_one(self.Session))
+            self.assertEqual(self.client.get(url).json()["state"], "queued")
+            self.assertTrue(process_one(self.Session))
+            self.assertFalse(process_one(self.Session))
+        row = self.client.get(url).json()
+        self.assertEqual((row["state"], row["attempt"], row["error"], row["result"]),
+                         ("failed", 3, "WORKER_UNAVAILABLE", None))
+        self.assertEqual(self.client.get(url + "/evidence").status_code, 409)
+
+    @unittest.skipUnless(os.getenv("TRADE_WORKER_FIXTURE_DIR") and os.getenv("TRADE_WORKER_REPLAY_ROOT"),
+                         "requires pinned #50 replay inputs")
+    def test_pair_job_pinned_replay(self):
+        self.grant()
+        for fixture, expected in [("synthetic-pair-success", "completed"),
+                                  ("synthetic-replay-failure", "failed")]:
+            url = self.runs + "/" + self.submit_pair(fixture, fixture).json()["job_id"]
+            process_one(self.Session)
+            row = self.client.get(url).json()
+            self.assertEqual(row["state"], expected, row)
+            if expected == "completed":
+                self.assertEqual(row["result"]["model"], "synthetic-btc-on-eth-ols-v1")
+                self.assertAlmostEqual(row["result"]["slope"], 250 / 7)
+                self.assertAlmostEqual(row["result"]["intercept"], -220250 / 7)
+                self.assertEqual(len(self.client.get(url + "/evidence").json()["BTCUSD"]), 3)
+            else:
+                self.assertIsNone(row["result"])
+                self.assertEqual(row["error"], "REPLAY_VERIFICATION_FAILED")

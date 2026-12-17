@@ -1,0 +1,21 @@
+"""Run on an isolated PR 41 tree with no external data calls."""
+from datetime import datetime
+from pathlib import Path
+import sys
+root=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path(__file__).resolve().parent/'pr41'
+sys.path[:0]=[str(root),str(root/'tests')]
+from test_market_data import MarketDataTest,market
+for suffix in ['.0000000Z','.0000001Z','.0000010Z']:
+    case=MarketDataTest()
+    case.setUp()
+    try:
+        payload={'symbol':'XAU','currency':'USD','price':2600.25,'updatedAt':'2025-01-02T16:00:00'+suffix}
+        case.collect_at('XAUUSD',payload,'2025-01-02T16:01:00.000Z')
+        cut='2025-01-02T16:05:00.000Z'
+        dec=case.capture_at(cut)
+        with case.read_only() as db:
+            rows=market.history_as_of(db,'XAUUSD',5,datetime.fromisoformat(cut),decision=dec,feature_close=datetime.fromisoformat('2025-01-02T16:00:00.000Z'))
+            print(suffix,market.normalize('XAUUSD',payload)[0],len(rows),[r['observedAt'] for r in rows])
+    except ValueError as e:
+        assert suffix=='.0000001Z';print(suffix,e)
+    finally:case.doCleanups()

@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Trading Analysis Intelligence API"
     DEBUG: bool = False
     ENVIRONMENT: str = "development"
+    ENABLE_DEV_AUTH: bool = False
 
     # Security
     SECRET_KEY: str = "change-me-in-production"
@@ -48,6 +49,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self):
+        if self.ENABLE_DEV_AUTH and self.ENVIRONMENT != "development":
+            raise ValueError("ENABLE_DEV_AUTH is permitted only in local development")
         if self.GOOGLE_CLIENT_ID:
             url = urlsplit(self.AUTH_FRONTEND_ORIGIN)
             local = self.ENVIRONMENT != "production" and url.hostname in {"localhost", "127.0.0.1", "::1"}

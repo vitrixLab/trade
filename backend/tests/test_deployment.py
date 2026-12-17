@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -75,10 +76,12 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(config.MARKET_DATA_DIR, Path("/opt/trade/data/market"))
         self.assertFalse(config.DEBUG)
 
-    def _legacy_database(self, tmp):
+    def _legacy_database(self, cleanup: ExitStack):
         """A PR #13-style database: old plan columns and no plan constraints."""
+        tmp = cleanup.enter_context(tempfile.TemporaryDirectory())
         engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"))
-        self.addCleanup(engine.dispose)
+        # Release pooled SQLite handles before Windows removes the directory.
+        cleanup.callback(engine.dispose)
         with engine.begin() as conn:
             conn.execute(text(
                 "CREATE TABLE evidence_editions ("
@@ -160,8 +163,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_migration_upgrades_a_populated_legacy_database(self):
         """A PR #13-style database matches a fresh install and keeps its history."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 conn.execute(text(
                     "INSERT INTO evidence_editions VALUES"
@@ -286,8 +289,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_failed_integrity_check_rolls_back_the_migration(self):
         """A migration that cannot pass the FK check keeps no partial repairs."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 # This plan's submitter is no longer a member: the restored FK
                 # cannot be satisfied, so the migration must fail as a whole.
@@ -331,8 +334,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_initializer_rolls_back_new_tables_on_failure(self):
         """The initializer's table creation shares the migration transaction."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 # A table the initializer would create and an unrepairable plan.
                 conn.execute(text("DROP TABLE plan_evidence"))

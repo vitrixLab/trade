@@ -1,0 +1,92 @@
+[
+  {
+    "family": "trend",
+    "source_price": 2.3,
+    "status": 200,
+    "writes": 1,
+    "side": "SELL",
+    "quoted": "2.30",
+    "qty": 100,
+    "spread": 0.12,
+    "total": 21.57,
+    "same_costs": true,
+    "version": "pse-illustrative-v1"
+  },
+  {
+    "family": "trend",
+    "source_price": 2.3,
+    "status": 200,
+    "writes": 1,
+    "side": "BUY",
+    "quoted": "2.30",
+    "qty": 100,
+    "spread": 0.12,
+    "total": 20.19,
+    "same_costs": true,
+    "version": "pse-illustrative-v1"
+  },
+  {
+    "family": "mean_reversion",
+    "source_price": 2.3,
+    "status": 200,
+    "writes": 1,
+    "side": "SELL",
+    "quoted": "2.30",
+    "qty": 100,
+    "spread": 0.12,
+    "total": 21.57,
+    "same_costs": true,
+    "version": "pse-illustrative-v1"
+  },
+  {
+    "family": "mean_reversion",
+    "source_price": 2.3,
+    "status": 200,
+    "writes": 1,
+    "side": "BUY",
+    "quoted": "2.30",
+    "qty": 100,
+    "spread": 0.12,
+    "total": 20.19,
+    "same_costs": true,
+    "version": "pse-illustrative-v1"
+  },
+  {
+    "family": "trend",
+    "source_price": 50,
+    "status": 200,
+    "writes": 1,
+    "side": "BUY",
+    "quoted": "50.00",
+    "qty": 100,
+    "spread": 2.5,
+    "total": 24.0,
+    "same_costs": true,
+    "version": "pse-illustrative-v1"
+  },
+  {
+    "family": "trend",
+    "source_price": 0,
+    "status": 422,
+    "writes": 0
+  },
+  {
+    "family": "trend",
+    "source_price": 0.001,
+    "status": 422,
+    "writes": 0
+  },
+  {
+    "family": "breakout",
+    "source_price": 50,
+    "status": 200,
+    "writes": 1,
+    "side": "HOLD",
+    "quoted": null,
+    "qty": null,
+    "spread": null,
+    "total": null,
+    "same_costs": true,
+    "version": null
+  }
+]

@@ -154,6 +154,11 @@ class MembershipResponse(BaseModel):
     status: str
 
 
+class ReviewEligibility(BaseModel):
+    eligible: bool
+    reason: str
+
+
 class PlanResponse(BaseModel):
     plan_id: str
     workspace_id: str
@@ -164,6 +169,7 @@ class PlanResponse(BaseModel):
     evidence_edition_ids: List[str]
     evidence_editions: List[PlanEvidence] = []
     decision: Optional[dict] = None
+    review_eligibility: ReviewEligibility
 
 
 class PlanDetail(BaseModel):
@@ -176,6 +182,7 @@ class PlanDetail(BaseModel):
     evidence_editions: List[PlanEvidence] = []
     summary: str
     decision: Optional[dict] = None
+    review_eligibility: ReviewEligibility
 
 
 class DecisionResponse(BaseModel):
@@ -205,6 +212,16 @@ def _utc(value: Optional[datetime]) -> Optional[datetime]:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+def _review_eligibility(member: dict, submitted_by: str, decided: bool) -> ReviewEligibility:
+    if decided:
+        return ReviewEligibility(eligible=False, reason="already_decided")
+    if member["role"] != "reviewer":
+        return ReviewEligibility(eligible=False, reason="role")
+    if submitted_by == member["user_id"]:
+        return ReviewEligibility(eligible=False, reason="self_review")
+    return ReviewEligibility(eligible=True, reason="eligible")
 
 
 def _request_hash(payload: Any) -> str:
@@ -391,49 +408,54 @@ def accept_invitation(
             workspace_invitations.c.expires > now,
         )
     ).one_or_none()
+    unavailable = HTTPException(status.HTTP_404_NOT_FOUND, "Invitation unavailable.")
     if invitation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitation not found or already consumed.")
+        raise unavailable
 
-    # The signed-in recipient must be the invited party.
-    user = db.execute(
-        select(users.c.email).where(users.c.user_id == user_id)
-    ).one_or_none()
-    if user is None or user.email != invitation.invited_email:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This invitation was issued to a different email address."
+    # Only the bound recipient may claim an unused invitation. The conditional
+    # write serializes concurrent readers before either can grant membership.
+    claim = db.execute(
+        update(workspace_invitations)
+        .where(
+            workspace_invitations.c.invitation_id == invitation.invitation_id,
+            workspace_invitations.c.workspace_id == workspace_id,
+            workspace_invitations.c.token == token,
+            workspace_invitations.c.invited_email
+            == select(users.c.email).where(users.c.user_id == user_id).scalar_subquery(),
+            workspace_invitations.c.consumed_at.is_(None),
+            workspace_invitations.c.expires > int(time.time()),
         )
+        .values(consumed_at=_now())
+    )
+    if claim.rowcount != 1:
+        raise unavailable
 
-    # Idempotent: a membership already granted is not recreated.
+    role = invitation.role
     try:
-        db.execute(
-            insert(members).values(
-                workspace_id=workspace_id,
-                user_id=user_id,
-                role=invitation.role,
-                status="active",
+        # Keep the claim transaction usable after a concurrent membership
+        # insert on PostgreSQL. An invitation never upgrades an existing role.
+        with db.begin_nested():
+            db.execute(
+                insert(members).values(
+                    workspace_id=workspace_id, user_id=user_id, role=role, status="active"
+                )
             )
-        )
     except IntegrityError:
         existing = db.execute(
-            select(members.c.status).where(
+            select(members.c.status, members.c.role).where(
                 members.c.workspace_id == workspace_id,
                 members.c.user_id == user_id,
             )
         ).one_or_none()
-        if existing is None or existing.status != "active":
+        if existing is None:
             raise
+        if existing.status != "active":
+            raise unavailable
+        role = existing.role
 
-    db.execute(
-        update(workspace_invitations)
-        .where(workspace_invitations.c.token == token)
-        .values(consumed_at=_now())
-    )
     db.commit()
     return MembershipResponse(
-        workspace_id=workspace_id,
-        user_id=user_id,
-        role=invitation.role,
-        status="active",
+        workspace_id=workspace_id, user_id=user_id, role=role, status="active"
     )
 
 
@@ -450,19 +472,6 @@ def list_plans(
     limit: int = 20,
     db: Session = Depends(get_db),
 ):
-    limit = max(1, min(limit, 100))
-    base = select(transaction_plans).where(
-        transaction_plans.c.workspace_id == workspace_id
-    )
-    if status == "pending":
-        base = base.where(
-            ~transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
-        )
-    elif status == "decided":
-        base = base.where(
-            transaction_plans.c.plan_id.in_(select(plan_decisions.c.plan_id))
-        )
-
     limit = max(1, min(limit, 100))
     base = select(transaction_plans).where(
         transaction_plans.c.workspace_id == workspace_id
@@ -549,7 +558,7 @@ def list_plans(
                 edition_id=row.edition_id,
                 workspace_id=row.workspace_id,
                 created_by=row.created_by,
-                created_at=row.created_at,
+                created_at=_utc(row.created_at),
                 source=row.source,
                 observed_at=_utc(row.observed_at),
                 measures=json.loads(row.measures) if row.measures else [],
@@ -574,12 +583,15 @@ def list_plans(
                 # Status is derived from the decision; the stored column can be
                 # stale in databases written by older schemas.
                 status="decided" if decision else "submitted",
-                submitted_at=r.submitted_at,
+                submitted_at=_utc(r.submitted_at),
                 summary=r.summary,
                 submitted_by=r.submitted_by,
                 evidence_edition_ids=[edition.edition_id for edition in editions],
                 evidence_editions=editions,
                 decision=decision,
+                review_eligibility=_review_eligibility(
+                    member, r.submitted_by, decision is not None
+                ),
             )
         )
     next_cursor = plans[-1].plan_id if has_next else None
@@ -633,10 +645,13 @@ def submit_plan(
                     plan_id=existing.plan_id,
                     workspace_id=existing.workspace_id,
                     status=existing.status,
-                    submitted_at=existing.submitted_at,
+                    submitted_at=_utc(existing.submitted_at),
                     summary=existing.summary,
                     submitted_by=existing.submitted_by,
                     evidence_edition_ids=[row.edition_id for row in edition_rows],
+                    review_eligibility=_review_eligibility(
+                        member, existing.submitted_by, existing.status == "decided"
+                    ),
                 )
 
     # A fresh submission must cite editions this workspace owns. A retry of a
@@ -687,6 +702,7 @@ def submit_plan(
         summary=body.summary,
         submitted_by=member["user_id"],
         evidence_edition_ids=list(dict.fromkeys(body.evidence_edition_ids)),
+        review_eligibility=_review_eligibility(member, member["user_id"], False),
     )
 
 
@@ -730,7 +746,7 @@ def get_plan(
                     edition_id=row.edition_id,
                     workspace_id=row.workspace_id,
                     created_by=row.created_by,
-                    created_at=row.created_at,
+                    created_at=_utc(row.created_at),
                     source=row.source,
                     observed_at=_utc(row.observed_at),
                     measures=json.loads(row.measures) if row.measures else [],
@@ -749,7 +765,7 @@ def get_plan(
         plan_id=plan.plan_id,
         workspace_id=plan.workspace_id,
         submitted_by=plan.submitted_by,
-        submitted_at=plan.submitted_at,
+        submitted_at=_utc(plan.submitted_at),
         status="decided" if decision is not None else "submitted",
         evidence_edition_ids=edition_ids,
         evidence_editions=editions,
@@ -763,6 +779,9 @@ def get_plan(
             }
             if decision
             else None
+        ),
+        review_eligibility=_review_eligibility(
+            member, plan.submitted_by, decision is not None
         ),
     )
 
@@ -835,7 +854,7 @@ def decide_plan(
             plan_id=existing.plan_id,
             outcome=existing.outcome,
             reason=existing.reason,
-            decided_at=existing.decided_at,
+            decided_at=_utc(existing.decided_at),
             reviewer_id=existing.reviewer_id,
         )
     if existing is not None:

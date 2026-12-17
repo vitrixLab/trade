@@ -407,6 +407,7 @@ def migrate_plans(engine) -> None:
 def initialize_storage(engine) -> None:
     """Create missing tables and upgrade existing ones in a single transaction."""
     from app.db.accounts import metadata as account_metadata
+    from app import private_runs  # Register private job and grant tables before create_all.
     from app.db.research import research_records
 
     tables = _storage_tables()
