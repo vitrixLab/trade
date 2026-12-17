@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="OpenAI Codex, GPT-6"><meta name="description" content="A review of the proposed Annotation Architecture Process, its history and the evidence for a freeze decision.">
+<title>Annotation Architecture Process · Technical review of PR 87</title><style>:root{color-scheme:light;--ink:#182f39;--dim:#48606b;--paper:#fff;--line:#d4e0df;--deep:#122f39;--accent:#006461;--warm:#933d1c;scroll-padding-top:5rem}
+*{box-sizing:border-box}html{font:16px/1.58 "Segoe UI",Arial,sans-serif;color:var(--ink);background:#ecf1ef}body{margin:0}button,input{font:inherit}button{cursor:pointer;padding:.5rem .8rem;color:#004846;background:#e5f5ee;border-radius:5px;border:1px solid #7eafa8}button:hover{background:#c8eae0}a{color:var(--accent);text-underline-offset:.16em;text-decoration-thickness:1px}a:hover{color:#913918}a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #d39212;outline-offset:4px}.skip{position:fixed;top:-3rem;background:white;z-index:30;padding:.5rem}.skip:focus{top:0}
+.frame{display:grid;grid-template-columns:minmax(175px,220px) minmax(0,1030px);gap:1.6rem;max-width:1320px;padding:0 1.4rem;margin:auto}
+nav{position:sticky;top:0;align-self:start;padding:2rem 1rem 1rem 0;max-height:100vh;overflow:auto}
+.brand{font-weight:600;font-size:1.25em;color:#32565e}.brand span{color:#152f3a;font-weight:750}
+.pr{display:inline-block;margin:.38rem 0 1.2rem}.sections{display:flex;flex-direction:column;gap:.1rem}
+.sections a{color:#274951;padding:.38rem .52rem;text-decoration:none;font-weight:550;font-size:.91rem;border-radius:4px}.sections a[aria-current],.sections a:hover{color:#fff;background:#15514f}.sections small{margin-right:.8rem;font-variant-numeric:tabular-nums;opacity:.8;font-size:.78rem}nav button{margin-top:1.3rem}
+.search{display:flex;gap:1rem;align-items:center;justify-content:space-between;position:sticky;top:0;background:#ecf1ef;border-bottom:1px solid #c9d9d8;padding:.8rem 0;z-index:5;color:#254753;font-size:.92rem}
+.search label{font-weight:650}.search div{flex:1;display:flex;gap:.4rem}.search input{border:1px solid #8ba39f;border-radius:5px;padding:.52rem .7rem;flex:1;width:100%;min-width:0}#count{font-variant-numeric:tabular-nums}
+section{margin:.9rem auto 1.5rem;background:var(--paper);padding:clamp(1.25rem,4vw,3.3rem);border:1px solid var(--line);border-radius:8px}
+.eyebrow,footer{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:.82em;gap:1.5rem}.eyebrow span{font-size:.92em;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--accent)}
+h1,h2,h3{letter-spacing:-.02em;margin-top:1.3rem;margin-bottom:.7rem;line-height:1.23;color:#122f39}h1,h2{font-family:Georgia,serif;font-weight:normal}h1{font-size:clamp(2rem,3.4vw,3.1rem)}
+h2{font-size:1.8rem}.eyebrow+h2,.eyebrow+h1{margin-top:.62rem}h3{font-size:1.18em;font-weight:660}.findings h3{margin-top:1.95rem;border-top:1px solid var(--line);padding-top:1.1rem}h3 span,.status>*{font-weight:650;border-radius:.3rem;padding:.25rem .5rem;letter-spacing:.015em;display:inline-block;font-size:.79rem;vertical-align:.08em}.status{display:flex;gap:.42rem;flex-wrap:wrap;margin:1rem 0}.status a{background:#e9f4f0}h3 span{margin-right:.55rem}.status span,.high{color:#863514;background:#fcebe1}.medium{color:#32526d;background:#e7eef8}p{margin:.78rem 0}.intro article>p:first-of-type{border-left:3px solid #c5592a;padding-left:1.1rem;margin:1.3rem 0;font-size:1.06em}
+code{font: .91em/1.4 Consolas,monospace;background:#eef3f2;padding:.12rem .2rem;border-radius:.18rem;overflow-wrap:anywhere}pre{background:#eef4f4;padding:1rem;white-space:pre-wrap;overflow-wrap:anywhere}pre code{background:none;padding:0}summary{cursor:pointer;color:var(--accent);font-weight:650}details{margin:1.4em 0}
+ul{padding-left:1.4rem}.contains-task-list{list-style:none;padding:0}.task-list-item{padding:.7em .5em .7em 2em;text-indent:-1.6em;border-top:1px solid var(--line)}.task-list-item input{margin-right:.4em}
+table{font-size:.91em;width:100%;border-collapse:collapse;margin:1.05rem 0;text-align:left;line-height:1.45;overflow-wrap:anywhere}
+th,td{padding:.78em .67em;vertical-align:top;border-bottom:1px solid var(--line)}th{background:#183f47;color:white;font-size:.95em;font-weight:600}tbody tr:nth-child(even){background:#f4f7f6}td:first-child{font-weight:550}table.review td:first-child,.reviews td:first-child{width:19%}.reviews td:nth-child(2){width:39%}
+table.history td:first-child{width:19%;font-variant-numeric:tabular-nums}table.history td:nth-child(2){width:37%}.lineage td:nth-child(2){width:25%}.lineage td:first-child{width:36%}.external td:first-child{width:27%}.gates td:first-child{width:15%}.gates td:nth-child(2){width:18%}.gates td:nth-child(3){width:35%}.rules td:first-child{width:20%}.rules td:nth-child(2){width:20%}.rules td:nth-child(3){width:27%}td a{font-weight:500}
+footer{margin-top:2.5rem;border-top:1px solid #acc3c0;padding-top:.75rem}footer span:last-child{white-space:nowrap;font-weight:650}footer a{text-decoration:none;color:inherit}mark{background:#ffe891;color:#203436;border-radius:.1em}
+@media screen and (max-width:940px){.frame{display:block;padding:0 1rem}.brand,.pr{display:inline-block;margin:.3rem 1rem .6rem 0}nav{position:static;max-height:none;padding:.66rem 0 0}.sections{flex-direction:row;flex-wrap:wrap;gap:.1rem}.sections a{font-size:.84rem}.sections small,nav button{display:none}.search{flex-wrap:wrap;gap:.5rem}.search label{display:none}section{padding:1.4rem}}
+@media screen and (max-width:700px){html{font-size:15px}.frame{padding:0 .5rem}section{padding:1.1rem .97rem}.search{font-size:.88rem}.brand{margin-left:.5rem}.sections a{padding:.25rem .4rem}.search input{padding:.54rem .42rem}h2{font-size:1.6rem}footer{gap:.6rem}table,tbody,tr,td{display:block!important;width:100%!important}table{font-size:1em}thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}td{border:0;padding:.31em .5em}tr{border-top:1px solid #b3c8c6;padding:.48em .04em}td::before{content:attr(data-label);display:block;font-size:.77em;color:#425d65;font-weight:700;margin-bottom:.14em}td:first-child{font-size:1.05em}}
+@media screen{[hidden]{display:none!important}}
+@page{size:A4;margin:0}
+@media print{section#references table{font-size:13.5px;line-height:1.43}section#references td{padding:.85em .64em}}
+@media print{
+section#high{font-size:13.3px;line-height:1.36}
+section#high h3{font-size:16.7px;margin-top:.95em;padding-top:.62em}
+section#architecture{font-size:13.5px;line-height:1.34}
+section#architecture table{font-size:12.5px;line-height:1.31}
+section#architecture td,section#architecture th{padding:.41em .52em}
+section#architecture h3{margin:.68em 0 .38em}
+section#rules td{padding:.55em .52em}
+section#rules table{font-size:12.65px}
+}
+@media print{
+:root{scroll-padding:0}html,body{background:white;margin:0;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;font:14px/1.41 "Segoe UI",Arial,sans-serif}.frame,main{display:block;max-width:none;margin:0;padding:0}nav,.search,.top,details,.skip{display:none!important}
+section{display:flex;flex-direction:column;justify-content:space-between;width:210mm;min-height:296.5mm;margin:0;padding:14mm 15mm 11mm;break-after:page;border:none;border-radius:0}section:last-child{break-after:auto}article{display:block}footer{margin:1rem 0 0;padding-top:.58rem;border-color:#9cb6b3;font-size:11px}.eyebrow{border-top:3px solid #176762;padding-top:10px}h1{font-size:31px}h2{font-size:23px}h3{font-size:17px}p{margin:.63em 0}h1,h2,h3{margin:1em 0 .6em}.eyebrow+h2{font-size:28px}.eyebrow+h1,.eyebrow+h2{margin-top:.42em;margin-bottom:.48em}
+.status{margin:.64em 0}.intro article>p:first-of-type{margin:.75em 0}.intro{font-size:13.4px}.intro table{font-size:.95em}.findings h3{margin-top:1.1em;padding-top:.68em}.findings p{margin:.58em 0}
+table{margin:.9em 0;font-size:12.75px;line-height:1.35}th,td{padding:.64em .55em}tr{break-inside:avoid}td a{font-weight:500}a{text-decoration-thickness:.55px;text-underline-offset:.14em}code{font-size:.9em}pre{font-size:.93em}.timeline table{font-size:12.5px}.lineage table{font-size:12.7px}.checks,.external{font-size:15px}.external table{font-size:14px;line-height:1.5}.external td{padding:.98em .72em}.inventory table{font-size:12.85px}.inventory td{padding:.72em .55em}.gate table{font-size:12.5px}.gate{font-size:13.5px}.gate h2:not(:first-of-type){font-size:20px}.task-list-item{padding-top:1em;padding-bottom:1em}.search[hidden]{display:none}.script-link{color:inherit;text-decoration:none}
+}
+</style></head><body>
+<a class="skip" href="#summary">Skip to findings</a>
+<div class="frame"><nav aria-label="Sections"><div class="brand"><span>Trade</span> / Review</div>
+<a class="pr" href="https://github.com/vitrixLab/trade/pull/87">Draft PR #87 ↗</a><div class="sections"><a href="#summary"><small>01</small>Summary</a><a href="#high"><small>02</small>Findings</a><a href="#medium"><small>03</small>Other findings</a><a href="#history"><small>04</small>History</a><a href="#publication"><small>05</small>Publication</a><a href="#architecture"><small>06</small>Architecture</a><a href="#references"><small>07</small>References</a><a href="#checks"><small>08</small>Verification</a><a href="#gates"><small>09</small>Gates</a><a href="#decisions"><small>10</small>Decisions</a><a href="#rules"><small>11</small>Rule index</a><a href="#more"><small>12</small>More rules</a></div><button id="print" type="button">Print review</button></nav>
+<main><div class="search"><label for="filter">Find a rule, case or topic</label><div><input id="filter" placeholder="Search by code or meaning" type="search"><button type="button" id="clear">Clear</button></div><span role="status" id="count">12 sections</span></div><section id="summary" class="intro" aria-label="Annotation Architecture Process"><article><div class="eyebrow"><span>Technical review</span><a href="#summary" class="top">↑ Top</a></div><h1>Annotation Architecture Process</h1><div class="status"><span>Freeze pending</span><a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884">2 open threads</a><a href="#rules">17 rules · 55 cases</a></div><p><strong>Recommendation — keep the draft open and withhold the specification freeze.</strong> The <a href="https://github.com/vitrixLab/trade/commit/98c687bfb2ff2200516fe62b32e0bbb0663ab19d" rel="noreferrer noopener">publication</a> is verifiable. Two implementers can still reach different decisions on the same evidence. The claim that all prior versions have been preserved also lacks retrievable sources. Resolve both <a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">existing review threads</a> and the additional findings below before treating the text as a baseline.</p><p><a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR #87 · document under review</a> · <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86 · decisions and acceptance</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L1-L11" rel="noreferrer noopener">AAP-GEN-001 · proposed V1.2.2</a> · <a href="#rules">Validation and test index</a> · <a class="script-link" href="#script">Reproduce the document checks</a></p><p><strong>GitHub snapshot</strong> 16 December 2026 at 13:49 UTC · <strong>Scope</strong> All 585 lines, the complete one-file diff, specification governance, origin evidence, the PR discussion and surrounding repository practice. This is an AI-assisted technical review using first-hand checks and published external references. No outside reviewer was engaged. No human approval, independent institutional assessment or conformance finding is claimed.</p><h2>What the linked review established</h2><p>The <a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">GitHub review</a> was submitted as <strong>COMMENTED</strong> against <a href="https://github.com/vitrixLab/trade/commit/98c687bfb2ff2200516fe62b32e0bbb0663ab19d" rel="noreferrer noopener">98c687b</a>. Both inline threads were open and current at the review snapshot. The <a href="https://github.com/vitrixLab/trade/pull/87#issuecomment-7772372009" rel="noreferrer noopener">review summary</a> records completion of the automated review. Both concerns were already documented in <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86</a>. I verified them against the publication. The original reviewer assigned priority two to each. “High” below describes their impact on a freeze decision.</p><table class="reviews">
+<thead>
+<tr>
+<th scope="col">Finding</th>
+<th scope="col">Test of the claim</th>
+<th scope="col">What would close it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Finding"><strong>High · <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663450" rel="noreferrer noopener">Minimum evidence fields</a></strong></td>
+<td data-label="Test of the claim">Take an <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L468" rel="noreferrer noopener">L1 · identifiable record</a> carrying an evidence item with only the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L145" rel="noreferrer noopener">six listed members</a>. It meets that subset, while the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L238-L247" rel="noreferrer noopener">reference table</a> also demands origin, collection date, method and actor. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">provenance negatives</a> lack a level condition.</td>
+<td data-label="What would close it">Select one rule. The least disruptive reading keeps evidence generally optional at this level and requires six members when supplied. Preserve the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L170" rel="noreferrer noopener">separate evidence obligation for a verified claim</a>. Require the other four at the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L470" rel="noreferrer noopener">traceable</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L472" rel="noreferrer noopener">governed</a> levels. Align the two tables and specify which levels each negative case exercises.</td>
+</tr>
+<tr>
+<td data-label="Finding"><strong>High · <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663465" rel="noreferrer noopener">Preservation claim</a></strong></td>
+<td data-label="Test of the claim"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L577" rel="noreferrer noopener">Gate 10</a> is checked. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L498-L512" rel="noreferrer noopener">revision narrative</a> gives no archive locations. A label pointing to an earlier version cannot recover its contents. The <a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR</a> and <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">issue</a> both acknowledge the gap.</td>
+<td data-label="What would close it">Mark preservation unverified now. Supply an immutable copy, identity, date, digest and custodian for each earlier version, or record the gap and obtain a documented change to the acceptance criterion. A corrected label alone cannot satisfy the current criterion.</td>
+</tr>
+</tbody>
+</table><p><strong>Suggested disposition text for the next version</strong> — “Published for review. Historical preservation and the evidence requirements remain under review. The designated specification owner will record the decision, scope, effective date and supporting evidence in the governance record.” Keep the original publication intact. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L476-L480" rel="noreferrer noopener">change policy</a> requires a versioned successor.</p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>01&nbsp; / &nbsp;12</span></footer></section><section id="high" class="findings" aria-label="Decisions that affect conformance"><article><div class="eyebrow"><span>Specification review</span><a href="#summary" class="top">↑ Top</a></div><h2>Decisions that affect conformance</h2><h3><span class="high">High</span>The gate lacks a deterministic decision rule</h3><p><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L357-L370" rel="noreferrer noopener">Validation outcomes</a> permit failure and a blocked prerequisite at the same time. A record could have a duplicate identifier and an unavailable authority policy. The first check fails and the second is blocked. The table provides no overall result for that combination. It also does not say how to combine justified exclusions or an empty set of applicable checks.</p><p>The specification owner should publish a matrix of mandatory checks by level. Preserve each result. For the aggregate, use failure if any applicable mandatory check fails, otherwise blocked if one cannot run, otherwise pass only after all applicable mandatory checks pass. Require an explicit policy for zero applicable checks. Keep this proposed precedence separate from the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L368-L370" rel="noreferrer noopener">owner’s decision</a>.</p><h3><span class="high">High</span>A decision can lose its required audit trail</h3><p><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L186-L199" rel="noreferrer noopener">Outcome rules</a> require a reason for skipping and a justification for non-applicability. A deferred review condition is qualified there but mandatory in <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L370" rel="noreferrer noopener">the decision workflow</a>. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L219-L230" rel="noreferrer noopener">field table</a> does not say where to store the reason, review condition, or link from the decision to the gate result. This is especially important where the level does not mandate validation references.</p><p><strong>Acceptance example</strong> · For one blocked check followed by an owner deferral, a second reader must recover the original check, exact revision, decision owner, reason and review trigger. Specify fields or a required reference to a decision record, and align the two rules. A skipped or deferred decision cannot replace the execution result.</p><h3><span class="high">High</span>An assessment can cover the wrong level or revision</h3><p>The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L244-L247" rel="noreferrer noopener">assessment object</a> requires an assessed level. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L391" rel="noreferrer noopener">Conformance consistency</a> asks for well-formed references and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L472-L474" rel="noreferrer noopener">the level definition</a> requires actual records. The text gives no explicit comparison rule for a governed declaration paired with an assessment for a lower level or an earlier revision. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L474" rel="noreferrer noopener">Missing actual records explicitly fails</a>. State that an empty list cannot count as a link, and distinguish an absent record from an unreachable one.</p><p><strong>Acceptance example</strong> · Change only the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L309-L318" rel="noreferrer noopener">example assessment</a> to a lower level, then separately replace its validation list with an empty array, a blocked result or an earlier revision. Reject absent records and contradictory assessments. Define when unreachable evidence blocks verification. Require a nonempty set of applicable results, assessment coverage of the same artifact, revision, scope and level, and a documented applicability decision for reused evidence under <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L120-L126" rel="noreferrer noopener">§5.4</a>.</p><h3><span class="high">High</span>Test IDs reconcile, but individual failure coverage does not</h3><p>All <strong>17</strong> rule rows have a positive identifier, and the same <strong>38</strong> unique negative identifiers appear under the same rules in both lists. The stronger <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L525" rel="noreferrer noopener">claim of one ID per failure</a> still fails inspection. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N3 · skipped work</a> combines treating a skip as a pass with treating it as a gate result. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N4 · invalid validation record</a> combines absent fields with invalid results. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N5 · invalid assessment</a> does the same for assessment fields and levels.</p><p><strong>Resolution</strong> · Separate the cases or define stable, individually reportable subcases with expected outcomes. Add the deferred gate token, missing criterion on each terminal decision, and the contradictory assessment cases. Preserve links from old IDs. The <a href="#rules">traceability index</a> covers every published mapping. No executable test results are asserted.</p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>02&nbsp; / &nbsp;12</span></footer></section><section id="medium" class="findings" aria-label="Authority and navigation"><article><div class="eyebrow"><span>Specification review</span><a href="#summary" class="top">↑ Top</a></div><h2>Authority and navigation</h2><h3><span class="medium">Medium</span>A policy reference has two different triggers</h3><p><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L103-L114" rel="noreferrer noopener">Source authority</a> requires a declaration reference whenever the organization defines authority in a separate record. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L242" rel="noreferrer noopener">source object</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L378" rel="noreferrer noopener">VAL-03 · authority check</a> focus on authoritative sources. Try an originating source with a separately published policy. A reader of the table alone could omit the declaration. Define a single condition and the location and type of the alternate policy reference. Test originating, secondary and authoritative sources under the same policy.</p><h3><span class="medium">Medium</span>The example depends on an undeclared inverse relationship</h3><p>The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L280" rel="noreferrer noopener">example</a> says a requirement is <code>verified_by</code> a test. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L325-L344" rel="noreferrer noopener">relationship vocabulary</a> defines <code>verifies</code> in the opposite direction and permits extensions. Label the inverse as an extension or define it in the core with source and target types. Replacing only the verb would reverse the meaning. The example also uses <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L297-L299" rel="noreferrer noopener">a scalar criterion ID</a>. Explicitly allow namespace-scoped IDs here or prescribe a typed reference. The current reference table does not settle this case.</p><h3><span class="medium">Medium</span>Schema authority has two start dates</h3><p><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L249-L253" rel="noreferrer noopener">§7.2</a> first ties supersession to publication, then retains the existing authority until a linked record exists. Consider a schema published on Monday and approved for Friday. State which definition applies on Wednesday. A workable rule is to switch only after the designated owner has published and linked the decision and the effective date has arrived. Keep the former version addressable.</p><h3><span class="medium">Medium</span>The publication breaks the navigation practice it grew from</h3><p>At the scan, <strong>82 of 84</strong> issue and PR bodies contained the <a href="https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121" rel="noreferrer noopener">canonical linking rule</a>. The two exceptions were <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86</a> and <a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR #87</a>. The pinned Markdown has no inline Markdown links to GitHub. Its five example URLs are illustrative data. A reader starting at the specification cannot follow a link back to its owner, decision record, or original review.</p><p><strong>Resolution</strong> · Add the protocol notice to both descriptions. Put repository-specific ownership, review links and the <a href="#rules">rule index</a> in an editorial companion, with a short backlink from the next version. Preserve the general-purpose scope. Keep machine-readable IDs unchanged and link repeated prose references. Correct the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L11" rel="noreferrer noopener">opening reference</a> to the incomplete entries in <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L528-L539" rel="noreferrer noopener">§16.6</a>. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L514-L526" rel="noreferrer noopener">§16.5 table</a> contains correction claims.</p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>03&nbsp; / &nbsp;12</span></footer></section><section id="history" class="timeline" aria-label="From sprint records to linked evidence"><article><div class="eyebrow"><span>Origin and chronology</span><a href="#summary" class="top">↑ Top</a></div><h2>From sprint records to linked evidence</h2><p><strong>What the record supports</strong> · The requester identifies the <a href="https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121" rel="noreferrer noopener">work-code rule</a> as the starting point. The repository shows a progression from assigning tasks and distinguishing evidence to linking codes and then publishing a general specification. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L46-L155" rel="noreferrer noopener">architecture</a> adds explicit requirements for identity, meaning, source authority, evidence and decisions. The sequence is documented. The exact drafting chain, authorship of earlier versions, originality and independent review of those versions remain unverified.</p><p>All times below are UTC in 2026. Issue dates indicate when records opened. Comment dates indicate creation or a specified later edit. Current text may reflect subsequent edits.</p><table class="history">
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Record</th>
+<th scope="col">Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="When">Nov 20 · 14:32</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/2" rel="noreferrer noopener">Issue #2 · sprint</a></td>
+<td data-label="Why it matters">The sprint provides an acceptance record distinct from worker progress.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 8 · 07:15</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/29" rel="noreferrer noopener">Issue #29 · review protocol</a></td>
+<td data-label="Why it matters">This issue later hosted the canonical linking rule. The rule itself was published on December 16.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 11–12</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/42" rel="noreferrer noopener">Issue #42 · prior supervision</a> and <a href="https://github.com/vitrixLab/trade/issues/51" rel="noreferrer noopener">Issue #51 · assignment register</a></td>
+<td data-label="Why it matters">The new register opened Dec 12 at 06:40. The earlier register closed at 06:50. Ownership and reporting moved to a durable index.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 12 · 09:43</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/52#issuecomment-7649354361" rel="noreferrer noopener">Integration review · M1 historical price handling</a></td>
+<td data-label="Why it matters">Compare the distinct <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7761060304:~:text=M1%20%C2%B7%20Set%20invite" rel="noreferrer noopener">M1 invitation and decision limits</a>. This collision illustrates why an identifier needs its namespace, meaning and authority.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 14 · 03:33–11:54</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/58" rel="noreferrer noopener">Issue #58 · Agent 1 workflow</a>, <a href="https://github.com/vitrixLab/trade/issues/60" rel="noreferrer noopener">Issue #60 · Agent 2 evidence</a> and <a href="https://github.com/vitrixLab/trade/issues/61" rel="noreferrer noopener">Issue #61 · Agent 3 risk review</a></td>
+<td data-label="Why it matters">Three separate records identified who did the work and where a reviewer could check each claim.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 15 · 00:18</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/63" rel="noreferrer noopener">Issue #63 · audit index</a></td>
+<td data-label="Why it matters">Centralized pointers to findings and evidence, with responsibility remaining in the source trackers.</td>
+</tr>
+<tr>
+<td data-label="When">Dec 16 · 05:44:41–05:44:44</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/51" rel="noreferrer noopener">Issue #51 · parent</a> linked <a href="https://github.com/vitrixLab/trade/issues/58" rel="noreferrer noopener">Agent 1</a>, <a href="https://github.com/vitrixLab/trade/issues/60" rel="noreferrer noopener">Agent 2</a> and <a href="https://github.com/vitrixLab/trade/issues/61" rel="noreferrer noopener">Agent 3</a></td>
+<td data-label="Why it matters">The three GitHub sub-issue events created an explicit relationship to the register. Their creation dates remain December 14.</td>
+</tr>
+<tr>
+<td data-label="When">05:44:45–06:05</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7760665851" rel="noreferrer noopener">Agent audit</a> and <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7761060304" rel="noreferrer noopener">work code directory</a></td>
+<td data-label="Why it matters">The register’s assignment counts were accompanied by a human-readable lookup table. The directory gained its link to the rule later that day.</td>
+</tr>
+<tr>
+<td data-label="When">06:09–06:48</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/84" rel="noreferrer noopener">PR #84 · verification plan</a>, <a href="https://github.com/vitrixLab/trade/pull/85" rel="noreferrer noopener">PR #85 · simulation changes</a> and <a href="https://github.com/vitrixLab/trade/pull/85#pullrequestreview-6366155764" rel="noreferrer noopener">simulation review</a></td>
+<td data-label="Why it matters">The plan, the change under test and the findings each needed their own destination.</td>
+</tr>
+</tbody>
+</table></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>04&nbsp; / &nbsp;12</span></footer></section><section id="publication" class="timeline" aria-label="From the linking rule to publication"><article><div class="eyebrow"><span>Origin and chronology</span><a href="#summary" class="top">↑ Top</a></div><h2>From the linking rule to publication</h2><p>December 16, 2026 · All times UTC. The links open the underlying GitHub records.</p><table class="history">
+<thead>
+<tr>
+<th scope="col">When</th>
+<th scope="col">Record</th>
+<th scope="col">Why it matters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="When">07:02–07:18</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/85#issuecomment-7762217007" rel="noreferrer noopener">Simulation checklist</a>, <a href="https://github.com/vitrixLab/trade/pull/85#issuecomment-7762268109" rel="noreferrer noopener">review request and directory</a>, <a href="https://github.com/vitrixLab/trade/pull/85#discussion_r4942113614" rel="noreferrer noopener">fixture result</a> and <a href="https://github.com/vitrixLab/trade/pull/85#discussion_r4942113947" rel="noreferrer noopener">allocation result</a></td>
+<td data-label="Why it matters">The checklist gathered the links. Separate inline replies attached the retest evidence and its limitations to each finding.</td>
+</tr>
+<tr>
+<td data-label="When">08:22 · edit</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/2#issuecomment-7721891496" rel="noreferrer noopener">Issue #2 · sprint activity snapshot</a></td>
+<td data-label="Why it matters">The update linked PR activity to the sprint and kept the acceptance count separate.</td>
+</tr>
+<tr>
+<td data-label="When">09:01–12:11</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7764898779" rel="noreferrer noopener">QA handoff</a> and <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7770090745" rel="noreferrer noopener">updated evidence</a></td>
+<td data-label="Why it matters">The handoff distinguished single-session worker output from independent acceptance. The follow-up retained the distinction after new checks.</td>
+</tr>
+<tr>
+<td data-label="When">12:34–12:40</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/84#issuecomment-7770817786" rel="noreferrer noopener">Builder and tester protocol</a> and <a href="https://github.com/vitrixLab/trade/pull/84#issuecomment-7770964131" rel="noreferrer noopener">disposition addendum</a></td>
+<td data-label="Why it matters">Separate records addressed tester identity, exact revisions, review inputs and decision ownership. Current links include subsequent edits.</td>
+</tr>
+<tr>
+<td data-label="When">12:44:02</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121" rel="noreferrer noopener">Canonical rule published in #29</a></td>
+<td data-label="Why it matters">Name each code, link its meaning, expand ranges, pin evidence, and make the index discoverable.</td>
+</tr>
+<tr>
+<td data-label="When">12:44:33–12:45:45</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/blob/606e0eb18dd54987d64bbe243249ef5b50d4c124/docs/frontend/l3-verification-plan.md?plain=1#L64-L71" rel="noreferrer noopener">PR #84 implementation of the rule</a> and <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7761060304" rel="noreferrer noopener">directory</a></td>
+<td data-label="Why it matters">The plan linked back to the protocol and directory. The directory and audit comments were updated.</td>
+</tr>
+<tr>
+<td data-label="When">12:49–12:53</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/2" rel="noreferrer noopener">Example issue</a> and <a href="https://github.com/vitrixLab/trade/pull/84" rel="noreferrer noopener">example PR</a></td>
+<td data-label="Why it matters">The 22 issues and 60 PRs carrying the rule had update timestamps in these windows. The scan counted literal rule URLs. It did not test every destination in those bodies.</td>
+</tr>
+<tr>
+<td data-label="When">13:13:26–13:13:29</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/commit/98c687bfb2ff2200516fe62b32e0bbb0663ab19d" rel="noreferrer noopener">Publication commit</a> and <a href="https://github.com/vitrixLab/trade/actions/runs/49804982343" rel="noreferrer noopener">main push run</a></td>
+<td data-label="Why it matters">The main-branch push workflow was created 11 seconds before the governance issue opened. Its success establishes the workflow result only.</td>
+</tr>
+<tr>
+<td data-label="When">13:13:40</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86 opened</a></td>
+<td data-label="Why it matters">Its governance checklist distinguishes publication, owner approval and implementation milestones. The issue lists the evidence conflict and missing historical artifacts.</td>
+</tr>
+<tr>
+<td data-label="When">13:29:06–13:29:21</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/actions/runs/49807988374" rel="noreferrer noopener">Documentation branch push</a>, <a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR #87 opened at 13:29:17</a> and <a href="https://github.com/vitrixLab/trade/actions/runs/49808033854" rel="noreferrer noopener">PR workflow</a></td>
+<td data-label="Why it matters">The same commit was proposed for <code>dev</code>. It was already present on <code>main</code>. No merge or formal approval can be inferred from this order.</td>
+</tr>
+<tr>
+<td data-label="When">13:29:49–13:30:07</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/87#issuecomment-7772365835" rel="noreferrer noopener">Review request</a> and <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">linked governance issue</a></td>
+<td data-label="Why it matters">The comment requested a review. GitHub recorded the issue connection at 13:30:07.</td>
+</tr>
+<tr>
+<td data-label="When">13:32:31</td>
+<td data-label="Record"><a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">Codex review</a></td>
+<td data-label="Why it matters">The <a href="https://github.com/vitrixLab/trade/pull/87#issuecomment-7772372009" rel="noreferrer noopener">review summary</a> was updated at 13:32:35. The inline findings concern the <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663450" rel="noreferrer noopener">evidence table</a> and <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663465" rel="noreferrer noopener">historical preservation</a>. Both remained unresolved at inspection.</td>
+</tr>
+</tbody>
+</table></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>05&nbsp; / &nbsp;12</span></footer></section><section id="architecture" class="lineage" aria-label="Five layers and four earlier editions"><article><div class="eyebrow"><span>Architecture</span><a href="#summary" class="top">↑ Top</a></div><h2>Five layers and four earlier editions</h2><p>This is a comparison of observable practices and proposed requirements. The <a href="https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121" rel="noreferrer noopener">repository rule</a> documents a concrete use case. Neither the current text nor the timeline proves which earlier design decisions caused which clauses.</p><table>
+<thead>
+<tr>
+<th scope="col">Practice in Trade</th>
+<th scope="col">Corresponding layer</th>
+<th scope="col">What the proposal adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Practice in Trade">Reused labels in the <a href="https://github.com/vitrixLab/trade/pull/52#issuecomment-7649354361" rel="noreferrer noopener">integration review</a> and the <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7761060304" rel="noreferrer noopener">work directory</a> represent different work.</td>
+<td data-label="Corresponding layer"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L48-L52" rel="noreferrer noopener">Identity</a></td>
+<td data-label="What the proposal adds">A declared namespace, stable identity and a way to find an item after a rename.</td>
+</tr>
+<tr>
+<td data-label="Practice in Trade">The <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7761060304" rel="noreferrer noopener">directory</a> pairs a link with a short meaning and owner.</td>
+<td data-label="Corresponding layer"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L54-L58" rel="noreferrer noopener">Semantic annotation</a></td>
+<td data-label="What the proposal adds">Preserve machine identifiers while making each item understandable in isolation.</td>
+</tr>
+<tr>
+<td data-label="Practice in Trade">The <a href="https://github.com/vitrixLab/trade/blob/606e0eb18dd54987d64bbe243249ef5b50d4c124/docs/frontend/l3-verification-plan.md?plain=1#L64-L71" rel="noreferrer noopener">verification plan</a> distinguishes the plan from its source records.</td>
+<td data-label="Corresponding layer"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L60-L114" rel="noreferrer noopener">Reference and source mapping</a></td>
+<td data-label="What the proposal adds">Classify each reference by persistence and authority, then explicitly resolve conflicting sources.</td>
+</tr>
+<tr>
+<td data-label="Practice in Trade">The <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7764898779" rel="noreferrer noopener">worker report</a> and <a href="https://github.com/vitrixLab/trade/issues/51#issuecomment-7770090745" rel="noreferrer noopener">QA follow-up</a> distinguish claimed work from checked results.</td>
+<td data-label="Corresponding layer"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L120-L145" rel="noreferrer noopener">Evidence and provenance</a></td>
+<td data-label="What the proposal adds">Bind results to the artifact, revision, collector, time and method appropriate to the level.</td>
+</tr>
+<tr>
+<td data-label="Practice in Trade">The <a href="https://github.com/vitrixLab/trade/pull/84#issuecomment-7770817786" rel="noreferrer noopener">builder and tester discussion</a> separates execution from the <a href="https://github.com/vitrixLab/trade/pull/84#issuecomment-7770964131" rel="noreferrer noopener">disposition</a>.</td>
+<td data-label="Corresponding layer"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L147-L155" rel="noreferrer noopener">Governance and decision</a></td>
+<td data-label="What the proposal adds">Identify who owns the record, who decides and who can approve a claim.</td>
+</tr>
+</tbody>
+</table><p><strong>Keep the namespaces distinct</strong> · The <a href="https://github.com/vitrixLab/trade/pull/84" rel="noreferrer noopener">frontend verification plan</a> uses a project-specific testing level. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L472" rel="noreferrer noopener">governed annotation level</a> describes records and controls. Sharing an abbreviation establishes no equivalence between them.</p><h3 id="the-four-earlier-editions">The four earlier editions</h3><p>These are the proposal’s own <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L496-L512" rel="noreferrer noopener">historical descriptions</a>. Neither the dates of the editions nor an independent comparison of their contents can be recovered from those descriptions. The date in each provenance row belongs to the claimed review.</p><table>
+<thead>
+<tr>
+<th scope="col">Claimed edition</th>
+<th scope="col">Change described by the proposal</th>
+<th scope="col">Original review record</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Claimed edition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L498-L500" rel="noreferrer noopener">V1.0 · first design</a></td>
+<td data-label="Change described by the proposal">Five layers</td>
+<td data-label="Original review record"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L534" rel="noreferrer noopener">REV-001 · incomplete</a></td>
+</tr>
+<tr>
+<td data-label="Claimed edition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L500-L504" rel="noreferrer noopener">V1.1 · normative language</a></td>
+<td data-label="Change described by the proposal">Record model, validation rules, levels and supersession</td>
+<td data-label="Original review record"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L535" rel="noreferrer noopener">REV-002 · incomplete</a></td>
+</tr>
+<tr>
+<td data-label="Claimed edition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L500-L508" rel="noreferrer noopener">V1.2 · consistency changes</a></td>
+<td data-label="Change described by the proposal">Classification, persistence and test mapping</td>
+<td data-label="Original review record"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L536" rel="noreferrer noopener">REV-003 · incomplete</a></td>
+</tr>
+<tr>
+<td data-label="Claimed edition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L500-L512" rel="noreferrer noopener">V1.2.1 · reference structure</a></td>
+<td data-label="Change described by the proposal">Reference objects, level mapping and supersession authority</td>
+<td data-label="Original review record"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L537" rel="noreferrer noopener">REV-004 · incomplete</a></td>
+</tr>
+</tbody>
+</table><p>I checked the complete trees for the <code>main</code> and <code>dev</code> tips, the repository’s 61 listed branches, tags, releases and locally reachable history. GitHub listed no tags or releases. The filename and content searches located only this publication. No separately archived pre-publication source was supplied. Copies with other names, inaccessible archives or unindexed material may exist. <strong>Do not assign this review to any earlier edition.</strong></p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>06&nbsp; / &nbsp;12</span></footer></section><section id="references" class="external" aria-label="What the published standards clarify"><article><div class="eyebrow"><span>External reference comparison</span><a href="#summary" class="top">↑ Top</a></div><h2>What the published standards clarify</h2><p>These sources are design references. No organization listed here reviewed or endorsed this proposal.</p><table>
+<thead>
+<tr>
+<th scope="col">External reference</th>
+<th scope="col">Relevance to the architecture</th>
+<th scope="col">Recommendation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="External reference">W3C Web Annotation Data Model · <a href="https://www.w3.org/TR/2017/REC-annotation-model-20170223/#selectors" rel="noreferrer noopener">selectors</a> and <a href="https://www.w3.org/TR/2017/REC-annotation-model-20170223/#states" rel="noreferrer noopener">states</a></td>
+<td data-label="Relevance to the architecture">A reference to an entire mutable document may fail to identify the passage used to support a claim.</td>
+<td data-label="Recommendation">Offer an optional profile that identifies the target, revision and precise selection. Retain a readable fallback.</td>
+</tr>
+<tr>
+<td data-label="External reference"><a href="https://www.w3.org/TR/2013/REC-prov-dm-20130430/" rel="noreferrer noopener">W3C PROV-DM</a> · <a href="https://www.w3.org/TR/2013/REC-prov-dm-20130430/#term-revision" rel="noreferrer noopener">revision and derivation</a></td>
+<td data-label="Relevance to the architecture">The document under review, a review activity and the actor responsible have different roles.</td>
+<td data-label="Recommendation">Connect a review artifact to the activity that produced it, the input revision and the reviewer. Record who can decide separately.</td>
+</tr>
+<tr>
+<td data-label="External reference">W3C Data on the Web Best Practices · <a href="https://www.w3.org/TR/2017/REC-dwbp-20170131/#VersioningInfo" rel="noreferrer noopener">7 · version indicators</a>, <a href="https://www.w3.org/TR/2017/REC-dwbp-20170131/#VersionHistory" rel="noreferrer noopener">8 · history</a> and <a href="https://www.w3.org/TR/2017/REC-dwbp-20170131/#VersionIdentifiers" rel="noreferrer noopener">11 · version addresses</a></td>
+<td data-label="Relevance to the architecture">A series identifier and a version-specific address solve different retrieval problems.</td>
+<td data-label="Recommendation">Give each archived edition its own address and link the release history to those immutable copies.</td>
+</tr>
+<tr>
+<td data-label="External reference"><a href="https://www.w3.org/TR/2017/NOTE-EARL10-Schema-20170202/#Assertion" rel="noreferrer noopener">W3C EARL 1.0 Schema · assertion class</a> · Working Group Note</td>
+<td data-label="Relevance to the architecture">Its assertion model distinguishes the evaluator, subject, criterion and result.</td>
+<td data-label="Recommendation">Require each cited result to identify those roles directly or through a resolvable record. Document the mapping if adopting it.</td>
+</tr>
+<tr>
+<td data-label="External reference"><a href="https://json-schema.org/draft/2020-12/json-schema-validation#section-6.4.2" rel="noreferrer noopener">JSON Schema 2020-12 · array size</a> and <a href="https://json-schema.org/draft/2020-12/json-schema-validation#section-6.5.3" rel="noreferrer noopener">required properties</a></td>
+<td data-label="Relevance to the architecture">A required property may be present with an empty array. Presence alone cannot prove supporting evidence exists.</td>
+<td data-label="Recommendation">Decide cardinality in the specification first. Later enforce nonempty arrays where needed and check real targets and policy outside structural validation.</td>
+</tr>
+<tr>
+<td data-label="External reference"><a href="https://www.rfc-editor.org/rfc/rfc8174.html#section-2" rel="noreferrer noopener">RFC 8174 · requirement keywords</a></td>
+<td data-label="Relevance to the architecture">The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L23-L31" rel="noreferrer noopener">local definitions</a> use uppercase keywords alongside table labels such as “Required”.</td>
+<td data-label="Recommendation">Declare whether the local vocabulary alone governs or whether the RFC convention is adopted. Define table shorthand and precedence once.</td>
+</tr>
+</tbody>
+</table></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>07&nbsp; / &nbsp;12</span></footer></section><section id="checks" class="checks" aria-label="What remains open"><article><div class="eyebrow"><span>Decision and verification record</span><a href="#summary" class="top">↑ Top</a></div><h2>What remains open</h2><ul class="contains-task-list">
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/> <strong>Document owner</strong> · Publish a versioned correction. Keep history preservation open, correct the freeze recommendation, and reconcile the evidence, decision and authority rules.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/> <strong>Archive custodian</strong> · Recover versioned sources, verify hashes and attach the original review records. Report missing items explicitly. Record any source-text comparison separately from the GitHub copy check.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/> <strong>Reviewer independent of authorship</strong> · Apply the examples above to the corrected revision. Record reviewer identity or role, date, precise scope, input revision, results and durable evidence. Preserve both original threads until their individual criteria are satisfied.</li>
+<li class="task-list-item"><input class="task-list-item-checkbox" disabled="disabled" type="checkbox"/> <strong>Designated specification authority</strong> · Record the disposition, scope, decision date and effective date if approved in <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86</a>. Only then proceed with the separately tracked schema, implementation, execution and conformance work.</li>
+</ul><p><strong>Snapshot evidence</strong> · <a href="https://github.com/vitrixLab/trade/commit/38e327789fd2428c9e2a5eb686c8dac6b6af011c" rel="noreferrer noopener">dev base</a> → <a href="https://github.com/vitrixLab/trade/commit/98c687bfb2ff2200516fe62b32e0bbb0663ab19d" rel="noreferrer noopener">published head</a>. One commit ahead, none behind. The Git object and GitHub Contents API bytes matched. The example parsed with <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L203-L230" rel="noreferrer noopener">all 24 top-level fields</a> and no duplicate JSON keys. The diff added one Markdown file, 585 lines, 42,779 decoded characters and 43,036 bytes. All three <a href="https://github.com/vitrixLab/trade/actions/runs/49804982343" rel="noreferrer noopener">main</a>, <a href="https://github.com/vitrixLab/trade/actions/runs/49807988374" rel="noreferrer noopener">branch</a> and <a href="https://github.com/vitrixLab/trade/actions/runs/49808033854" rel="noreferrer noopener">PR</a> runs succeeded. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/.github/workflows/integration.yml?plain=1#L1-L79" rel="noreferrer noopener">integration workflow</a> covers the existing application suites. It does not run the proposed validator. The whitespace check reported Markdown hard breaks on <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L3-L8" rel="noreferrer noopener">header lines 3–8</a>.</p><pre><code class="language-text">Git blob  d94038be21f3a0e8b137e108e01c9725761f2721
+SHA-256   acc7480d164cba8e216f5579d3890784b8e05f6f8d13e213db5980c0ee151678
+</code></pre><p>From the repository root, run <code>python -B docs/audit/pr-87-aap/check_snapshot.py</code> to reproduce the static checks against the pinned Git object. The script neither contacts GitHub nor changes a checkout. The branch inventory, comments, API byte comparison and external references are separate observations.</p><details id="script"><summary>Read the offline snapshot checker</summary><pre><code>"""Reproduce the static document checks for the PR 87 review, without network access.
+
+Run from anywhere inside a Trade checkout containing the publication commit.
+This inspects one Markdown snapshot. It does not validate AAP records, execute
+the mapped tests, or assess an adopter's conformance.
+
+OpenAI Codex (GPT-6), 2026-12-16. Role: review tooling for this snapshot only.
+"""
+
+import hashlib
+import json
+import re
+import subprocess
+from collections import Counter
+
+
+BASE = "38e327789fd2428c9e2a5eb686c8dac6b6af011c"
+HEAD = "98c687bfb2ff2200516fe62b32e0bbb0663ab19d"
+DOC = "docs/AAP_V1.2.2.md"
+BLOB = "d94038be21f3a0e8b137e108e01c9725761f2721"
+DIGEST = "acc7480d164cba8e216f5579d3890784b8e05f6f8d13e213db5980c0ee151678"
+
+
+def git(*args):
+    return subprocess.check_output(["git", *args])
+
+
+def require(ok, description):
+    if not ok:
+        raise ValueError(description)
+
+
+def unique_keys(pairs):
+    obj = dict(pairs)
+    require(len(obj) == len(pairs), "Duplicate member in the JSON example")
+    return obj
+
+
+def inspect_tables(text):
+    section = text.split("## 10. Validation and Acceptance Checks", 1)[1]
+    section = section.split("## 11. Conformance Levels", 1)[0]
+    rules, rest = section.split("### 10.1 ", 1)
+    negatives, mapping = rest.split("### 10.2 ", 1)
+    expected = [f"VAL-{i:02}" for i in range(1, 18)]
+    for group, part in (("rules", rules), ("negative inventory", negatives),
+                        ("mapping", mapping)):
+        ids = re.findall(r"^(?:\| |\- )(VAL-\d{2})\b", part, re.M)
+        require(ids == expected, f"Unexpected order, omissions or duplicates in {group}")
+    rows = []
+    for key in expected:
+        spec = next(line for line in negatives.splitlines() if line.startswith("- " + key + ":"))
+        mapped = next(line for line in mapping.splitlines() if line.startswith("| " + key + " |"))
+        pattern = r"\bTC-\d{2}N\d*\b"
+        stated = re.findall(pattern, spec)
+        listed = re.findall(pattern, mapped)
+        positive = re.findall(r"\bTC-\d{2}P\b", mapped)
+        stem = "TC-" + key[-2:]
+        require(positive == [stem + "P"], f"Wrong positive case for {key}")
+        require(stated and Counter(stated) == Counter(listed), f"Negative mismatch for {key}")
+        require(len(set(stated)) == len(stated), f"Repeated negative ID for {key}")
+        require(all(case.startswith(stem + "N") for case in stated), f"Wrong owner for {key}")
+        rows.append({"rule": key, "positive": positive[0], "negative": stated})
+    require(sum(len(r["negative"]) for r in rows) == 38, "Changed negative case count")
+    return rows
+
+
+def inspect_example(text):
+    examples = re.findall(r"^`{3}json\n(.*?)^`{3}$", text, re.M | re.S)
+    require(len(examples) == 1, "Expected a single JSON example")
+    example = json.loads(examples[0], object_pairs_hook=unique_keys)
+    fields = text.split("### 7.1 Logical field table", 1)[1].split("#### 7.1.1", 1)[0]
+    known = set(re.findall(r"^\| ([a-z_]+) \|", fields, re.M))
+    relationships = text.split("## 8. Relationship Model", 1)[1].split("## 9.", 1)[0]
+    defined = set(re.findall(r"^\| ([a-z_]+) \|", relationships, re.M))
+    used = {item["type"] for item in example["relationships"]}
+    return {
+        "top_level_keys": len(example),
+        "fields_missing_from_example": sorted(known - example.keys()),
+        "fields_outside_table": sorted(example.keys() - known),
+        "relationship_types_used_but_not_listed": sorted(used - defined),
+        "extensions_permitted": "MAY extend the vocabulary" in relationships,
+        "decision": example["decision"],
+        "criterion_ref": example["criterion_ref"],
+        "validation_results": [item["result"] for item in example["validation_refs"]],
+    }
+
+
+def main():
+    require(git("rev-parse", HEAD + "^").decode().strip() == BASE, "Wrong parent")
+    require(git("diff", "--name-status", BASE, HEAD).decode().strip() == "A\t" + DOC,
+            "Scope differs from the one-file publication")
+    require(git("rev-parse", HEAD + ":" + DOC).decode().strip() == BLOB, "Wrong blob")
+    data = git("show", HEAD + ":" + DOC)
+    digest = hashlib.sha256(data).hexdigest()
+    require(digest == DIGEST, "The publication bytes differ from the review snapshot")
+    text = data.decode("utf-8")
+    rows = inspect_tables(text)
+    print(json.dumps({
+        "scope": "Static publication checks only. No conformance tests were executed.",
+        "base": BASE, "commit": HEAD, "file": DOC, "git_blob": BLOB, "sha256": digest,
+        "bytes": len(data), "characters": len(text), "lines": len(text.splitlines()),
+        "markdown_links_to_github": text.count("](https://github.com/"),
+        "hard_break_lines": [i for i, line in enumerate(text.splitlines(), 1)
+                             if line.endswith("  ")],
+        "illustration": inspect_example(text),
+        "rules": len(rows), "positive_ids": len(rows),
+        "negative_ids": sum(len(row["negative"]) for row in rows),
+        "mapping": rows,
+        "ai_transparency": {
+            "tool": "OpenAI Codex", "model": "GPT-6", "role": "Technical reviewer",
+            "date_utc": "2026-12-16", "scope": "Static publication inventory only",
+        },
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
+</code></pre></details><h3>AI transparency</h3><p>OpenAI Codex · GPT-6 · Technical reviewer · 16 December 2026 UTC. The review used the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L1-L11" rel="noreferrer noopener">published specification</a>, GitHub records and external references. Codex assisted the earlier linking workflow, so this review cannot establish organizational independence. No source text was amended, no human or external sign-off was supplied, and no schema, validator or conformance assessment was delivered.</p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>08&nbsp; / &nbsp;12</span></footer></section><section id="gates" class="gate" aria-label="Which corrections are present?"><article><div class="eyebrow"><span>Evidence index</span><a href="#summary" class="top">↑ Top</a></div><h2>Which corrections are present?</h2><p><a href="#summary">Whole-PR review</a> · <a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR #87 · proposal</a> · <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86 · governance</a> · <a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">Linked review · two prior findings</a> · <a href="https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121" rel="noreferrer noopener">Issue #29 · how to cite work codes</a></p><h2>How to read the index</h2><p>This index checks the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L1-L11" rel="noreferrer noopener">published V1.2.2 text</a> against its own claims. It does not establish what changed since the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L510-L512" rel="noreferrer noopener">unavailable V1.2.1 baseline</a>. “Present” means the narrow editorial change appears in the text. “Partial” means that users could still get inconsistent answers. Proposed probes are questions for the document owner and future test authors. They are advisory.</p><p>The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L514-L526" rel="noreferrer noopener">correction table</a> orders provenance and malformed references differently from the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L564-L579" rel="noreferrer noopener">gate table</a>. Rows below follow the gate numbers. Each correction links separately to its reported disposition. The remaining three rows cover evidence or implementation milestones.</p><table class="gates">
+<thead>
+<tr>
+<th scope="col">Published gate</th>
+<th scope="col">Reported correction</th>
+<th scope="col">Audit result and evidence</th>
+<th scope="col">Remaining action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L568" rel="noreferrer noopener">1 · Revision</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L518" rel="noreferrer noopener">Revision conditions</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L216" rel="noreferrer noopener">field table</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L453" rel="noreferrer noopener">level matrix</a> agree.</td>
+<td data-label="Remaining action">Keep a case without a revision for each level and distinguish revision-sensitive claims.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L569" rel="noreferrer noopener">2 · Artifact and revision</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L519" rel="noreferrer noopener">Evidence binding</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> Both pointers appear in the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L137-L138" rel="noreferrer noopener">minimum fields</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L243-L247" rel="noreferrer noopener">reference object</a>.</td>
+<td data-label="Remaining action">Exercise the exception with and without a justification. Confirm that the target identifies the actual artifact.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L570" rel="noreferrer noopener">3 · Review labels</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L520" rel="noreferrer noopener">Incomplete entries</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L528-L539" rel="noreferrer noopener">Four entries</a> identify missing identities and references.</td>
+<td data-label="Remaining action">Correct the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L11" rel="noreferrer noopener">opening cross-reference</a>. Keep the four original entries separate from the <a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">new review</a>.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L571" rel="noreferrer noopener">4 · Supersession</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L521" rel="noreferrer noopener">Both tables covered</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L249-L253" rel="noreferrer noopener">Both normative sections</a> are addressed. The trigger remains ambiguous.</td>
+<td data-label="Remaining action">Choose the moment authority changes when publication, the decision link and the effective date differ.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L572" rel="noreferrer noopener">5 · Authority</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L522" rel="noreferrer noopener">Source vocabulary</a></td>
+<td data-label="Audit result and evidence"><strong>Partial.</strong> The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L103-L114" rel="noreferrer noopener">four designations</a> exist. The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L242" rel="noreferrer noopener">source table</a> narrows the separate-policy trigger.</td>
+<td data-label="Remaining action">Define when the declaration is required and how to cite the alternate policy. Also clarify whether <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L468" rel="noreferrer noopener">identifiable</a> permits a non-authoritative source when no authority exists.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L573" rel="noreferrer noopener">6 · Provenance</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L524" rel="noreferrer noopener">Mandatory subset</a></td>
+<td data-label="Audit result and evidence"><strong>Partial.</strong> <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L145" rel="noreferrer noopener">Six baseline members</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L130-L143" rel="noreferrer noopener">ten traceable members</a> are distinguishable in one section only.</td>
+<td data-label="Remaining action">Apply the <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663450" rel="noreferrer noopener">evidence thread</a> to the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L243" rel="noreferrer noopener">object table</a> and the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">negative cases</a>.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L574" rel="noreferrer noopener">7 · Malformed objects</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L523" rel="noreferrer noopener">Additional cases</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N4 · malformed validation</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N5 · malformed assessment</a> exist.</td>
+<td data-label="Remaining action">Separate missing fields from invalid values before claiming one case per failure.</td>
+</tr>
+</tbody>
+</table></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>09&nbsp; / &nbsp;12</span></footer></section><section id="decisions" class="gate" aria-label="Outstanding evidence and decisions"><article><div class="eyebrow"><span>Evidence index</span><a href="#summary" class="top">↑ Top</a></div><h2>Outstanding evidence and decisions</h2><table class="gates">
+<thead>
+<tr>
+<th scope="col">Published gate</th>
+<th scope="col">Reported correction</th>
+<th scope="col">Audit result and evidence</th>
+<th scope="col">Remaining action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L575" rel="noreferrer noopener">8 · Individual cases</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L525" rel="noreferrer noopener">One ID per condition</a></td>
+<td data-label="Audit result and evidence"><strong>Partial.</strong> Both inventories agree on identifiers. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N3 · skip handling</a> alone covers two different outcomes.</td>
+<td data-label="Remaining action">Split the grouped negatives, preserve old references and specify the expected finding for each input.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L576" rel="noreferrer noopener">9 · Criterion</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L526" rel="noreferrer noopener">Repeated condition</a></td>
+<td data-label="Audit result and evidence"><strong>Present.</strong> The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L223" rel="noreferrer noopener">logical field</a>, <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L370" rel="noreferrer noopener">workflow</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L460" rel="noreferrer noopener">three columns</a> agree on the two outcomes.</td>
+<td data-label="Remaining action">Provide two independent missing-criterion cases, one for a pass and one for a fail.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L577" rel="noreferrer noopener">10 · History</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L480" rel="noreferrer noopener">Change policy</a></td>
+<td data-label="Audit result and evidence"><strong>Unsupported.</strong> No retrievable earlier text was found. <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L496-L512" rel="noreferrer noopener">Historical summaries</a> cannot verify preservation.</td>
+<td data-label="Remaining action">Reopen the gate and attach the four sources listed in the <a href="#the-four-earlier-editions">chronology</a>. See the <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663465" rel="noreferrer noopener">preservation thread</a>.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L578" rel="noreferrer noopener">11 · Review evidence</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L530" rel="noreferrer noopener">Provenance standard</a></td>
+<td data-label="Audit result and evidence"><strong>Open as stated for earlier reviews.</strong> A later, attributable <a href="https://github.com/vitrixLab/trade/pull/87#pullrequestreview-6372196884" rel="noreferrer noopener">automated review</a> exists for this publication.</td>
+<td data-label="Remaining action">Record that event against its own input only. Never backfill historical identities from the current reviewer.</td>
+</tr>
+<tr>
+<td data-label="Published gate"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L579" rel="noreferrer noopener">12 · Executable validator</a></td>
+<td data-label="Reported correction"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L420" rel="noreferrer noopener">Separate deliverable</a></td>
+<td data-label="Audit result and evidence"><strong>Pending as stated.</strong> The publication adds a Markdown file.</td>
+<td data-label="Remaining action">Keep implementation and execution evidence separate from the <a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">owner decision</a>.</td>
+</tr>
+</tbody>
+</table><h2>Decision paths</h2><table>
+<thead>
+<tr>
+<th scope="col">Decision owner</th>
+<th scope="col">What needs a decision</th>
+<th scope="col">Where to preserve it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Decision owner">Document owner</td>
+<td data-label="What needs a decision">Select a single evidence rule for each level, decide when policy references are mandatory and define the gate and decision records.</td>
+<td data-label="Where to preserve it"><a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Issue #86</a>, a versioned successor and the <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663450" rel="noreferrer noopener">evidence discussion</a>.</td>
+</tr>
+<tr>
+<td data-label="Decision owner">Custodian of the originals</td>
+<td data-label="What needs a decision">Recover and identify earlier versions and their review artifacts. Distinguish source preservation from reviewer attribution.</td>
+<td data-label="Where to preserve it"><a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663465" rel="noreferrer noopener">Preservation discussion</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L528-L539" rel="noreferrer noopener">review provenance</a>.</td>
+</tr>
+<tr>
+<td data-label="Decision owner">Independent reviewer</td>
+<td data-label="What needs a decision">Repeat the disputed checks on the successor revision and disclose any prior involvement.</td>
+<td data-label="Where to preserve it">New dated review with scope, exact input and artifact links under <a href="https://github.com/vitrixLab/trade/pull/87" rel="noreferrer noopener">PR #87</a> or its successor.</td>
+</tr>
+<tr>
+<td data-label="Decision owner">Designated authority</td>
+<td data-label="What needs a decision">Decide whether to accept, defer or return the proposed baseline. Record the decision separately from any validator run.</td>
+<td data-label="Where to preserve it"><a href="https://github.com/vitrixLab/trade/issues/86" rel="noreferrer noopener">Governance issue</a> and the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L253" rel="noreferrer noopener">effective-date record</a>.</td>
+</tr>
+</tbody>
+</table><p><a href="#summary">Return to the findings</a> · <a class="script-link" href="#script">Reproduce the static inventory</a></p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>10&nbsp; / &nbsp;12</span></footer></section><section id="rules" class="inventory" aria-label="Validation rules by subject"><article><div class="eyebrow"><span>Rules and tests</span><a href="#summary" class="top">↑ Top</a></div><h2>Validation rules by subject</h2><p>The <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L372-L394" rel="noreferrer noopener">source checks</a>, <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L396-L416" rel="noreferrer noopener">negative requirements</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L418-L440" rel="noreferrer noopener">test mapping</a> reconcile by rule. Each positive link points to the published acceptance example. Each negative link points to the failure description. Multiple negatives on a single source line share that line. The final column proposes one further distinction per rule. <strong>No cases were executed.</strong></p><table class="rules">
+<thead>
+<tr>
+<th scope="col">Rule and definition</th>
+<th scope="col">Positive mapping</th>
+<th scope="col">Negative requirements</th>
+<th scope="col">Suggested review probe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L376" rel="noreferrer noopener">VAL-01 · Identifier uniqueness</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L424" rel="noreferrer noopener">TC-01P · unique ID accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L400" rel="noreferrer noopener">TC-01N · Duplicate in namespace</a></td>
+<td data-label="Suggested review probe">Reuse the same identifier in different namespaces, then duplicate it inside one. Only the second pair collides.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L377" rel="noreferrer noopener">VAL-02 · Semantic completeness</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L425" rel="noreferrer noopener">TC-02P · complete record accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L401" rel="noreferrer noopener">TC-02N1 · Title missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L401" rel="noreferrer noopener">TC-02N2 · Description missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L401" rel="noreferrer noopener">TC-02N3 · Type missing</a></td>
+<td data-label="Suggested review probe">Try a whitespace-only title and an unknown type. Define what counts as populated.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L378" rel="noreferrer noopener">VAL-03 · Source identification and authority</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L426" rel="noreferrer noopener">TC-03P · valid source reference with authority accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L402" rel="noreferrer noopener">TC-03N1 · No source</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L402" rel="noreferrer noopener">TC-03N2 · Scalar source</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L402" rel="noreferrer noopener">TC-03N3 · No authority</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L402" rel="noreferrer noopener">TC-03N4 · Missing policy</a></td>
+<td data-label="Suggested review probe">Use a secondary source whose organization publishes authority rules separately. Determine which object must link those rules.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L379" rel="noreferrer noopener">VAL-04 · Reference resolution</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L427" rel="noreferrer noopener">TC-04P · resolved target accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L403" rel="noreferrer noopener">TC-04N · False resolution</a></td>
+<td data-label="Suggested review probe">Resolve a URL successfully to the wrong revision. Require evidence of the intended target.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L380" rel="noreferrer noopener">VAL-05 · Persistence classification</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L428" rel="noreferrer noopener">TC-05P · classified references accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L404" rel="noreferrer noopener">TC-05N1 · Source unclassified</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L404" rel="noreferrer noopener">TC-05N2 · Evidence unclassified</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L404" rel="noreferrer noopener">TC-05N3 · Validation unclassified</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L404" rel="noreferrer noopener">TC-05N4 · Assessment unclassified</a></td>
+<td data-label="Suggested review probe">Classify a source as <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L99" rel="noreferrer noopener">P5 · unverified</a> while treating it as <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L101" rel="noreferrer noopener">verified support</a>. Decide which rule reports this conflict.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L381" rel="noreferrer noopener">VAL-06 · Revision consistency</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L429" rel="noreferrer noopener">TC-06P · revision-pinned claim accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L405" rel="noreferrer noopener">TC-06N · Revision missing</a></td>
+<td data-label="Suggested review probe">Supply the current revision in the record but an older one in its source. Define when a claim may rely on that version.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L382" rel="noreferrer noopener">VAL-07 · Claim integrity</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L430" rel="noreferrer noopener">TC-07P · classified claim accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L406" rel="noreferrer noopener">TC-07N · Claim unclassified</a></td>
+<td data-label="Suggested review probe">Mark a claim <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L170" rel="noreferrer noopener">verified</a> without a verification basis on an <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L468" rel="noreferrer noopener">identifiable record</a> where evidence is normally optional.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L383" rel="noreferrer noopener">VAL-08 · Evidence traceability</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L431" rel="noreferrer noopener">TC-08P · linked evidence accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L407" rel="noreferrer noopener">TC-08N1 · No evidence</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L407" rel="noreferrer noopener">TC-08N2 · No artifact</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L407" rel="noreferrer noopener">TC-08N3 · No revision</a></td>
+<td data-label="Suggested review probe">Give a correct-looking reference to the wrong artifact. Try an <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L247" rel="noreferrer noopener">inapplicable revision without a note</a> separately.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L384" rel="noreferrer noopener">VAL-09 · Provenance completeness</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L432" rel="noreferrer noopener">TC-09P · complete provenance accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">TC-09N1 · Origin missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">TC-09N2 · Date missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">TC-09N3 · Method missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">TC-09N4 · Actor missing</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L408" rel="noreferrer noopener">TC-09N5 · Status missing</a></td>
+<td data-label="Suggested review probe">Keep the six <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L145" rel="noreferrer noopener">identifiable-level fields</a> and omit only the actor. Repeat at the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L470" rel="noreferrer noopener">traceable level</a> and <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L472" rel="noreferrer noopener">governed level</a>.</td>
+</tr>
+</tbody>
+</table></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>11&nbsp; / &nbsp;12</span></footer></section><section id="more" class="inventory" aria-label="Status, history and authorization"><article><div class="eyebrow"><span>Rules and tests</span><a href="#summary" class="top">↑ Top</a></div><h2>Status, history and authorization</h2><table class="rules">
+<thead>
+<tr>
+<th scope="col">Rule and definition</th>
+<th scope="col">Positive mapping</th>
+<th scope="col">Negative requirements</th>
+<th scope="col">Suggested review probe</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L385" rel="noreferrer noopener">VAL-10 · Status validity</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L433" rel="noreferrer noopener">TC-10P · valid tokens accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L409" rel="noreferrer noopener">TC-10N1 · Invalid lifecycle</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L409" rel="noreferrer noopener">TC-10N2 · Invalid outcome</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L409" rel="noreferrer noopener">TC-10N3 · Blocked as state</a></td>
+<td data-label="Suggested review probe">Use a valid decision token in the wrong field. Test a <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L366" rel="noreferrer noopener">deferred validation result</a> separately from a skipped one.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L386" rel="noreferrer noopener">VAL-11 · Decision accountability</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L434" rel="noreferrer noopener">TC-11P · authorized decision owner accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L410" rel="noreferrer noopener">TC-11N · No decision owner</a></td>
+<td data-label="Suggested review probe">Name a real owner who has no decision authority for this scope. Compare with a missing owner.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L387" rel="noreferrer noopener">VAL-12 · Conflict handling</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L435" rel="noreferrer noopener">TC-12P · resolved conflict accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L411" rel="noreferrer noopener">TC-12N · Unmarked conflict</a></td>
+<td data-label="Suggested review probe">Supply two conflicting sources and accept the newer one automatically despite the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L76-L87" rel="noreferrer noopener">precedence rule</a>.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L388" rel="noreferrer noopener">VAL-13 · Relationship integrity</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L436" rel="noreferrer noopener">TC-13P · existing target accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L412" rel="noreferrer noopener">TC-13N · Missing target</a></td>
+<td data-label="Suggested review probe">Point at an existing test with the relationship in the wrong direction. Compare an explicitly registered inverse.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L389" rel="noreferrer noopener">VAL-14 · Supersession integrity</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L437" rel="noreferrer noopener">TC-14P · supersession with successor accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L413" rel="noreferrer noopener">TC-14N · Missing successor</a></td>
+<td data-label="Suggested review probe">Name the successor while omitting its backlink. Test silent inheritance of the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L480" rel="noreferrer noopener">earlier approval</a> separately.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L390" rel="noreferrer noopener">VAL-15 · History preservation</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L438" rel="noreferrer noopener">TC-15P · history traceable accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L414" rel="noreferrer noopener">TC-15N · Lost history</a></td>
+<td data-label="Suggested review probe">Provide a revision summary with no retrievable text. Compare the <a href="https://github.com/vitrixLab/trade/pull/87#discussion_r4946663465" rel="noreferrer noopener">history thread</a> and the <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L480" rel="noreferrer noopener">policy</a>.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L391" rel="noreferrer noopener">VAL-16 · Conformance consistency</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L439" rel="noreferrer noopener">TC-16P · conformant level accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N1 · No validations</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N2 · No assessment</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N3 · Skip misuse</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N4 · Malformed validation</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N5 · Malformed assessment</a> · <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L415" rel="noreferrer noopener">TC-16N6 · Level unmet</a></td>
+<td data-label="Suggested review probe">Pair a <a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L472" rel="noreferrer noopener">governed declaration</a> with a lower assessment, then independently try an empty validation list and a blocked result.</td>
+</tr>
+<tr>
+<td data-label="Rule and definition"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L392" rel="noreferrer noopener">VAL-17 · Human authorization</a></td>
+<td data-label="Positive mapping"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L440" rel="noreferrer noopener">TC-17P · authorized approval accepted</a></td>
+<td data-label="Negative requirements"><a href="https://github.com/vitrixLab/trade/blob/98c687bfb2ff2200516fe62b32e0bbb0663ab19d/docs/AAP_V1.2.2.md?plain=1#L416" rel="noreferrer noopener">TC-17N · No approval record</a></td>
+<td data-label="Suggested review probe">Provide a named automated actor without a human approval record, then a human approver acting outside their authority.</td>
+</tr>
+</tbody>
+</table><h3>AI transparency</h3><p>OpenAI Codex · GPT-6 · Technical review and indexing · 16 December 2026 UTC. The inventory covers <a href="https://github.com/vitrixLab/trade/commit/98c687bfb2ff2200516fe62b32e0bbb0663ab19d" rel="noreferrer noopener">publication 98c687b</a>. The probes are proposed review questions. This index provides no external sign-off, owner approval or validator execution evidence.</p></article><footer><span><a href="https://github.com/vitrixLab/trade/pull/87">Trade · PR #87</a> &nbsp; / &nbsp; OpenAI Codex · GPT-6 &nbsp; / &nbsp; 16 Dec 2026 UTC</span><span>12&nbsp; / &nbsp;12</span></footer></section></main></div><script>const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
+const sections=$$('main section'), search=$('#filter'), count=$('#count');
+const rows=$$('tbody tr');
+const contents=new Map([...sections,...rows].map(e=>[e,e.innerText.toLowerCase()]));
+const checker=$('#script'), checkerSection=checker.closest('section');
+const checkerText=checker.querySelector('code').textContent.toLowerCase();
+let restoreChecker=false;
+const menu=$$('.sections a');
+const setNav=()=>{let selected=sections.filter(e=>!e.hidden&&e.getBoundingClientRect().top<=120).at(-1)||sections.find(e=>!e.hidden);
+ menu.forEach(a=>{if(selected&&a.hash==='#'+selected.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})};
+function reset(scroll){
+ search.value='';apply(scroll);
+}
+function apply(scroll=true) {
+ const q=search.value.trim().toLowerCase();
+ const inChecker=!!q&&checkerText.includes(q);
+ if(inChecker&&!checker.open){checker.open=true;restoreChecker=true}
+ if(!inChecker&&restoreChecker){checker.open=false;restoreChecker=false}
+ const active=s=>contents.get(s).includes(q)||(s===checkerSection&&inChecker);
+ sections.forEach(s=>{s.hidden=!!q&&!active(s)});
+ rows.forEach(row=>{row.hidden=!!q&&!active(row)});
+ $$('table').forEach(t=>{t.hidden=!!q&&![...t.tBodies[0].rows].some(row=>!row.hidden)});
+ let n=sections.filter(s=>!s.hidden).length;
+ count.textContent=n==0?'No matches':n+' section'+(n===1?'':'s');
+ if(scroll&&n)(inChecker&&n===1?checker:sections.find(s=>!s.hidden)).scrollIntoView({block:'start'});
+ setNav();
+}
+search.addEventListener('input',()=>apply());
+$('#clear').addEventListener('click',()=>{reset(true);search.focus()});
+window.addEventListener('scroll',setNav,{passive:true});setNav();
+window.addEventListener('beforeprint',()=>reset(false));
+$('#print').addEventListener('click',()=>window.print());
+$$('a[href^="#"]').forEach(a=>a.addEventListener('click',()=>{reset(false);if(a.hash==='#script')$('#script').open=true}));
+if(location.hash==='#script')$('#script').open=true;
+</script></body></html>

@@ -1,0 +1,5 @@
+# Keep the review downloads byte-for-byte intact in every checkout.
+review.pdf binary
+pr-87-review.zip binary
+# The Markdown report and evidence index are the review sources.
+review.html linguist-generated=true
