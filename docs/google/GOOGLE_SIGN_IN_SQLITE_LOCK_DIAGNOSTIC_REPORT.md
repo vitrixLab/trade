@@ -114,7 +114,7 @@ git pull --ff-only origin fix/google-signin-sqlite-locking
 # Review the implementation and run the backend test suite.
 git diff origin/main...HEAD
 cd backend
-python -m pytest
+python -m unittest discover -s tests -v
 ```
 
 If the local environment uses a different test command, follow the repository's documented backend test instructions. Do not point local tests or migrations at the production database.

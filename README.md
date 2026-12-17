@@ -36,11 +36,15 @@ Directive 002 has an offline USGOLD paper simulator. It validates a long-entry s
 
 GitHub Actions runs the integration suites on pushes and pull requests. The C++ job builds with GCC 14, runs GoogleTest via CTest, and runs the Python research suite against the newly built replay binary. The backend job exercises FastAPI, SQLite and the offline USGOLD simulator. The frontend job lints and builds the Next.js TypeScript app, then opens it in Chromium against a local FastAPI worker with a synthetic collector snapshot. [Workflow](.github/workflows/integration.yml)
 
-To reproduce the browser suite, activate a Python 3.11 environment with the PythonAnywhere backend requirements installed. From `frontend/`, run the following with Node 24. The tests start and stop both local servers.
+To reproduce the browser suite, create and activate a Python 3.11 environment, install the PythonAnywhere backend requirements, and use Node 24. The tests start and stop both local servers.
 
 ```sh
+python3.11 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements-pythonanywhere.txt
+source backend/.venv/bin/activate
+cd frontend
 npm ci
-npx --no-install playwright install chromium
+npx --no-install playwright install --with-deps chromium
 BACKEND_ORIGIN=http://127.0.0.1:18000 npm run build
 npm run test:integration
 ```
