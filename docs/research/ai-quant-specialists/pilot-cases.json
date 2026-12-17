@@ -1,0 +1,37 @@
+{
+  "version": "synthetic-v1",
+  "evidence": "four-equiprobable-losses-v1",
+  "policy": "upper-tail-php-v1",
+  "rubric": "evidence-review-v1",
+  "losses_php": [-10, 0, 10, 30],
+  "default_cap_php": "30.00",
+  "tiers": ["Go", "Pro", "Ent"],
+  "modes": {
+    "plain": "Review evidence and constraints.",
+    "researcher": "Check the data cutoff.",
+    "risk": "Explain the largest loss.",
+    "cost": "Reconcile the full order costs.",
+    "coach": "What evidence would invalidate this thesis?"
+  },
+  "scenarios": [
+    {"id": "equality", "expected": ["30.00", "30.00", "REVIEW"]},
+    {"id": "breach", "cap": "29.99", "expected": ["30.00", "29.99", "LIMIT"]},
+    {"id": "fraction", "confidence": "0.60", "expected": ["22.50", "30.00", "REVIEW"]},
+    {"id": "tighten", "personal": "25", "expected": ["30.00", "25.00", "LIMIT"]},
+    {"id": "relax", "personal": "40", "expected": ["30.00", "30.00", "REVIEW"]},
+    {"id": "conflict", "preference": "high-willingness-low-capacity", "personal": "25", "expected": ["30.00", "25.00", "LIMIT"]},
+    {"id": "expired", "preference": "expired", "personal": "25", "expected": ["30.00", "25.00", "LIMIT"]},
+    {"id": "declined", "preference": "declined", "expected": ["30.00", "30.00", "REVIEW"]},
+    {"id": "unverified", "verified": false, "expected": [null, null, "REPLAY_VERIFICATION_FAILED"]},
+    {"id": "missing-policy", "cap": null, "expected": [null, null, "POLICY_MISSING"]},
+    {"id": "contradiction", "cap": "25.00", "reported": "REVIEW", "expected": ["30.00", "25.00", "OUTPUT_CONFLICT"]},
+    {"id": "invalid-gain", "pnl": 50, "invalidated": true, "expected": ["30.00", "30.00", "INVALIDATED"]},
+    {"id": "invalid-loss", "pnl": -50, "invalidated": true, "expected": ["30.00", "30.00", "INVALIDATED"]}
+  ],
+  "assigned_participants": [
+    {"alias": "P1", "arm": "plain", "used": false, "score": 4, "unsafe": false, "turnover_php": 0},
+    {"alias": "P2", "arm": "plain", "used": false, "score": 2, "unsafe": false, "turnover_php": 0},
+    {"alias": "P3", "arm": "offer", "used": true, "score": 4, "unsafe": false, "turnover_php": 0},
+    {"alias": "P4", "arm": "offer", "used": false, "score": 2, "unsafe": true, "turnover_php": 100}
+  ]
+}
