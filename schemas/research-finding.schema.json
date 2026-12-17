@@ -31,7 +31,7 @@
     "instrument_scope": { "type": "string", "minLength": 1 },
     "question_investigated": { "type": "string" },
     "finding_type": {
-      "enum": ["FACT", "ESTIMATE", "HYPOTHESIS", "MODEL_OUTPUT", "UNKNOWN"]
+      "enum": ["FACT", "ESTIMATE", "HYPOTHESIS", "MODEL_OUTPUT", "ANALYSIS", "UNKNOWN"]
     },
     "executive_finding": { "type": "string" },
     "evidence_and_source_references": { "type": "array", "items": { "type": "string" } },

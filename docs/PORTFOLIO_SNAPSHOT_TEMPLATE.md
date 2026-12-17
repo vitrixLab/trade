@@ -5,6 +5,8 @@
 **Instrument label:** <SYMBOL> (issuer, ticker and venue require authoritative verification)  
 **Currency:** <CCY>
 
+Sample values are user-reported placeholders. Reconcile them against broker contract notes before treating them as verified.
+
 ## Executed activity since prior snapshot
 
 | Date | Action | Shares | Price | Gross | Fees | Net cash flow | Status |
