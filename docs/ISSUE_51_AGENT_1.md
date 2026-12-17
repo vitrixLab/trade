@@ -1,0 +1,74 @@
+# Issue 51 Agent 1 development handoff
+
+12 December 2026. Local author checks passed on Windows. Independent review and hosted CI remain open.
+The development checkout combines the changes for testing. Use the individual branches for review.
+Main at the time of assembly was `dbadc24a0553dc1c8851c63d885ce0bd3b7841ee`. No integration decision is implied.
+
+| Scope | Local branch | Starting revision | Tested revision | Parent |
+| --- | --- | --- | --- | --- |
+| Order and API | `agent1/51-costs` | `bfa769d47b6577e90f4188a573a62ec4e016ea28` | `5391118884aa5d52e7d5bea7f269a416994560aa` | `c086df00b6bd8ba06cab8b36a0845453429f7b3c` |
+| Quote reader | `agent1/51-quote-precision` | `3ba97898c2665ef540529a76900ed0b65a6a64ca` | `4f1f5f4380ede38097fbdd9bedcc20a9a5202449` | `3ba97898c2665ef540529a76900ed0b65a6a64ca` |
+| Selector | `agent1/51-selector` | `92a2afc632dd6ae9c4c3508f85d4d15afb334cab` | `f2625513d8a77e4033a37f33a7e6ec8608420f1b` | `92a2afc632dd6ae9c4c3508f85d4d15afb334cab` |
+| Manifest | `agent1/51-folds` | `8db7db2dd1ccf10bc05bc524b5aee8ec555d8da9` | `539e683045eeb678f72d36da25630e467fed84d9` | `8db7db2dd1ccf10bc05bc524b5aee8ec555d8da9` |
+| Pilot | `agent1/51-pilot` | `048c9e6488043d4ee3251e312d0f5d2d48495c08` | `f96c1a3222294462ad76a6e4a35cc3330b6f9a92` | `048c9e6488043d4ee3251e312d0f5d2d48495c08` |
+| Specialists | `agent1/51-specialists` | `1caf637b57776f5ad4a958d74d7f156ed0b5f58d` | `bf1318d7bc4c399d31bbe88322398ec0501102de` | `1caf637b57776f5ad4a958d74d7f156ed0b5f58d` |
+| Options | `agent1/51-options` | `f217b8fcdedd8f948deca14f357d42eb8a6082e3` | `3a01a3ce2495f304270d0fa24b13e6c9fef45a18` | `f217b8fcdedd8f948deca14f357d42eb8a6082e3` |
+| Private worker | `agent1/51-private-worker` | `13c1b5baff55684955867139906368993502fb6c` | `a6b556bdc68388546c67a851a02fcc22c93e0338` | `13c1b5baff55684955867139906368993502fb6c` |
+| Combined exercise | `agent1/51-integration` | `13c1b5baff55684955867139906368993502fb6c` | `944ec73cc37f16aca43c3956d40ff3ac3e2beecc` | `3b191c0e39e4c6f419de9c390125925f53da0fd7` |
+
+## Results and review requests
+
+- Agent 3 can reproduce the order grid with `python backend/tests/check_order_grid.py`.
+  400,000 proposals from 0.01 through 1000.00 passed integer-cent checks for five components
+  and their sum. Run the independent oracle on the same revision. Implementation c3bcd1c
+  incorporates #36 into #45. The #38 tests are separate in c086df0.
+- Agent 2 should independently verify SQLite persistence, legacy tags and downstream clients.
+  Decimal half-up applies at the cent quote and component boundaries. A 1.145 quote becomes
+  1.15, yielding 20.09 on buys and 20.78 on sells. Invalid 0 and 0.001 quotes returned 422
+  without rows. A valid unsupported family returned HOLD. The schedule version stays unchanged.
+- Agent 2 should repeat the #41 integrity matrix and #40 input checks. Both reject nonzero
+  sub-microsecond digits. The 100 ns, equality, 1 microsecond and rollover controls passed.
+  #39 on #37 rejects duplicate and overlapping test windows and accepts adjacency.
+  The baseline reader, timing protocol and portable evidence stay pinned. No benchmark was run.
+- Agent 2 and the Windows test owner should review #24 diagnostic aliases and the UTC helper.
+  The combined exercise includes #46 separately at 3b191c0. #31 packaging and deployment
+  were outside this local exercise. Production authentication remains unverified.
+- Seven #48 and two #49 links resolve against the opposite published commit. Section 17 links
+  to both reviews. The incremental #49 diff from #47 contains eight research files.
+  Seven access tests, four option tests and one simulated workspace check passed.
+  The pilot matched 195 synthetic views and paused GAME06. No participant evidence was collected.
+- Agent 2 should test [private runs](PRIVATE_PAIR_WORKER.md) with separate seats and workspaces.
+  Four cases passed with real pinned synthetic replay, divergent input rejection, session-backed
+  isolation, grant downgrade, revocation, retry limits and crash recovery. The local model is
+  least squares on three aligned pairs. The #50 browser fixture is unchanged. No hosted model,
+  billing sync, private browser integration, scheduler or production acceptance is claimed.
+
+## Reproduction
+
+Use Python 3.12 with backend dependencies, backend on PYTHONPATH, the two #50 fixture
+variables and FUTURES_BOT pointing to the built Release mnq-robot.exe.
+Run the following from the repository root.
+
+```powershell
+python -m pytest -q backend/tests tests/test_market_data.py tests/test_walk_forward_inputs.py
+python -m pytest -q tests/test_futures_research.py
+python backend/tests/check_order_grid.py
+python -m unittest discover -s docs/research/ai-quant-specialists
+python -m unittest discover -s docs/research/black-scholes-merton
+python docs/research/ai-quant-specialists/verify_pilot.py
+python docs/research/black-scholes-merton/verify_reference.py
+python docs/research/black-scholes-merton/verify_workspace.py
+$env:GIT_CEILING_DIRECTORIES = "$env:LOCALAPPDATA\Temp"
+ctest --test-dir build/pilot-msvc -C Release --output-on-failure
+```
+
+Python passed 148 plus 11 tests. MSVC 19.44 Release passed 57/57 CTest checks,
+including the futures CLI. The initial build lacked OpenSSL. Reconfigure with
+OpenSSL headers and import libraries and put its bin directory on PATH.
+The local OpenSSL 3.5.9 package SHA-256 was
+`21eb85790bfa29ef178a40951afb72ce9b67e08a6ed836ebe5571e68fbbbd512`.
+The Git ceiling keeps an unrelated home repository outside the temporary test directory.
+
+Keep historical evaluation and replay optimization on hold. No provider admission,
+approval, merge, deployment or broker access was performed. To roll back locally,
+switch to the starting revision. Preserve any test database separately.

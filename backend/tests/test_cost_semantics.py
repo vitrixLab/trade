@@ -1,0 +1,411 @@
+"""Regression checks for cost rounding, provenance and rate semantics."""
+
+from sqlalchemy.pool import NullPool
+import tempfile
+import unittest
+from datetime import datetime, timezone
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, insert, select
+from sqlalchemy.orm import sessionmaker
+
+from app.core.security import require_researcher
+from app.db.research import research_records
+from app.db.session import get_db
+from app.main import app
+from app.schemas.ai_research import EstimatedCosts, SignalResponse
+from app.strategies.baseline import MeanReversionSignal, TrendFollowingSignal
+from app.strategies.cost_model import (
+    COST_MODEL_VERSION,
+    DEFAULT_COST_MODEL,
+    LEGACY_COST_MODEL_VERSION,
+    resolve_cost_model_version,
+)
+
+
+CENT = Decimal("0.01")
+RATE = Decimal("0.000001")
+
+
+def quantize_amount(value):
+    return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def quantize_rate(value):
+    return Decimal(str(value)).quantize(RATE, rounding=ROUND_HALF_UP)
+
+
+def schedule_oracle(notional, is_buy):
+    """Recompute the documented schedule without using compute_costs output."""
+    model = DEFAULT_COST_MODEL
+    commission_due = model.commission_rate * notional
+    commission = quantize_amount(max(commission_due, model.min_commission))
+    exchange_fee = quantize_amount(model.exchange_fee_rate * notional)
+    spread = quantize_amount(model.spread_bps / 10000 * notional)
+    slippage = quantize_amount(model.slippage_bps / 10000 * notional)
+    tax = quantize_amount(model.tax_rate * notional if not is_buy else 0.0)
+    total = (commission + exchange_fee + spread + slippage + tax).quantize(CENT)
+    effective_rate = quantize_rate(total / Decimal(str(notional)))
+
+    schedule_rate = quantize_rate(
+        model.commission_rate
+        + model.exchange_fee_rate
+        + model.spread_bps / 10000
+        + model.slippage_bps / 10000
+        + (model.tax_rate if not is_buy else 0.0)
+    )
+
+    return {
+        "commission": float(commission),
+        "exchange_fee": float(exchange_fee),
+        "spread": float(spread),
+        "slippage": float(slippage),
+        "tax": float(tax),
+        "total": float(total),
+        "total_rate": float(schedule_rate),
+        "effective_rate": float(effective_rate),
+        "min_commission_applied": (
+            Decimal(str(model.min_commission)) > Decimal(str(commission_due))
+        ),
+        "cost_model_version": COST_MODEL_VERSION,
+    }
+
+
+class CostSemanticsTests(unittest.TestCase):
+    def test_independent_schedule_oracle_matches_every_field(self):
+        notionals = [
+            1.0,
+            7.0,
+            8.0,
+            7999.99,
+            8000.0,
+            8000.01,
+            8150.0,
+            10000.0,
+            100001.0,
+        ]
+        notionals += list(range(1, 2001))
+        for notional in notionals:
+            for is_buy in (True, False):
+                with self.subTest(notional=notional, is_buy=is_buy):
+                    self.assertEqual(
+                        DEFAULT_COST_MODEL.compute_costs(notional, is_buy=is_buy),
+                        schedule_oracle(notional, is_buy),
+                    )
+
+    def test_non_positive_notional_is_rejected(self):
+        for notional in (0, -1000):
+            with self.subTest(notional=notional):
+                with self.assertRaises(ValueError):
+                    DEFAULT_COST_MODEL.compute_costs(notional)
+
+    def test_cost_schema_normalizes_legacy_versions(self):
+        base = {
+            "commission": 20.0,
+            "exchange_fee": 0.0,
+            "spread": 0.01,
+            "slippage": 0.0,
+            "tax": 0.0,
+            "total": 20.01,
+            "total_rate": 0.0033,
+        }
+        for version in (None, "", 7):
+            with self.subTest(version=version):
+                costs = EstimatedCosts.model_validate(
+                    {**base, "cost_model_version": version}
+                )
+                self.assertEqual(
+                    costs.cost_model_version, LEGACY_COST_MODEL_VERSION
+                )
+                self.assertIsNone(costs.effective_rate)
+                self.assertIsNone(costs.min_commission_applied)
+        legacy = EstimatedCosts.model_validate(base)
+        self.assertEqual(
+            legacy.cost_model_version, LEGACY_COST_MODEL_VERSION
+        )
+        current = EstimatedCosts.model_validate({
+            **base,
+            "cost_model_version": COST_MODEL_VERSION,
+            "effective_rate": 2.001,
+            "min_commission_applied": True,
+        })
+        self.assertEqual(current.cost_model_version, COST_MODEL_VERSION)
+        self.assertEqual(current.effective_rate, 2.001)
+        self.assertTrue(current.min_commission_applied)
+
+    def test_signal_response_normalizes_top_level_version(self):
+        base = {
+            "signal_id": "SIG-LEGACY",
+            "instrument_id": "EXAMPLE",
+            "side": "HOLD",
+            "strength": 0.0,
+            "reasoning": "legacy record",
+            "evidence_classification": "HYPOTHESIS",
+            "generated_at": "2026-12-12T00:00:00Z",
+        }
+        for version in (None, "", 7):
+            with self.subTest(version=version):
+                record = SignalResponse.model_validate(
+                    {**base, "cost_model_version": version}
+                )
+                self.assertEqual(
+                    record.cost_model_version, LEGACY_COST_MODEL_VERSION
+                )
+        self.assertEqual(
+            SignalResponse.model_validate(base).cost_model_version,
+            LEGACY_COST_MODEL_VERSION,
+        )
+
+    def test_schedule_rate_excludes_minimum_commission(self):
+        cases = [
+            (100, True, 20.08, 0.2008),
+            (5000, True, 24.0, 0.0048),
+            (5000, False, 54.0, 0.0108),
+        ]
+        for notional, is_buy, expected_total, expected_effective in cases:
+            with self.subTest(notional=notional, is_buy=is_buy):
+                costs = DEFAULT_COST_MODEL.compute_costs(notional, is_buy=is_buy)
+                self.assertEqual(costs["commission"], 20.0)
+                self.assertEqual(costs["total"], expected_total)
+                self.assertEqual(costs["total_rate"], 0.0093 if not is_buy else 0.0033)
+                self.assertEqual(costs["effective_rate"], expected_effective)
+                self.assertTrue(costs["min_commission_applied"])
+
+    def test_effective_rate_tracks_total_when_minimum_does_not_apply(self):
+        cases = [(True, 33.0, 0.0033), (False, 93.0, 0.0093)]
+        for is_buy, expected_total, expected_rate in cases:
+            with self.subTest(is_buy=is_buy):
+                costs = DEFAULT_COST_MODEL.compute_costs(10000, is_buy=is_buy)
+                self.assertEqual(costs["total"], expected_total)
+                self.assertEqual(costs["total_rate"], expected_rate)
+                self.assertEqual(costs["effective_rate"], expected_rate)
+                self.assertFalse(costs["min_commission_applied"])
+
+    def test_missing_cost_model_version_resolves_to_legacy(self):
+        legacy_payloads = [
+            None,
+            {},
+            {"cost_model_version": None},
+            {"cost_model_version": ""},
+            {"cost_model_version": 7},
+        ]
+        for payload in legacy_payloads:
+            with self.subTest(payload=payload):
+                self.assertEqual(
+                    resolve_cost_model_version(payload), LEGACY_COST_MODEL_VERSION
+                )
+        self.assertEqual(
+            resolve_cost_model_version({"cost_model_version": COST_MODEL_VERSION}),
+            COST_MODEL_VERSION,
+        )
+
+    def test_baseline_plans_report_cost_model_version(self):
+        cases = [
+            (TrendFollowingSignal(), 99),
+            (MeanReversionSignal(), 101),
+        ]
+        for strategy, prior_price in cases:
+            with self.subTest(strategy=type(strategy).__name__):
+                signal = strategy.compute("EXAMPLE", [prior_price] * 30 + [100])
+                self.assertEqual(signal.side, "BUY")
+                costs = signal.suggested_plan["estimated_costs"]
+                self.assertEqual(costs["cost_model_version"], COST_MODEL_VERSION)
+                self.assertEqual(
+                    costs["total"],
+                    float(
+                        sum(
+                            quantize_amount(costs[k])
+                            for k in (
+                                "commission",
+                                "exchange_fee",
+                                "spread",
+                                "slippage",
+                                "tax",
+                            )
+                        ).quantize(CENT)
+                    ),
+                )
+
+
+class CostProvenancePersistenceTests(unittest.TestCase):
+    def test_persisted_legacy_payloads_adapt_through_the_response_schema(self):
+        versions = [None, "", 7, "missing"]
+        now = datetime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp:
+            url = "sqlite:///" + str(Path(tmp) / "legacy.sqlite")
+            engine = create_engine(url)
+            research_records.create(engine)
+            with engine.begin() as db:
+                for index, version in enumerate(versions):
+                    payload = {
+                        "signal_id": f"SIG-LEGACY-{index}",
+                        "instrument_id": "EXAMPLE",
+                        "side": "BUY",
+                        "strength": 0.5,
+                        "reasoning": "legacy record",
+                        "evidence_classification": "HYPOTHESIS",
+                        "suggested_plan": {
+                            "instrument_id": "EXAMPLE",
+                            "side": "BUY",
+                            "quantity": 100,
+                            "price": "100.00",
+                            "timestamp": "2026-12-12T00:00:00Z",
+                            "thesis": "legacy",
+                            "evidence": "legacy",
+                            "human_approval": False,
+                            "estimated_costs": {
+                                "commission": 20.0,
+                                "exchange_fee": 0.01,
+                                "spread": 0.05,
+                                "slippage": 0.02,
+                                "tax": 0.0,
+                                "total": 20.08,
+                                "total_rate": 0.0033,
+                            },
+                        },
+                        "human_review_required": True,
+                        "generated_at": "2026-12-12T00:00:00Z",
+                        "strategy_family": "trend",
+                    }
+                    if version != "missing":
+                        payload["cost_model_version"] = version
+                    db.execute(
+                        insert(research_records).values(
+                            record_id=f"legacy-{index}",
+                            kind="signal",
+                            submitted_by="reviewer",
+                            created_at=now,
+                            payload=payload,
+                        )
+                    )
+            engine.dispose()
+
+            reopened = create_engine(url)
+            try:
+                with reopened.connect() as db:
+                    payloads = list(
+                        db.execute(select(research_records.c.payload)).scalars()
+                    )
+                records = [SignalResponse.model_validate(p) for p in payloads]
+                self.assertEqual(len(records), len(versions))
+                for record in records:
+                    self.assertEqual(
+                        record.cost_model_version, LEGACY_COST_MODEL_VERSION
+                    )
+                    costs = record.suggested_plan.estimated_costs
+                    self.assertEqual(
+                        costs.cost_model_version, LEGACY_COST_MODEL_VERSION
+                    )
+                    self.assertIsNone(costs.effective_rate)
+                    self.assertIsNone(costs.min_commission_applied)
+            finally:
+                reopened.dispose()
+
+    def test_quote_validation_and_fallback_before_persistence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            url = "sqlite:///" + str(Path(tmp) / "quotes.sqlite")
+            engine = create_engine(url)
+            research_records.create(engine)
+            session = sessionmaker(engine)
+
+            def database():
+                with session() as db:
+                    yield db
+
+            try:
+                with patch.dict(app.dependency_overrides, {
+                    get_db: database,
+                    require_researcher: lambda: {"sub": "reviewer"},
+                }), TestClient(app) as client:
+                    def submit(family, price):
+                        return client.post("/api/v1/ai/signal", json={
+                            "instrument_id": "EXAMPLE", "strategy_family": family,
+                            "prices": [2] * 30 + [price],
+                        })
+
+                    for family in ("trend", "mean_reversion", "unsupported"):
+                        for price in (0, 0.001):
+                            self.assertEqual(submit(family, price).status_code, 422)
+                    with engine.connect() as db:
+                        self.assertEqual(db.execute(select(research_records)).all(), [])
+                    fallback = submit("unsupported", 1).json()
+                    self.assertEqual(fallback["side"], "HOLD")
+                    self.assertIsNone(fallback["suggested_plan"])
+                    for family in ("trend", "mean_reversion"):
+                        data = submit(family, 1.145).json()
+                        plan = data["suggested_plan"]
+                        self.assertEqual(plan["price"], "1.15")
+                        costs = plan["estimated_costs"]
+                        self.assertEqual(costs["cost_model_version"], COST_MODEL_VERSION)
+                        self.assertEqual(costs["total"], 20.78 if family == "trend" else 20.09)
+            finally:
+                engine.dispose()
+            with create_engine(url, poolclass=NullPool).connect() as db:
+                saved = db.execute(select(research_records.c.payload)).scalars().all()
+                self.assertEqual(len(saved), 3)
+                self.assertEqual(sorted(p["suggested_plan"]["estimated_costs"]["total"]
+                                        for p in saved if p["suggested_plan"]), [20.09, 20.78])
+
+    def test_signal_record_persists_cost_model_version(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            url = "sqlite:///" + str(Path(tmp) / "research.sqlite")
+            engine = create_engine(url)
+            research_records.create(engine)
+            session = sessionmaker(engine)
+
+            def database():
+                with session() as db:
+                    yield db
+
+            with patch.dict(app.dependency_overrides, {
+                get_db: database,
+                require_researcher: lambda: {"sub": "reviewer"},
+            }), TestClient(app) as client:
+                response = client.post("/api/v1/ai/signal", json={
+                    "instrument_id": "EXAMPLE",
+                    "strategy_family": "trend",
+                    "prices": [99] * 30 + [100],
+                })
+                self.assertEqual(response.status_code, 200)
+                payload = response.json()
+                self.assertEqual(payload["side"], "BUY")
+                self.assertEqual(payload["cost_model_version"], COST_MODEL_VERSION)
+                signal_id = payload["signal_id"]
+            engine.dispose()
+
+            reopened = create_engine(url)
+            try:
+                with reopened.connect() as db:
+                    saved = db.execute(
+                        select(research_records).where(
+                            research_records.c.record_id == signal_id
+                        )
+                    ).mappings().one()
+                    stored = saved["payload"]
+                    self.assertEqual(
+                        stored["cost_model_version"], COST_MODEL_VERSION
+                    )
+                    costs = stored["suggested_plan"]["estimated_costs"]
+                    self.assertEqual(
+                        costs["cost_model_version"], COST_MODEL_VERSION
+                    )
+                    self.assertEqual(
+                        costs["total"],
+                        float(
+                            sum(
+                                quantize_amount(costs[k])
+                                for k in (
+                                    "commission",
+                                    "exchange_fee",
+                                    "spread",
+                                    "slippage",
+                                    "tax",
+                                )
+                            ).quantize(CENT)
+                        ),
+                    )
+            finally:
+                reopened.dispose()

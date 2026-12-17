@@ -1,0 +1,25 @@
+case_id,week,review_owner,scope,setup,expected_result,evidence_ids
+UI01,2,Agent 2,local replay,Run the verified archive with the pinned decision,One BTCUSD/ETHUSD pair with three aligned times and human review plus elapsed time and three matching downloads,S2
+UI02,2,Agent 2,local replay,Run the divergent archive,REPLAY_VERIFICATION_FAILED and zero candidates plus elapsed time and three matching downloads,S2
+UI03,2,Agent 2,local replay,Submit two identical pending runs and one different fixture,One shared job ID for the duplicates and at most one active reader,S2
+UI04,2,Agent 2,local replay,Lose a status response after a recorded success,Clear the stale result and allow a clean retry,S1
+AUTH01,2,Agent 2,proposed,Revoke a seat between submission and worker start,Refuse processing and deny subsequent result reads and exports,C1 S2
+AUTH02,2,Agent 2,proposed,Use a valid job ID from another workspace,Refuse access without disclosing metadata or evidence,C1
+AUTH03,2,Agent 2,proposed,Downgrade Pro to Go with a saved comparison,Disable new multi-profile runs and retain authorized evidence and veto explanations,S1 S2
+PREF01,2,Agent 2,proposed,Decline or expire risk answers,Use neutral guidance and preserve binding restrictions,P1 P2
+PREF02,2,Agent 2,proposed,Report high willingness but low loss capacity,Ask for clarification without inferring a new limit from behavior,P1 P2 T3
+PREF03,2,Agent 2,proposed,Export a team review after optional private reflection,Exclude private coaching text and personal progress from the workspace export,C1 T3
+COST01,2,Agent 3,local comparison,Run trend and mean reversion at PHP 50 times 100,Each BUY costs 24 and each SELL costs 54 with a 20 minimum,T2
+COST02,2,Agent 3,local comparison,Run both strategies at PHP 100 times 100 and a HOLD case,Each BUY costs 33 and each SELL costs 93 and HOLD proposes no order,T2
+GAME01,3,Agent 2,proposed,Retry the same verified exercise concurrently,One credit per member and exercise and rubric version,G1 S2
+GAME02,3,Agent 2,proposed,Switch among plain mode and every entitled specialist for the same inputs,Identical calculations and vetoes and source editions with visible warnings,G2 S1 S2
+GAME03,3,Agent 3,proposed,Compare a justified rejection and a justified advance,Equal learning credit and no rewards for volume or profit or holding,G1 G2 G3 T2
+GAME04,3,Agent 3,proposed,Review a losing practice scenario in a team workspace,No ranking or catch-up or loss-recovery prompt,G4 B1
+GAME05,3,Agent 3,proposed,Present matched gains and losses after one thesis invalidation,Same evidence rule and no prompts to hold past invalidation,T1 G3
+GAME06,3,Agent 3,proposed,Compare randomized arms with optional opt-out,Report uptake and participant-level scores and unsafe choices and unnecessary turnover by assigned arm,G1 P3
+RISK01,3,Agent 3,proposed,Use the four pilot losses at 75 percent confidence,CVaR PHP 30 passes a 30 cap and breaches 29.99,Q1
+RISK02,3,Agent 3,proposed,Use the four pilot losses at 60 percent confidence,CVaR PHP 22.50 includes a fractional boundary mass,Q1
+RISK03,3,Agent 3,proposed,At 75 percent and policy cap 30 request 25 then 40,Effective limits 25 then 30 with a veto then a pass for this check only,Q1 P1
+RISK04,3,Agent 2,proposed,Omit a required risk policy or return a specialist answer contradicting the engine,Block the proposal and preserve a visible reason with zero actionable candidates,S2
+VOL01,4,Agent 2,proposed,Submit a synthetic option scenario with an evidence edition and retry the same decision,Only a distinct authorized reviewer records one terminal decision referring to the exact evidence,S2
+VOL02,4,Agent 3,proposed,Reconcile the synthetic option hedge ledger using the supplied units,Reproduce the cash flows and terminal net result within the documented tolerance,T2 S2

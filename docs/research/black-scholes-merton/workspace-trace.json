@@ -1,0 +1,187 @@
+{
+  "audit": [
+    "plan.rejected",
+    "plan.submitted"
+  ],
+  "decision_count": 1,
+  "http": {
+    "changed_review": 409,
+    "changed_submit": 409,
+    "evidence": 201,
+    "retry_review": 200,
+    "retry_submit": 200,
+    "review": 200,
+    "revoked_read": 404,
+    "revoked_retry": 404,
+    "second_decision": 409,
+    "self_review": 403,
+    "submit": 201,
+    "successor": 201
+  },
+  "numerical_checks": [
+    "Final cash USD -2.6648010946, shares 0",
+    "IV           1.15e-12  ATM put",
+    "PDE          9.01e-09  ATM put",
+    "call_delta   3.67e-08  RESET call",
+    "call_rho     7.96e-09  ATM call",
+    "call_theta   1.01e-09  DIV call",
+    "gamma        1.77e-09  RESET call",
+    "ledger       4.92e-11  t=0 stock_cash",
+    "parity       3.23e-11  NEG",
+    "price        4.3e-11  ATM put",
+    "put_delta    3.67e-08  RESET put",
+    "put_rho      9.06e-09  ATM put",
+    "put_theta    8.16e-10  OPEN put",
+    "repricing    9.77e-15  RESET call",
+    "vega         6.53e-09  DIV put"
+  ],
+  "plan": {
+    "decision": {
+      "decided_at": "2026-12-12T00:58:51.492965Z",
+      "outcome": "rejected",
+      "reason": "Reconciled synthetic cash flows cannot support a historical performance claim.",
+      "reviewer_id": "user-reviewer"
+    },
+    "evidence_edition_ids": [
+      "f1c70aff-5782-41a2-b290-d544f6e77293"
+    ],
+    "evidence_editions": [
+      {
+        "created_at": "2026-12-12T00:58:51.096291Z",
+        "created_by": "user-analyst",
+        "edition_id": "f1c70aff-5782-41a2-b290-d544f6e77293",
+        "href": null,
+        "legacy_edition_id": null,
+        "measures": [
+          [
+            "reference",
+            "4dc07999f10f0deef6ee17c2ca696f70548f1b6c"
+          ],
+          [
+            "european-reference.csv",
+            "3418858630f3d479f2e9893fe31c8ca4de28f2ce0403042a551ebec4ff1d8732"
+          ],
+          [
+            "hedge-ledger.csv",
+            "64265ef47d02bb33640b194879198bfb14b2169ebe384290c43a0ecc69fc77aa"
+          ],
+          [
+            "calculator",
+            "European BSM / discrete hedge v1"
+          ],
+          [
+            "model_and_prompt",
+            "No generative model or prompt"
+          ],
+          [
+            "scope",
+            "Synthetic path, USD per option, no historical admission"
+          ],
+          [
+            "policy",
+            "research-only-v1"
+          ],
+          [
+            "fees_usd",
+            "0.01 option entry plus 0.01 per absolute share traded"
+          ],
+          [
+            "cash_after",
+            "-2.6648010946"
+          ],
+          [
+            "shares_after",
+            "0.0000000000"
+          ],
+          [
+            "open_case_id",
+            "OPEN"
+          ],
+          [
+            "open_spot",
+            "100"
+          ],
+          [
+            "open_strike",
+            "100"
+          ],
+          [
+            "open_years",
+            "0.5"
+          ],
+          [
+            "open_rate",
+            "0"
+          ],
+          [
+            "open_yield_continuous",
+            "0"
+          ],
+          [
+            "open_volatility",
+            "0.2"
+          ],
+          [
+            "open_call",
+            "5.6371977797"
+          ],
+          [
+            "open_put",
+            "5.6371977797"
+          ],
+          [
+            "open_call_delta",
+            "0.5281859889"
+          ],
+          [
+            "open_put_delta",
+            "-0.4718140111"
+          ],
+          [
+            "open_gamma",
+            "0.0281390436"
+          ],
+          [
+            "open_vega",
+            "28.1390435607"
+          ],
+          [
+            "open_call_theta",
+            "-5.6278087121"
+          ],
+          [
+            "open_put_theta",
+            "-5.6278087121"
+          ],
+          [
+            "open_call_rho",
+            "23.5907005551"
+          ],
+          [
+            "open_put_rho",
+            "-26.4092994449"
+          ]
+        ],
+        "observed_at": "2026-12-11T00:00:00Z",
+        "source": "VOL02 synthetic hedge ledger v1",
+        "workspace_id": "ws-alpha"
+      }
+    ],
+    "plan_id": "818853fc-5757-4eb9-8099-3f7765f3df16",
+    "status": "decided",
+    "submitted_at": "2026-12-12T00:58:51.185352Z",
+    "submitted_by": "user-analyst",
+    "summary": "VOL01 review of a synthetic hedge. Assess evidence sufficiency only.",
+    "workspace_id": "ws-alpha"
+  },
+  "retry_keys": {
+    "decide_plan": "vol01-decide-v1",
+    "submit_plan": "vol01-submit-v1"
+  },
+  "retry_timestamps": {
+    "decided_at": "2026-12-12T00:58:51.492965Z",
+    "submitted_at": "2026-12-12T00:58:51.185352Z"
+  },
+  "scope": "VOL01 and VOL02. Simulated users in a disposable FastAPI test database.",
+  "uncited_edition": "2b9cc846-6261-4b88-83a4-593f45c98be2"
+}

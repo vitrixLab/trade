@@ -12,6 +12,10 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.v1.router import api_router
 from app.core.config import settings
+from app.core.auth_logging import configure_auth_logging
+
+# Keep sanitized auth diagnostics visible without lowering the root log level.
+configure_auth_logging()
 
 app = FastAPI(
     title="Trading Analysis Intelligence API",

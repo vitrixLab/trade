@@ -12,9 +12,11 @@ from app.api.v1.endpoints import (
     transaction_plans,
     ai_research,
     workspace_plans,
+    private_runs,
 )
 
 api_router = APIRouter()
+api_router.include_router(private_runs.router, tags=["private-runs"])
 api_router.include_router(account.router, tags=["account"])
 
 api_router.include_router(health.router, tags=["health"])
