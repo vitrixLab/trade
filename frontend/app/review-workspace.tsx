@@ -1,54 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText } from "lucide-react";
+import { setReviewed, useReviews } from "@/lib/review-markers";
 import type { ReviewRecord } from "@/lib/review-records";
 import { demoPlans } from "@/lib/demo-plans";
 import { SpotPrices } from "./spot-prices";
 import { MarketCollection } from "./market-collection";
 import { EvidenceCard } from "./workspace/evidence";
-
-// Each dated edition has its own key, so new evidence reopens a review.
-const storagePrefix = "trade-analysis:reviewed:";
-const tabReviews = new Map<string, boolean>();
-const reviewEvent = "trade-analysis-review";
-
-function subscribe(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener(reviewEvent, listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(reviewEvent, listener);
-  };
-}
-
-function readReviews(records: ReviewRecord[]) {
-  return records.filter(({ edition }) => {
-    if (tabReviews.has(edition)) return tabReviews.get(edition);
-    try {
-      return localStorage.getItem(storagePrefix + edition) === "1";
-    } catch {
-      return false;
-    }
-  }).map(({ edition }) => edition).join("|");
-}
-
-function setReviewed(edition: string, reviewed: boolean) {
-  try {
-    if (reviewed) localStorage.setItem(storagePrefix + edition, "1");
-    else localStorage.removeItem(storagePrefix + edition);
-    tabReviews.delete(edition);
-  } catch {
-    tabReviews.set(edition, reviewed);
-  }
-  window.dispatchEvent(new Event(reviewEvent));
-}
-
-function useReviews(records: ReviewRecord[]) {
-  const snapshot = useSyncExternalStore(subscribe, () => readReviews(records), () => null);
-  return snapshot?.split("|") ?? [];
-}
 
 function formatRecordDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", {

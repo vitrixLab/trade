@@ -60,10 +60,14 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
 test("private deep links require a session and public responses omit private briefs", async ({ request }) => {
   const home = await request.get("/");
   expect(await home.text()).not.toContain("Verify the portfolio snapshot");
-  for (const path of ["/account", "/dashboard", "/approvals"]) {
+  for (const [path, destination] of [
+    ["/account", "/login"],
+    ["/dashboard", "/login?next=%2Fdashboard"],
+    ["/approvals", "/login?next=%2Fapprovals"],
+  ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
-    expect(response.headers().location).toMatch(/^\/login(?:\?|$)/);
+    expect(response.headers().location).toBe(destination);
     expect(await response.text()).not.toContain("Verify the portfolio snapshot");
   }
   expect((await request.get("/research")).status()).toBe(200);
