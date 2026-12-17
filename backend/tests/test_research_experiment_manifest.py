@@ -4,8 +4,9 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
-from jsonschema import Draft202012Validator, FormatChecker
-from referencing import Registry, Resource
+from jsonschema import Draft202012Validator
+
+from app.research_manifest import build_research_manifest_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,10 +21,7 @@ class ResearchExperimentManifestTests(unittest.TestCase):
     def setUpClass(cls):
         cls.schema = load_json("schemas/research-experiment.schema.json")
         common = load_json("schemas/common.schema.json")
-        registry = Registry().with_resource(common["$id"], Resource.from_contents(common))
-        cls.validator = Draft202012Validator(
-            cls.schema, registry=registry, format_checker=FormatChecker()
-        )
+        cls.validator = build_research_manifest_validator(cls.schema, common)
         cls.sample = load_json("examples/research-experiment.sample.json")
 
     def test_schema_and_sample_validate(self):
@@ -97,6 +95,18 @@ class ResearchExperimentManifestTests(unittest.TestCase):
             availability_cutoff="2026-12-04T01:06:00Z",
             retrieved_at="2026-12-11T02:00:00Z",
         )
+        self.validator.validate(manifest)
+
+    def test_timestamps_accept_lowercase_rfc3339_separators(self):
+        manifest = deepcopy(self.sample)
+        dataset = manifest["datasets"][0]
+        dataset["retrieved_at"] = "2026-12-11t02:00:00z"
+        dataset["observation_window"] = {
+            "start": "2026-12-04t01:00:00z",
+            "end": "2026-12-04t01:04:00z",
+        }
+        dataset["event_time_cutoff"] = "2026-12-04t01:04:00z"
+        dataset["availability_cutoff"] = "2026-12-04t01:04:00z"
         self.validator.validate(manifest)
 
     def test_fold_requires_timestamp_boundaries(self):
