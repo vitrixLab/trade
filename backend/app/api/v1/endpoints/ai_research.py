@@ -117,6 +117,7 @@ def generate_signal(
             human_review_required=True,
             generated_at=now,
             strategy_family=request.strategy_family,
+            cost_model_version=DEFAULT_COST_MODEL.version,
         )
         save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
         return signal
@@ -185,6 +186,7 @@ def generate_signal(
         human_review_required=True,
         generated_at=now,
         strategy_family=signal_obj.strategy_family,
+        cost_model_version=signal_obj.cost_model.version,
     )
     save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
     return signal
