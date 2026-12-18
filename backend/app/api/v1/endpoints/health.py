@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 router = APIRouter()
 
 
-@router.get("/health", summary="Health check")
+@router.get("/health", summary="Health check", openapi_extra={"x-authorization": "Public"})
 async def health(request: Request):
     return {
         "status": "ok",

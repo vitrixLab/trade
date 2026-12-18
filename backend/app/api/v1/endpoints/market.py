@@ -8,7 +8,7 @@ from app.market_data import read_snapshot
 router = APIRouter()
 
 
-@router.get("/market/collection")
+@router.get("/market/collection", openapi_extra={"x-authorization": "Public"})
 def market_collection(response: Response):
     headers = {"Cache-Control": "no-store"}
     try:

@@ -10,26 +10,36 @@ from app.worker import celery_app
 
 @celery_app.task(bind=True, name="ai.generate_research_memo")
 def generate_research_memo_task(self, instrument_id: str, research_question: str):
-    """Background task: generate an AI research memo."""
-    # TODO: integrate LangChain LLM call
+    """Background task: generate an AI research memo.
+
+    Not implemented: returns an explicit not-implemented status rather than
+    plausible-looking placeholder output. Integrate an LLM provider before
+    marking this task as available.
+    """
     return {
         "task_id": self.request.id,
         "instrument_id": instrument_id,
-        "status": "completed",
-        "memo": "Placeholder research memo",
+        "status": "not_implemented",
+        "memo": None,
+        "error": "ai.generate_research_memo is not implemented; no LLM provider integrated",
     }
 
 
 @celery_app.task(bind=True, name="ai.generate_signal")
 def generate_signal_task(self, instrument_id: str, strategy_family: str):
-    """Background task: generate an AI-assisted signal."""
-    # TODO: integrate C++ engine bridge + LLM
+    """Background task: generate an AI-assisted signal.
+
+    Not implemented: returns an explicit not-implemented status rather than
+    plausible-looking placeholder output. Integrate the C++ engine bridge +
+    LLM before marking this task as available.
+    """
     return {
         "task_id": self.request.id,
         "instrument_id": instrument_id,
         "strategy_family": strategy_family,
-        "status": "completed",
-        "signal": "HOLD",
+        "status": "not_implemented",
+        "signal": None,
+        "error": "ai.generate_signal is not implemented; no C++ engine bridge / LLM integrated",
     }
 
 

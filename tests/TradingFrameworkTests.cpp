@@ -13,6 +13,7 @@
 #include <ctime>
 #include <optional>
 #include <string>
+#include <limits>
 
 // ---------------------------------------------------------------------------
 // Helper: build a UTC time_point from a known date/hour/minute
@@ -21,16 +22,8 @@
 namespace {
 
 std::chrono::system_clock::time_point makeUTC(int hour, int minute = 0) {
-    std::tm tm{};
-    tm.tm_year = 126; // 2026
-    tm.tm_mon  = 0;   // January
-    tm.tm_mday = 5;
-    tm.tm_hour = hour;
-    tm.tm_min  = minute;
-    tm.tm_sec  = 0;
-    tm.tm_isdst = 0;
-    std::time_t t = timegm(&tm);
-    return std::chrono::system_clock::from_time_t(t);
+    const auto date = std::chrono::sys_days{std::chrono::year{2026}/1/5};
+    return date + std::chrono::hours{hour} + std::chrono::minutes{minute};
 }
 
 } // namespace
@@ -296,9 +289,11 @@ namespace {
 class MockAIClient : public trading::ai_filter::IAIClient {
 public:
     trading::ai_filter::RegimeOutput fixedOutput;
+    int calls{0};
 
     std::optional<trading::ai_filter::RegimeOutput> getMarketRegime(
         const std::string&, double, double, const std::string&) override {
+        ++calls;
         return fixedOutput;
     }
 };
@@ -429,4 +424,27 @@ TEST_F(StrategyEngineTest, GC_SignalUsesDifferentStopDistanceThanMNQ) {
     EXPECT_NE(mnqStopDist, gcStopDist)
         << "GC stop distance (" << gcStopDist
         << ") should differ from MNQ stop distance (" << mnqStopDist << ")";
+}
+
+TEST_F(StrategyEngineTest, InvalidVWAPIsRejectedBeforeAnyAIRequest) {
+    trading::config::AssetSpec spec = trading::config::specFor(registry, "MNQ");
+    trading::strategy::Engine engine(spec, mockAI, mgr);
+    const double invalid[] = {0.0, -1.0, std::numeric_limits<double>::quiet_NaN(),
+                              std::numeric_limits<double>::infinity()};
+    for (double vwap : invalid) {
+        auto data = longBiasData;
+        data.vwap = vwap;
+        std::string reason;
+        EXPECT_FALSE(engine.evaluate(data, &reason).has_value());
+        EXPECT_EQ(mockAI.calls, 0);
+    }
+}
+
+TEST_F(StrategyEngineTest, ValidSessionVWAPReachesAIAndCanProduceSignal) {
+    trading::config::AssetSpec spec = trading::config::specFor(registry, "MNQ");
+    trading::strategy::Engine engine(spec, mockAI, mgr);
+    auto signal = engine.evaluate(longBiasData);
+    ASSERT_TRUE(signal.has_value());
+    EXPECT_EQ(signal->side, trading::strategy::SignalSide::Long);
+    EXPECT_EQ(mockAI.calls, 1);
 }

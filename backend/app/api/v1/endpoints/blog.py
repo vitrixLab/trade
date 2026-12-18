@@ -13,7 +13,7 @@ posts = blog_submissions.c
 approved = posts.status == "published"
 
 
-@router.get("")
+@router.get("", openapi_extra={"x-authorization": "Public; published submissions only"})
 def published_posts(page: int = Query(1, ge=1, le=1000000), db: Session = Depends(get_db)):
     size = 3
     total = db.scalar(select(func.count(posts.submission_id)).where(approved))
@@ -27,7 +27,7 @@ def published_posts(page: int = Query(1, ge=1, le=1000000), db: Session = Depend
     return {"entries": rows, "current": current, "pages": pages}
 
 
-@router.get("/{submission_id}")
+@router.get("/{submission_id}", openapi_extra={"x-authorization": "Public; published submissions only"})
 def published_post(submission_id: UUID, db: Session = Depends(get_db)):
     post = db.execute(select(posts.title, posts.body)
                       .where(approved, posts.submission_id == str(submission_id))).mappings().one_or_none()

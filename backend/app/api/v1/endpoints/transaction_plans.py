@@ -25,6 +25,7 @@ router = APIRouter()
     response_model=TransactionPlanResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Submit a transaction plan for human review",
+    openapi_extra={"x-authorization": "Bearer JWT with researcher, admin, or legacy dev-user role; anonymous local researcher access is development-only and loopback-restricted"},
 )
 def submit_transaction_plan(
     plan: TransactionPlanCreate,

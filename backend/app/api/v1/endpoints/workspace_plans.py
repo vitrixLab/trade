@@ -330,6 +330,7 @@ def _validate_editions(db: Session, workspace_id: str, edition_ids: List[str]) -
     response_model=InvitationResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Invite a reviewer (or member) to a workspace",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace owner membership; frontend Origin required"},
 )
 def invite_member(
     workspace_id: str,
@@ -371,6 +372,7 @@ def invite_member(
     "/workspaces/{workspace_id}/invitations/{token}/accept",
     response_model=MembershipResponse,
     summary="Consume an invitation and gain workspace membership",
+    openapi_extra={"x-authorization": "Authenticated session, matching invited email, and valid unused workspace invitation; frontend Origin required"},
 )
 def accept_invitation(
     workspace_id: str,
@@ -441,6 +443,7 @@ def accept_invitation(
     "/workspaces/{workspace_id}/plans",
     response_model=QueuePage,
     summary="List plans for a workspace, optionally filtered by status",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace membership"},
 )
 def list_plans(
     workspace_id: str,
@@ -591,6 +594,7 @@ def list_plans(
     response_model=PlanResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Submit a plan with dated evidence (idempotent)",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace owner or analyst membership; frontend Origin required"},
 )
 def submit_plan(
     workspace_id: str,
@@ -694,6 +698,7 @@ def submit_plan(
     "/workspaces/{workspace_id}/plans/{plan_id}",
     response_model=PlanDetail,
     summary="Inspect a plan and its decision, if any",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace membership"},
 )
 def get_plan(
     workspace_id: str,
@@ -771,6 +776,7 @@ def get_plan(
     "/workspaces/{workspace_id}/plans/{plan_id}/decisions",
     response_model=DecisionResponse,
     summary="Record a reviewer decision (reviewer must differ from submitter)",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace reviewer membership; reviewer must differ from submitter; frontend Origin required"},
 )
 def decide_plan(
     workspace_id: str,
@@ -896,6 +902,7 @@ def decide_plan(
     response_model=EvidenceResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create an immutable evidence edition in a workspace",
+    openapi_extra={"x-authorization": "Authenticated session and active workspace owner or analyst membership; frontend Origin required"},
 )
 def create_evidence(
     workspace_id: str,

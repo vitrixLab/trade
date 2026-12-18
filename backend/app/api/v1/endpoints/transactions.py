@@ -46,7 +46,7 @@ _transaction_store["TXN-20261119-001"] = {
 }
 
 
-@router.get("/transactions", summary="Retrieve transaction ledger records")
+@router.get("/transactions", summary="Retrieve transaction ledger records", openapi_extra={"x-authorization": "Bearer JWT with researcher, admin, or legacy dev-user role; anonymous local researcher access is development-only and loopback-restricted"})
 async def get_transactions(
     from_date: Optional[datetime] = Query(None, alias="from"),
     to_date: Optional[datetime] = Query(None, alias="to"),
