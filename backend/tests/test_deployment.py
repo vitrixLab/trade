@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, insert, select, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings, settings
 from app.core.security import require_researcher
@@ -77,7 +78,8 @@ class DeploymentTests(unittest.TestCase):
 
     def _legacy_database(self, tmp):
         """A PR #13-style database: old plan columns and no plan constraints."""
-        engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"))
+        # Release Windows file handles before TemporaryDirectory exits.
+        engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"), poolclass=NullPool)
         self.addCleanup(engine.dispose)
         with engine.begin() as conn:
             conn.execute(text(
