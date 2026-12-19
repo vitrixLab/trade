@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, insert, select, text
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.openrouter import Completion
 from app.core.config import Settings, settings
 from app.core.security import require_researcher
 from app.db.accounts import metadata as accounts_metadata, members, users, workspaces
@@ -393,7 +394,11 @@ class DeploymentTests(unittest.TestCase):
 
             with patch.dict(app.dependency_overrides, {
                 get_db: database, require_researcher: lambda: {"sub": "reviewer"},
-            }), TestClient(app) as client:
+            }), patch("app.ai.openrouter.complete_chat", return_value=Completion(
+                content='{"response": "ok", "sources": []}',
+                model="test/model",
+                usage={},
+            )), TestClient(app) as client:
                 plan = dict(instrument_id="TEST", side="BUY", quantity=1, price="1.00",
                             timestamp="2026-12-01T00:00:00Z", thesis="test", evidence="fixture",
                             human_approval=True)

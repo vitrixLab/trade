@@ -1,5 +1,7 @@
 """Schemas for AI research endpoints."""
 
+import json
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 from typing import Optional, List, Dict, Any, Literal
 from datetime import datetime
@@ -16,9 +18,9 @@ from app.strategies.cost_model import (
 
 
 class ResearchMemoRequest(BaseModel):
-    instrument_id: str = Field(..., description="Instrument identifier")
-    market_context: str = Field(..., description="Current market observations")
-    research_question: str = Field(..., description="Question to investigate")
+    instrument_id: str = Field(..., min_length=1, max_length=64, description="Instrument identifier")
+    market_context: str = Field(..., min_length=1, max_length=8000, description="Current market observations")
+    research_question: str = Field(..., min_length=1, max_length=2000, description="Question to investigate")
     evidence_classification: str = Field(
         default="HYPOTHESIS",
         pattern="^(FACT|ESTIMATE|HYPOTHESIS|MODEL_OUTPUT|UNKNOWN)$",
@@ -42,6 +44,7 @@ class ResearchMemoResponse(BaseModel):
     model_used: str
     research_only: bool = True
     not_financial_advice: bool = True
+    human_review_required: bool = True
 
 
 class SignalRequest(BaseModel):
@@ -164,8 +167,17 @@ class SignalResponse(BaseModel):
 
 
 class SummarizeRequest(BaseModel):
-    texts: List[str] = Field(..., min_length=1, description="Texts to summarize")
-    topic: str = Field(..., description="Topic area for classification")
+    texts: List[str] = Field(..., min_length=1, max_length=10, description="Texts to summarize")
+    topic: str = Field(..., min_length=1, max_length=300, description="Topic area for classification")
+
+    @field_validator("texts")
+    @classmethod
+    def bound_texts(cls, texts):
+        if any(not text.strip() or len(text) > 8000 for text in texts):
+            raise ValueError("Each text must be non-empty and at most 8000 characters")
+        if sum(len(text) for text in texts) > 16000:
+            raise ValueError("Total text length must be at most 16000 characters")
+        return texts
 
 
 class SummarizeResponse(BaseModel):
@@ -174,16 +186,32 @@ class SummarizeResponse(BaseModel):
     key_points: List[str]
     evidence_classification: str
     generated_at: datetime
+    model_used: str
+    research_only: bool = True
+    not_financial_advice: bool = True
+    human_review_required: bool = True
 
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1)
-    conversation_id: Optional[str] = None
+    message: str = Field(..., min_length=1, max_length=8000)
+    conversation_id: Optional[str] = Field(default=None, max_length=128)
     context: Optional[dict] = None
+
+    @model_validator(mode="after")
+    def bound_context(self):
+        if self.conversation_id is not None and not self.conversation_id.strip():
+            raise ValueError("conversation_id must not be blank")
+        if self.context is not None and len(json.dumps(self.context, ensure_ascii=True)) > 16000:
+            raise ValueError("context must be at most 16000 serialized characters")
+        return self
 
 
 class ChatResponse(BaseModel):
     response: str
     conversation_id: str
     evidence_classification: str
-    sources: List[str] = []
+    sources: List[str] = Field(default_factory=list)
+    model_used: str
+    research_only: bool = True
+    not_financial_advice: bool = True
+    human_review_required: bool = True

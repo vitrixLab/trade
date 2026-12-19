@@ -7,11 +7,18 @@ const config = {
     "/api/news-photo/**/*": ["./.news-photo-key"],
   },
   async rewrites() {
-    const { backendOrigin } = await import("./lib/backend-origin.mjs");
+    const { backendOrigin, aiBackendOrigin } = await import("./lib/backend-origin.mjs");
     const { origin } = backendOrigin();
-    return { beforeFiles: [
-      { source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" },
-    ], afterFiles: [], fallback: [] };
+    const aiOrigin = aiBackendOrigin();
+    const beforeFiles = [];
+    if (aiOrigin !== origin) {
+      beforeFiles.push({
+        source: "/api/v1/ai/:path*",
+        destination: aiOrigin + "/api/v1/ai/:path*",
+      });
+    }
+    beforeFiles.push({ source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" });
+    return { beforeFiles, afterFiles: [], fallback: [] };
   },
 };
 

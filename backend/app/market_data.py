@@ -25,8 +25,12 @@ from .precise_time import parse_instant
 FEEDS = {
     "XAUUSD": ("Gold API", "USD per troy ounce", "spot", "https://api.gold-api.com/price/XAU"),
     "EURUSD": ("ECB via Frankfurter", "USD per EUR", "daily reference", "https://api.frankfurter.dev/v2/providers/ecb/rate/EUR/USD"),
-    "BTCUSD": ("Binance.US", "USD per BTC", "last trade", "https://api.binance.us/api/v3/trades?symbol=BTCUSD&limit=1"),
-    "ETHUSD": ("Binance.US", "USD per ETH", "last trade", "https://api.binance.us/api/v3/trades?symbol=ETHUSD&limit=1"),
+    **{
+        f"{base}USD": ("Binance.US", f"USD per {base}", "last trade",
+                       f"https://api.binance.us/api/v3/trades?symbol={base}USD&limit=1")
+        for base in ("BTC", "ETH", "SOL", "XRP", "DOGE", "ADA", "BNB", "BCH",
+                     "LTC", "LINK", "AVAX", "DOT", "XLM", "HBAR")
+    },
 }
 DEFAULT_DIR = Path(__file__).resolve().parents[2] / "data" / "market"
 
@@ -339,6 +343,28 @@ def read_snapshot(directory):
     return snapshot
 
 
+def minute_baseline(db, symbol, last):
+    """Find the saved price closest to one minute ago, allowing for polling jitter."""
+    if not last or last["status"] not in ("saved", "unchanged"):
+        return None
+    target = datetime.fromisoformat(last["retrievedAt"].replace("Z", "+00:00")) - timedelta(minutes=1)
+    sample = db.execute("""
+        SELECT retrieved_at FROM retrievals
+        WHERE symbol = ? AND rtrim(retrieved_at, 'Z') BETWEEN rtrim(?, 'Z') AND rtrim(?, 'Z')
+          AND status IN ('saved', 'unchanged')
+        ORDER BY ABS(julianday(retrieved_at) - julianday(?)), id DESC LIMIT 1
+    """, (symbol, utc(target - timedelta(seconds=15)), utc(target + timedelta(seconds=15)), utc(target))).fetchone()
+    if not sample:
+        return None
+    # Repeated trades share an observation. Reconstruct the latest known value at that poll.
+    previous = db.execute("""
+        SELECT o.value FROM observations o JOIN retrievals r ON o.retrieval_id = r.id
+        WHERE o.symbol = ? AND rtrim(r.retrieved_at, 'Z') <= rtrim(?, 'Z')
+        ORDER BY rtrim(o.observed_at, 'Z') DESC, rtrim(r.retrieved_at, 'Z') DESC, r.id DESC LIMIT 1
+    """, (symbol, sample["retrieved_at"])).fetchone()
+    return previous["value"] if previous else None
+
+
 def publish_latest(db, directory):
     # Serialize publishers. A slow collector cannot overwrite a newer committed observation.
     with db:
@@ -350,7 +376,9 @@ def publish_latest(db, directory):
                 ORDER BY rtrim(retrieved_at, 'Z') DESC, id DESC LIMIT 1
             """, (symbol,)).fetchone()
             values = history(db, symbol, 1)
+            baseline = minute_baseline(db, symbol, last)
             rows.append(dict(symbol=symbol, provider=provider, unit=unit, kind=kind, url=url,
+                             **({"minuteBaseline": baseline} if baseline else {}),
                              lastAttempt=dict(last) if last else None, observation=next(iter(values), None)))
         output = tempfile.NamedTemporaryFile(mode="w", dir=directory, delete=False)
         temp_path = Path(output.name)
@@ -397,7 +425,7 @@ def collect(symbols=tuple(FEEDS), directory=None):
     if not symbols or any(symbol not in FEEDS for symbol in symbols):
         raise ValueError("Choose a supported symbol: " + ", ".join(FEEDS))
     directory = Path(directory or os.getenv("MARKET_DATA_DIR") or DEFAULT_DIR)
-    with ThreadPoolExecutor(max_workers=len(symbols)) as pool:
+    with ThreadPoolExecutor(max_workers=min(6, len(symbols))) as pool:
         batch = list(pool.map(retrieve, symbols))
     report = []
     with closing(connect(directory)) as db:
