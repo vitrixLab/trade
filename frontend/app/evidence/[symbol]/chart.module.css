@@ -1,0 +1,47 @@
+.panel { min-width:0; overflow:hidden; }
+.controls, .legend, .values, .controls div, .panel button {
+  display:flex; align-items:center; flex-wrap:wrap;
+}
+.controls, .legend, .values { justify-content:space-between; gap:6px 12px; }
+.controls { padding-bottom:10px; border-bottom:1px solid var(--line); }
+.controls div { gap:3px; }
+.panel button { justify-content:center; min-width:40px; min-height:44px; padding:0 8px; gap:5px; border-radius:9px; font-size:13px; font-weight:600; }
+.panel button:hover { background:#edf5ef; }
+.panel button[aria-pressed=true] { background:#234833; color:white; }
+.legend, .note { color:#52605c; font-size:12px; }
+.legend { margin:12px 0; }
+.values { margin:12px 0 16px; font-variant-numeric:tabular-nums; }
+.values dt { text-transform:uppercase; letter-spacing:.05em; font-size:10px; color:#52605c; }
+.values dd { font-size:13px; font-weight:600; overflow-wrap:anywhere; }
+.plot { height:clamp(300px,43vh,440px); width:100%; }
+.warning { background:#fff6df; padding:10px; margin-top:10px; }
+.panel a { text-decoration:underline; text-underline-offset:3px; }
+.panel iframe { width:100%; height:490px; border:0; margin:12px 0; }
+.tools { display:flex; flex-wrap:wrap; justify-content:space-between; margin:8px 0; }
+.tools button { color:#234833; text-decoration:underline; text-underline-offset:3px; }
+.table { max-height:440px; overflow:auto; margin:12px 0; }
+.table table { width:100%; font-size:13px; font-variant-numeric:tabular-nums; text-align:right; }
+.table caption { text-align:left; padding-bottom:12px; }
+.table :is(th,td) { white-space:nowrap; padding:10px 8px; border-bottom:1px solid var(--line); }
+.table thead th { position:sticky; top:0; background:#edf5ef; }
+.table tbody th { text-align:left; font-weight:500; }
+.comparison { background:white; border:1px solid var(--line); border-radius:10px; }
+.comparison caption { padding:8px; }
+.panel :focus-visible { outline:3px solid var(--green); outline-offset:2px; }
+@media(max-width:500px) {
+  .panel button { min-width:36px; padding:0 6px; }
+  .values { justify-content:flex-start; }
+  .comparison :is(th,td) { padding-inline:4px; }
+  .comparison tbody th { width:7em; min-width:7em; white-space:normal; }
+}
+
+.panel { overflow-wrap:anywhere; }
+.panel select { max-width:100%; }
+@media (forced-colors: active) {
+  .panel button, .panel summary { border:1px solid ButtonText; }
+  .panel button[aria-pressed=true] { outline:2px solid Highlight; text-decoration:underline; }
+  .panel :focus-visible { outline:3px solid Highlight; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel * { transition:none; animation:none; scroll-behavior:auto; }
+}

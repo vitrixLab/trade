@@ -1,54 +1,15 @@
 "use client";
 
+import { SourceLink } from "@/app/source-link";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText } from "lucide-react";
+import { setReviewed, useReviewMarker, useReviews } from "@/lib/review-markers";
 import type { ReviewRecord } from "@/lib/review-records";
 import { demoPlans } from "@/lib/demo-plans";
+import { NewsFeed } from "./news-feed";
 import { SpotPrices } from "./spot-prices";
 import { MarketCollection } from "./market-collection";
 import { EvidenceCard } from "./workspace/evidence";
-
-// Each dated edition has its own key, so new evidence reopens a review.
-const storagePrefix = "trade-analysis:reviewed:";
-const tabReviews = new Map<string, boolean>();
-const reviewEvent = "trade-analysis-review";
-
-function subscribe(listener: () => void) {
-  window.addEventListener("storage", listener);
-  window.addEventListener(reviewEvent, listener);
-  return () => {
-    window.removeEventListener("storage", listener);
-    window.removeEventListener(reviewEvent, listener);
-  };
-}
-
-function readReviews(records: ReviewRecord[]) {
-  return records.filter(({ edition }) => {
-    if (tabReviews.has(edition)) return tabReviews.get(edition);
-    try {
-      return localStorage.getItem(storagePrefix + edition) === "1";
-    } catch {
-      return false;
-    }
-  }).map(({ edition }) => edition).join("|");
-}
-
-function setReviewed(edition: string, reviewed: boolean) {
-  try {
-    if (reviewed) localStorage.setItem(storagePrefix + edition, "1");
-    else localStorage.removeItem(storagePrefix + edition);
-    tabReviews.delete(edition);
-  } catch {
-    tabReviews.set(edition, reviewed);
-  }
-  window.dispatchEvent(new Event(reviewEvent));
-}
-
-function useReviews(records: ReviewRecord[]) {
-  const snapshot = useSyncExternalStore(subscribe, () => readReviews(records), () => null);
-  return snapshot?.split("|") ?? [];
-}
 
 function formatRecordDate(date: string) {
   return new Intl.DateTimeFormat("en-GB", {
@@ -74,9 +35,9 @@ function EvidenceNote({ record }: { record: ReviewRecord }) {
             <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
           ))}
         </dl>
-        <a className="source-link" href={record.source.href}>
+        <SourceLink className="source-link" href={record.source.href}>
           {record.source.name} <ArrowUpRight size={15} aria-hidden="true" />
-        </a>
+        </SourceLink>
       </div>
     </aside>
   );
@@ -99,16 +60,20 @@ export function ReviewHome({ records }: { records: ReviewRecord[] }) {
             <div className="eyebrow"><span className="short-rule" /> Team workspace demo</div>
             <h1 id="workspace-title">Research <em>workspace</em></h1>
             <p className="intro">Follow a sample plan from dated evidence to a reviewer’s decision.</p>
-            <div className="entry-actions">
+            <nav className="entry-actions page-shortcuts" aria-label="Quick links">
               <Link href="/workspace?status=pending" className="primary-action">
                 Open review queue <ArrowRight size={17} aria-hidden="true" />
               </Link>
               <a href="#spot-heading" className="quiet-link">Market prices</a>
-            </div>
+              <a href="#list-title" className="quiet-link">Review list</a>
+              <Link href="/market/collection" className="quiet-link">Collection data</Link>
+              <Link href="/api-tester" className="quiet-link">API tester</Link>
+            </nav>
           </div>
           <EvidenceCard evidence={demoPlans[0].evidence} />
         </section>
         <SpotPrices />
+        <NewsFeed limit={3} />
         <section className="brief" aria-labelledby="brief-title">
           <div className="brief-copy">
             <div className="eyebrow"><span className="short-rule" /> Research brief</div>
@@ -130,7 +95,7 @@ export function ReviewHome({ records }: { records: ReviewRecord[] }) {
         </section>
         <section className="record-list" aria-labelledby="list-title">
           <div className="list-heading">
-            <h2 id="list-title">Review list</h2>
+            <h2 id="list-title" tabIndex={-1}>Review list</h2>
             <span>{remaining.length} to review</span>
           </div>
           <ul>
@@ -157,25 +122,31 @@ export function ReviewHome({ records }: { records: ReviewRecord[] }) {
 }
 
 export function ReviewDetail({ record }: { record: ReviewRecord }) {
-  const reviewed = useReviews([record]).includes(record.edition);
+  const marker = useReviewMarker(record.edition);
+  const reviewed = marker?.reviewed ?? false;
   return (
     <>
-      <main className="frame detail-page" id="main">
+      <main className="feed-layout detail-page" id="main">
+        <div className="feed-rail">
         <Link className="back-link" href="/"><ArrowLeft size={15} aria-hidden="true" /> Back to overview</Link>
-        <article className="brief detail" aria-labelledby="detail-title">
           <div className="brief-copy">
             <div className="eyebrow">{record.section}<span aria-hidden="true">/</span><RecordDate record={record} /></div>
             <h1 id="detail-title">{record.title}</h1>
+          </div></div>
+          <article className="feed-stream" aria-labelledby="detail-title">
+          <div className="feed-card">
             <p className="intro">{record.summary}</p>
             <p className="next-step">{record.nextStep}</p>
             {record.path === "/approvals" && (
               <p className="team-queue-link"><Link href="/workspace?status=pending">Open the team review demo <ArrowRight size={15} aria-hidden="true" /></Link></p>
             )}
-            <button type="button" className="primary-action" aria-pressed={reviewed}
+            <button type="button" className="primary-action" disabled={!marker} aria-pressed={reviewed} aria-describedby="review-scope"
               onClick={() => setReviewed(record.edition, !reviewed)}>
               <Check size={16} aria-hidden="true" /> {reviewed ? "Reviewed" : "Mark as reviewed"}
             </button>
-            <p className="storage-note">Review status is personal to this browser.</p>
+            <p id="review-scope" className="storage-note" role="status">
+              {marker?.temporary ? "Storage unavailable. Review status lasts only in this tab." : "Review status is personal to this browser."}
+            </p>
           </div>
           <EvidenceNote record={record} />
         </article>

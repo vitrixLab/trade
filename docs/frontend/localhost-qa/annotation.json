@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.2.2",
+  "id": "FE-LOCALHOST-RENDER-001",
+  "namespace": "vitrixLab.trade.frontend",
+  "title": "Local gold and portfolio renders",
+  "description": "The desktop gold capture labels a paper replay. The mobile sample portfolio shows unknown market value. Scope is limited to the two captured views.",
+  "type": "observation",
+  "lifecycle_status": "DRAFT",
+  "claim_status": "VERIFIED",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/commit/894344c4fe89cf528bc160cc013fd0543801d163",
+    "persistence_class": "P2",
+    "authority": "ORIGINATING",
+    "revision": "894344c4fe89cf528bc160cc013fd0543801d163"
+  },
+  "revision": "894344c4fe89cf528bc160cc013fd0543801d163",
+  "conformance_level": "L1",
+  "updated_at": "2026-12-17T10:23:47+08:00",
+  "evidence": [
+    {
+      "evidence_id": "FE-RENDER-GOLD",
+      "reference": "https://github.com/vitrixLab/trade/blob/a7180748e6d0cc244b30ab7b018327365304cd1c/docs/frontend/localhost-qa/gold.png",
+      "persistence_class": "P2",
+      "verification_status": "VERIFIED",
+      "artifact_ref": "FE-LOCALHOST-RENDER-001",
+      "applicable_revision": "894344c4fe89cf528bc160cc013fd0543801d163"
+    },
+    {
+      "evidence_id": "FE-RENDER-PORTFOLIO",
+      "reference": "https://github.com/vitrixLab/trade/blob/a7180748e6d0cc244b30ab7b018327365304cd1c/docs/frontend/localhost-qa/portfolio.png",
+      "persistence_class": "P2",
+      "verification_status": "VERIFIED",
+      "artifact_ref": "FE-LOCALHOST-RENDER-001",
+      "applicable_revision": "894344c4fe89cf528bc160cc013fd0543801d163"
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 **Record date:** <YYYY-MM-DD> (<Timezone>)  
 **Recorded at:** <YYYY-MM-DD> <HH:MM> <Timezone> (UTC±HH:MM)  
 **Instrument label:** <SYMBOL> (issuer, ticker and venue still require authoritative verification)  
-**Currency:** <CCY>  
+**Currency:** USD
 **Evidence status:** USER_REPORTED — transcribed from user-supplied records; not independently broker-verified.
 
 ## 1. Executed transactions

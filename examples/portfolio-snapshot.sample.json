@@ -1,15 +1,15 @@
 {
   "schema_version": "1.0.0",
-  "snapshot_id": "USER_REPORTED_2026-11-19",
-  "as_of": "2026-11-19T15:30:00+08:00",
-  "base_currency": "PHP",
-  "cash_balance": "500000.00",
+  "snapshot_id": "USD_DEMO_2026-11-19",
+  "as_of": "2026-11-19T15:30:00-05:00",
+  "base_currency": "USD",
+  "cash_balance": "15000.00",
   "positions": [
     {
-      "instrument_id": "INSTR-PSE-MER-001",
-      "symbol": "MER",
-      "quantity": "1000",
-      "average_cost": "310.00",
+      "instrument_id": "INSTR-US-DEMO-001",
+      "symbol": "DEMO",
+      "quantity": "100",
+      "average_cost": "100.00",
       "market_price": null,
       "market_value": null,
       "unrealized_pnl": null,

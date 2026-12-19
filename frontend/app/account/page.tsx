@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Your account — Trade Analysis" };
 
 export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const access = await requirePage("/account");
-  return <><SiteHeader current="/account" access={access} /><main id="main" className="frame account-page">
+  return <><SiteHeader current="/account" access={access} /><main id="main" className="feed-layout account-page">
     <AccountPanel page="account" next={returnPath((await searchParams).next)} />
   </main></>;
 }

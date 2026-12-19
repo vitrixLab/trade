@@ -1,0 +1,137 @@
+[
+  {
+    "name": "United Arab Emirates",
+    "cap": 1111437180000.0,
+    "traded": 150644580000.0
+  },
+  {
+    "name": "Australia",
+    "cap": 2047916560000.0,
+    "traded": 1100700740000.0
+  },
+  {
+    "name": "Austria",
+    "cap": 211144670000.0,
+    "traded": 39121020000.0
+  },
+  {
+    "name": "Brazil",
+    "cap": 871436530000.0,
+    "traded": 1033084700000.0
+  },
+  {
+    "name": "Canada",
+    "cap": 4621231170000.0,
+    "traded": 2922641690000.0
+  },
+  {
+    "name": "Switzerland",
+    "cap": 2514307680000.0,
+    "traded": 893443000000.0
+  },
+  {
+    "name": "China",
+    "cap": 15508858500000.0,
+    "traded": 59216688770000.0
+  },
+  {
+    "name": "Germany",
+    "cap": 2898631590000.0,
+    "traded": 1484874220000.0
+  },
+  {
+    "name": "Spain",
+    "cap": 1297626640000.0,
+    "traded": 469331610000.0
+  },
+  {
+    "name": "Hong Kong SAR, China",
+    "cap": 6089226700000.0,
+    "traded": 5864497780000.0
+  },
+  {
+    "name": "Indonesia",
+    "cap": 949586220000.0,
+    "traded": 215756990000.0
+  },
+  {
+    "name": "India",
+    "cap": 10559581760000.0,
+    "traded": 2874364660000.0
+  },
+  {
+    "name": "Israel",
+    "cap": null,
+    "traded": 164326350000.0
+  },
+  {
+    "name": "Japan",
+    "cap": 7610543670000.0,
+    "traded": 8335066100000.0
+  },
+  {
+    "name": "South Korea",
+    "cap": 2756667490000.0,
+    "traded": 3301665510000.0
+  },
+  {
+    "name": "Mexico",
+    "cap": 560407290000.0,
+    "traded": 127063150000.0
+  },
+  {
+    "name": "Malaysia",
+    "cap": 487447470000.0,
+    "traded": 141325580000.0
+  },
+  {
+    "name": "New Zealand",
+    "cap": 103168870000.0,
+    "traded": 13145610000.0
+  },
+  {
+    "name": "Philippines",
+    "cap": 232064910000.0,
+    "traded": 24590980000.0
+  },
+  {
+    "name": "Poland",
+    "cap": 316497720000.0,
+    "traded": 121800930000.0
+  },
+  {
+    "name": "Saudi Arabia",
+    "cap": 2358620270000.0,
+    "traded": 333033850000.0
+  },
+  {
+    "name": "Singapore",
+    "cap": 824336190000.0,
+    "traded": null
+  },
+  {
+    "name": "Thailand",
+    "cap": 512379670000.0,
+    "traded": 290251370000.0
+  },
+  {
+    "name": "T\u00fcrkiye",
+    "cap": 404346250000.0,
+    "traded": 977096520000.0
+  },
+  {
+    "name": "United States",
+    "cap": 68937866210000.0,
+    "traded": 55465240170000.0
+  },
+  {
+    "name": "Vietnam",
+    "cap": 315999130000.0,
+    "traded": 226267940000.0
+  },
+  {
+    "name": "South Africa",
+    "cap": 1397929390000.0,
+    "traded": 284149590000.0
+  }
+]

@@ -1,0 +1,64 @@
+.menu button {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  min-height:44px;
+  color:var(--muted);
+  font-size:14px;
+  cursor:pointer;
+}
+.menu button:is(:hover,[aria-expanded=true],[data-active=true]) {color:var(--green);text-decoration:underline;text-underline-offset:8px}
+.menu button[aria-expanded=true] svg {transform:rotate(180deg)}
+.panel:not([hidden]) {
+  position:absolute;
+  top:100%;
+  right:0;
+  z-index:50;
+  width:min(100%,740px);
+  max-height:65dvh;
+  overflow:auto;
+  overscroll-behavior:contain;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:24px;
+  background:white;
+  padding:12px 20px 20px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:0 16px 42px #142e3826;
+}
+.panel a {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  color:var(--ink);
+  padding:10px 6px;
+  border-radius:8px;
+  white-space:normal;
+  line-height:1.35;
+  font-size:14px;
+  text-underline-offset:3px;
+}
+.panel a:hover {background:#f1f6f4;text-decoration:none}
+.panel a:hover strong {text-decoration:underline}
+.panel .category {padding:10px 6px;font-size:16px;font-weight:700;color:var(--green);border-bottom:1px solid var(--line);margin-bottom:6px}
+.panel a:has(>svg:first-child) {min-height:46px}
+.panel .heading {
+  justify-content:space-between;
+  font-size:18px;
+  font-weight:700;
+  color:var(--green);
+  border-bottom:1px solid var(--line);
+  border-radius:0;
+  margin-bottom:6px;
+}
+.panel img {width:clamp(64px,18vw,84px);height:68px;object-fit:cover;border-radius:8px;flex:none}
+.panel svg {flex:none}
+.panel a > span:last-of-type {min-width:0;flex:1}
+.panel small {display:block;color:var(--muted);margin-bottom:4px;font-size:12px}
+.panel strong {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.panel p {padding:12px 6px;font-size:14px}
+@media(max-width:760px) {
+  .panel:not([hidden]) {grid-template-columns:1fr;gap:8px;padding:8px 12px 12px}
+  .menu button {font-size:12px}
+}

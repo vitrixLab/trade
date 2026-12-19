@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">Trade news image unavailable</title>
+<desc id="desc">A calm placeholder for news stories while an image loads or when no image is available.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102B27"/><stop offset="1" stop-color="#1D4940"/></linearGradient>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#D9E7D9" stroke-opacity=".07" stroke-width="1"/></pattern>
+  <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F4F0E6" stop-opacity=".16"/><stop offset="1" stop-color="#F4F0E6" stop-opacity=".05"/></linearGradient>
+</defs>
+<rect width="1200" height="675" fill="url(#bg)"/><rect width="1200" height="675" fill="url(#grid)"/>
+<circle cx="1040" cy="110" r="230" fill="#A8BFA8" opacity=".06"/><circle cx="120" cy="610" r="270" fill="#A8BFA8" opacity=".05"/>
+<rect x="430" y="126" width="340" height="268" rx="28" fill="url(#panel)" stroke="#D9E7D9" stroke-opacity=".24" stroke-width="2"/>
+<rect x="480" y="176" width="240" height="168" rx="16" fill="none" stroke="#D9E7D9" stroke-opacity=".75" stroke-width="8"/>
+<circle cx="646" cy="222" r="18" fill="#D9E7D9" opacity=".8"/>
+<path d="M500 318l64-64 44 42 34-32 58 54" fill="none" stroke="#D9E7D9" stroke-opacity=".75" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M492 188l216 144" stroke="#D9E7D9" stroke-width="8" stroke-linecap="round" opacity=".9"/>
+<text x="600" y="470" text-anchor="middle" fill="#F4F0E6" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="700" letter-spacing="3">IMAGE UNAVAILABLE</text>
+<text x="600" y="518" text-anchor="middle" fill="#D9E7D9" font-family="Arial, Helvetica, sans-serif" font-size="22" opacity=".88">This story has no preview image</text>
+<text x="600" y="615" text-anchor="middle" fill="#D9E7D9" font-family="Arial, Helvetica, sans-serif" font-size="16" letter-spacing="4" opacity=".65">TRADE · FINANCE NEWS</text>
+</svg>

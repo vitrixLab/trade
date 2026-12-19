@@ -4,6 +4,7 @@ info:
   version: 1.0.0
   description: >
     Draft API contract for trading analysis intelligence and transaction provisioning.
+    All monetary inputs, quotes, portfolio values and fees are in USD.
     Read-only endpoints for market data, portfolio snapshots, events, research findings,
     transactions, orders, and positions. The transaction-plans endpoint submits plans
     for human review only; no autonomous order execution, modification, or cancellation.
@@ -152,7 +153,13 @@ paths:
                 required: [schema_version, data]
                 properties:
                   schema_version: { const: '1.0.0' }
-                  data: { type: array, items: { type: object } }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [base_currency]
+                      properties:
+                        base_currency: { type: string, const: USD }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/research/findings:
     get:
@@ -248,8 +255,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [instrument_id, side, quantity, price, user_approval]
+              additionalProperties: false
+              required: [instrument_id, side, quantity, price, timestamp, thesis, evidence, human_approval]
               properties:
+                currency: { type: string, const: USD, default: USD }
                 instrument_id: { type: string }
                 side: { enum: [BUY, SELL] }
                 quantity: { type: integer, format: int64 }
@@ -291,7 +300,7 @@ components:
         symbol: { type: string }
         issuer: { type: [string, 'null'] }
         venue: { type: [string, 'null'] }
-        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        currency: { type: string, const: USD }
         identity_status: { enum: [verified, pending_verification, rejected] }
     MarketBarPage:
       type: object
@@ -300,7 +309,12 @@ components:
         schema_version: { const: '1.0.0' }
         data:
           type: array
-          items: { type: object, description: Normalized market bar matching schemas/market-bar.schema.json }
+          items:
+            type: object
+            description: Normalized market bar matching schemas/market-bar.schema.json
+            required: [currency]
+            properties:
+              currency: { type: string, const: USD }
         pagination:
           type: object
           required: [next_cursor]
@@ -308,7 +322,7 @@ components:
             next_cursor: { type: [string, 'null'] }
     Transaction:
       type: object
-      required: [transaction_id, instrument_id, side, quantity, price, gross_amount, fees, net_cash_flow, status, recorded_at]
+      required: [transaction_id, instrument_id, side, quantity, price, gross_amount, fees, net_cash_flow, currency, status, recorded_at]
       properties:
         transaction_id: { type: string }
         instrument_id: { type: string }
@@ -318,16 +332,16 @@ components:
         price: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
         gross_amount: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
         fees: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
-        net_cash_flow: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
-        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        net_cash_flow: { type: string, pattern: '^-?[0-9]+(\.[0-9]+)?$' }
+        currency: { type: string, const: USD }
         status: { enum: [filled, partial, cancelled, expired] }
         evidence_status: { enum: [user_reported, verified, unverified] }
-        realized_pnl: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
+        realized_pnl: { type: [string, 'null'], pattern: '^-?[0-9]+(\.[0-9]+)?$' }
         recorded_at: { type: string, format: date-time }
-        source: { type: string }
+        source: { type: object }
     Order:
       type: object
-      required: [order_id, instrument_id, side, quantity, price, status, created_at]
+      required: [order_id, instrument_id, side, quantity, price, currency, status, created_at]
       properties:
         order_id: { type: string }
         instrument_id: { type: string }
@@ -337,13 +351,13 @@ components:
         price: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
         status: { enum: [pending, filled, partial, cancelled, expired] }
         filled_quantity: { type: integer, format: int64 }
-        average_fill_price: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
+        average_fill_price: { type: [string, 'null'], pattern: '^[0-9]+(\.[0-9]+)?$' }
         time_in_force: { enum: [DAY, GTC, IOC, FOK] }
-        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        currency: { type: string, const: USD }
         evidence_status: { enum: [user_reported, verified, unverified] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
-        source: { type: string }
+        source: { type: object }
     Position:
       type: object
       required: [instrument_id, shares_held, average_cost_per_share, currency]
@@ -352,7 +366,7 @@ components:
         symbol: { type: string }
         shares_held: { type: integer, format: int64 }
         average_cost_per_share: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
-        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        currency: { type: string, const: USD }
         open_buy_orders: { type: integer, format: int64 }
         open_sell_orders: { type: integer, format: int64 }
         available_cash: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
@@ -361,4 +375,4 @@ components:
         maximum_acceptable_loss: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
         evidence_status: { enum: [user_reported, verified, unverified] }
         last_updated: { type: string, format: date-time }
-        source: { type: string }
+        source: { type: object }

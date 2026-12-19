@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
     account,
+    blog,
     health,
     market,
     transactions,
@@ -25,3 +26,5 @@ api_router.include_router(positions.router, tags=["positions"])
 api_router.include_router(transaction_plans.router, tags=["transaction-plans"])
 api_router.include_router(workspace_plans.router, tags=["workspace-plans"])
 api_router.include_router(ai_research.router, tags=["ai-research"])
+
+api_router.include_router(blog.router, tags=["blog"])

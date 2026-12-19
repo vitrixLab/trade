@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.accounts import challenges, members, sessions, users, workspaces
+from app.db.accounts import blog_entitlements, blog_submissions, challenges, members, sessions, users, workspaces
 from app.db.session import get_db
 
 router = APIRouter(prefix="/auth")
@@ -227,3 +227,42 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     response.delete_cookie(SESSION, path="/")
     for name in (LEGACY_SESSION, CHALLENGE):
         response.delete_cookie(name, path=COOKIE_PATH)
+
+
+class BlogSubmission(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    body: Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=12000)]
+
+
+def paid_author(request: Request, db: Session) -> str:
+    user_id = active_session(request, db).user_id
+    entitled = db.execute(
+        select(blog_entitlements.c.user_id).join(users).where(
+            blog_entitlements.c.user_id == user_id,
+            blog_entitlements.c.paid_until > int(time.time()),
+            users.c.display_name.is_not(None),
+        )
+    ).scalar_one_or_none()
+    if not entitled:
+        raise HTTPException(403, "An active publishing membership and completed profile are required.")
+    return user_id
+
+
+@router.get("/blog/submissions")
+def my_submissions(request: Request, db: Session = Depends(get_db)):
+    author = paid_author(request, db)
+    posts = blog_submissions.c
+    return db.execute(select(posts.title, posts.status, posts.submitted_at)
+                      .where(posts.user_id == author)
+                      .order_by(posts.submitted_at.desc()).limit(20)).mappings().all()
+
+
+@router.post("/blog/submissions", status_code=201, dependencies=[Depends(from_frontend)])
+def submit_post(body: BlogSubmission, request: Request, db: Session = Depends(get_db)):
+    author = paid_author(request, db)
+    db.execute(insert(blog_submissions).values(
+        submission_id=str(uuid4()), user_id=author, submitted_at=int(time.time()),
+        title=body.title, body=body.body, status="pending",
+    ))
+    db.commit()
+    return {"status": "pending"}

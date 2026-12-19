@@ -1,6 +1,6 @@
 """Google identities, first workspace membership and browser sessions."""
 
-from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table
+from sqlalchemy import Column, ForeignKey, Integer, MetaData, String, Table, Text
 
 from app.db.session import engine
 
@@ -36,6 +36,22 @@ challenges = Table(
     Column("nonce", String(64), nullable=False),
     Column("expires", Integer, nullable=False, index=True),
 )
+
+blog_entitlements = Table(
+    "blog_entitlements", metadata,
+    Column("user_id", ForeignKey(users.c.user_id), primary_key=True),
+    Column("paid_until", Integer, nullable=False),
+)
+blog_submissions = Table(
+    "blog_submissions", metadata,
+    Column("submission_id", String(36), primary_key=True),
+    Column("user_id", ForeignKey(users.c.user_id), nullable=False, index=True),
+    Column("title", String(160), nullable=False),
+    Column("body", Text, nullable=False),
+    Column("submitted_at", Integer, nullable=False),
+    Column("status", String(20), nullable=False),
+)
+
 
 if __name__ == "__main__":
     metadata.create_all(engine)

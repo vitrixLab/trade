@@ -3,6 +3,7 @@ import json
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -32,9 +33,21 @@ class MarketDataTest(unittest.TestCase):
         self.assertEqual(eur["observation"]["value"], "1.1234")
         self.assertEqual(eur["observation"]["observedAt"], "2025-01-02")
         self.assertEqual(self.fetch(["XAUUSD"], [])[0]["status"], "empty")
-        with sqlite3.connect(self.directory / "observations.sqlite") as db:
+        with closing(sqlite3.connect(self.directory / "observations.sqlite")) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM observations").fetchone()[0], 2)
             self.assertEqual(db.execute("SELECT COUNT(payload) FROM retrievals").fetchone()[0], 6)
+
+    def test_expanded_pairs_use_previous_minute_even_for_unchanged_trades(self):
+        self.assertEqual(len(market.FEEDS), 16)
+        for minute, value, expected in [(0, "100", None), (1, "101", "100"),
+                                        (2, "101", "101"), (5, "103", None)]:
+            stamp = f"2025-01-01T12:0{minute}:00.000Z"
+            trade = ("SOLUSD", stamp, b"[]", (stamp, value, value), None)
+            with patch.object(market, "retrieve", return_value=trade):
+                market.collect(["SOLUSD"], self.directory)
+            rows = market.read_snapshot(self.directory)["series"]
+            sol = next(row for row in rows if row["symbol"] == "SOLUSD")
+            self.assertEqual(sol.get("minuteBaseline"), expected)
 
     def test_gold_quote_preserves_provider_timestamp_and_unit(self):
         gold = {"symbol": "XAU", "currency": "USD", "price": 2600.125, "updatedAt": "2025-01-02T14:00:00+02:00"}

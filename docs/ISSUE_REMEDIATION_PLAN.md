@@ -26,13 +26,13 @@ The registry, 11 provider entries, and four sample files exist. Both Celery task
 
 ## Week 2 · Correct costs before measuring performance
 
-Both baseline strategies propose 100 shares and pass one share's price to `compute_costs`, which expects the whole order's notional. Compute quantity once and use `price × quantity` in both the trend and mean-reversion paths. [Baseline strategies](../backend/app/strategies/baseline.py) · [Cost model](../backend/app/strategies/cost_model.py)
+The [baseline strategies](../backend/app/strategies/baseline.py) multiply the cent-rounded quote by the order quantity. The [synthetic USD model](../backend/app/strategies/cost_model.py) estimates spread and slippage separately. It excludes broker commissions, exchange fees and taxes.
 
-| Regression case using the repository's illustrative rates | Expected result |
+| USD regression case | Expected result |
 | --- | --- |
-| Buy 100 shares at ₱100 each | ₱25 commission + ₱1 exchange fee + ₱5 spread + ₱2 slippage = **₱33**. Both paths currently report ₱20.08. |
-| Sell the same order | **₱93**, including ₱60 sell-side tax. |
-| Buy one share at ₱100 | **₱20.08** with the minimum commission. |
+| Buy 100 shares at USD 100 each | USD 5.00 spread + USD 2.00 slippage = **USD 7.00** |
+| Sell the same order | **USD 7.00** |
+| Buy one share at USD 100 | **USD 0.07** |
 
 Once the data and fee checks pass, run both strategies on chronological train/test windows. Document feature definitions, windows, data sources, signal timing, and simulated fill timing. Publish the command, code and data versions, split dates, trade counts, turnover, gross and net returns, costs, and drawdown. A reviewer should be able to reproduce the per-window results, reconcile gross P&L to net P&L, and verify each signal used only observations available at its decision time.
 

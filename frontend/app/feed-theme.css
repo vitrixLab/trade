@@ -1,0 +1,74 @@
+/* Interior routes opt in. The overview retains its own editorial layout. */
+body:has(main.feed-layout) { background: #f1f3f5; }
+body:has(main.feed-layout) .masthead { background: var(--paper); }
+.feed-layout {
+  --feed-border: #dee3e4;
+  --feed-shadow: 0 2px 4px #1c30400a;
+  --line: var(--feed-border);
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 40px;
+  align-items: start;
+  max-width: 970px;
+  margin-inline: auto;
+}
+main.feed-layout { width: min(970px, 100% - 48px); padding-block: 36px 64px; }
+.feed-rail, .feed-stream { min-width: 0; overflow-wrap: anywhere; }
+.feed-rail { position: sticky; top: 24px; }
+.feed-layout .feed-rail h1, .feed-layout > h1 {
+  font-size: 51px;
+  line-height: 1;
+  margin: 14px 0 24px;
+}
+.feed-rail .intro, .feed-stream .intro { font-size: 16px; line-height: 1.55; }
+.feed-rail .page-shortcuts { display: grid; gap: 4px; }
+.feed-rail .page-shortcuts a {
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  text-decoration: none;
+  background: #e4ebe7;
+}
+.feed-rail .page-shortcuts a:hover { background: #dbe9df; }
+.feed-stream > * + * { margin-top: 16px; }
+.feed-stream :is(.feed-card, .account-card, .plan-detail, .queue-empty, .queue-row, .source-note),
+.feed-stream > :is(section:not(.feed-metrics), details, dl) {
+  background-color: var(--card-surface, white);
+  border: 1px solid var(--feed-border);
+  border-radius: 18px;
+  box-shadow: var(--feed-shadow);
+  padding: clamp(16px, 2.5vw, 24px);
+  min-width: 0;
+}
+.feed-stream .evidence-card { border-radius: 16px; }
+.feed-stream .evidence-card dd { font-family: inherit; font-weight: 600; font-size: clamp(19px, 3vw, 30px); }
+.feed-stream .note-mat { background: none; padding: 0; border: 0; }
+.feed-stream .source-note { transform: none; }
+.feed-stream .account-card { max-width: none; margin-top: 16px; }
+.feed-stream .account-card:first-child { margin-top: 0; }
+.feed-stream .account-sections { grid-template-columns: 1fr; gap: 0; }
+.feed-stream .queue-body { grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
+.feed-stream .queue-toolbar { border-top: 0; margin-top: 0; padding-top: 0; }
+.feed-stream .queue-list li a { background: white; border-radius: 14px; }
+.feed-stream .queue-list li a[aria-current] { background: #dbe9df; }
+.feed-stream .queue-row + .queue-row { margin-top: 16px; }
+.feed-stream .queue-filters a { border-radius: 10px; min-height: 44px; }
+.feed-stream .pilot-terms { padding: 16px; }
+.feed-stream .primary-action { border-radius: 10px; }
+.feed-stream pre { max-width: 100%; overflow: auto; }
+@media (max-width: 760px) {
+  main.feed-layout { width: calc(100% - 24px); padding-block: 20px 40px; }
+  .feed-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .feed-rail { position: static; }
+  .feed-layout .feed-rail h1, .feed-layout > h1 { font-size: 39px; margin: 6px 0 16px; }
+  .feed-rail .page-shortcuts { display: flex; flex-wrap: wrap; }
+  .feed-rail .page-shortcuts a { font-size: 13px; padding-inline: 9px; }
+  .feed-stream .evidence-card { padding: 14px; }
+  .feed-stream .evidence-card dl { gap: 6px; }
+}
+
+/* Progressive server sections: keep known labels visible while each data source resolves. */
+.source-progress-section[aria-busy="true"] { min-height: 10rem; }
+.source-progress-section[aria-busy="true"] [role="status"] { display: grid; gap: 12px; }
+.source-progress-section[aria-busy="true"] .skeleton { max-width: 100%; }

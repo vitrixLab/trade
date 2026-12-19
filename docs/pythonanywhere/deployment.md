@@ -19,13 +19,15 @@ Checked 2 December 2026 against the provider's published limits.
 
 ## Install the API
 
+**USD release check** — The historical archive from `92cf42b` contains the previous equity schedule and portfolio samples. Build a fresh archive from the reviewed USD revision and verify its contents before uploading. See the [currency audit](../audit/usd-currency.md).
+
 To build the upload ZIP from a committed revision, run these commands from the repository root. The archive contains the API source, the ASGI launcher, the pinned web requirements and the deployment and Google sign-in guides.
 
 ```bash
 mkdir -p build/pythonanywhere
 git archive --format=zip --output=build/pythonanywhere/trade-backend.zip HEAD -- \
   backend/app backend/pa_site.py backend/requirements-pythonanywhere.txt \
-  docs/pythonanywhere/deployment.md docs/pythonanywhere/frontend-integration-report.md \
+  docs/audit/usd-currency.md docs/pythonanywhere/deployment.md docs/pythonanywhere/frontend-integration-report.md \
   docs/vercel/deployment-report.md frontend/docs/GOOGLE_SIGN_IN.md
 ```
 

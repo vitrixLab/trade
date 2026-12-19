@@ -1,3 +1,4 @@
+import { lastTrade } from "@/lib/last-trade";
 import { holdingsQuotes, nasdaqClose } from "@/lib/market-reference";
 import { NextResponse } from "next/server";
 import { allCryptoPairs, gold, goldAuctions, quoteSources, usStocks, type SpotQuote, type SpotSnapshot } from "@/lib/spot-prices";
@@ -24,11 +25,8 @@ function makeQuote(
 }
 
 async function cryptoQuote(symbol: (typeof allCryptoPairs)[number]["symbol"]) {
-  const url = new URL("https://api.binance.us/api/v3/trades");
-  url.search = new URLSearchParams({ symbol, limit: "1" }).toString();
-  const trades = await fetchJson(url);
-  const trade = Array.isArray(trades) ? trades[0] : undefined;
-  return makeQuote(symbol, "crypto", trade?.price, trade?.time);
+  const trade = await lastTrade(symbol);
+  return makeQuote(symbol, "crypto", trade.price, trade.time);
 }
 
 async function goldQuote() {
@@ -69,6 +67,7 @@ async function stockQuotes() {
   const rows = Array.isArray(data) ? data : [data];
   return supported.map(symbol => {
     const row = rows.find(item => item?.code === symbol + ".US");
+    if (row?.currency !== undefined && row.currency !== "USD") return;
     if (typeof row?.timestamp !== "number") return;
     return makeQuote(symbol, "stocks", row.close, row.timestamp * 1000);
   });

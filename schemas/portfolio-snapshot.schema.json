@@ -18,7 +18,7 @@
     "schema_version": { "const": "1.0.0" },
     "snapshot_id": { "type": "string", "minLength": 1 },
     "as_of": { "type": "string", "format": "date-time" },
-    "base_currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "base_currency": { "type": "string", "const": "USD" },
     "cash_balance": { "$ref": "common.schema.json#/$defs/money" },
     "positions": {
       "type": "array",
@@ -60,6 +60,7 @@
         }
       }
     },
+    "notes": { "type": "string" },
     "data_status": {
       "enum": ["live_verified", "delayed_verified", "user_reported", "mixed", "unknown"]
     }
