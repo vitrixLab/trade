@@ -1,0 +1,186 @@
+{
+  "scope": "Static publication checks only. No conformance tests were executed.",
+  "base": "38e327789fd2428c9e2a5eb686c8dac6b6af011c",
+  "commit": "98c687bfb2ff2200516fe62b32e0bbb0663ab19d",
+  "file": "docs/AAP_V1.2.2.md",
+  "git_blob": "d94038be21f3a0e8b137e108e01c9725761f2721",
+  "sha256": "acc7480d164cba8e216f5579d3890784b8e05f6f8d13e213db5980c0ee151678",
+  "bytes": 43036,
+  "characters": 42779,
+  "lines": 585,
+  "markdown_links_to_github": 0,
+  "hard_break_lines": [
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "illustration": {
+    "top_level_keys": 24,
+    "fields_missing_from_example": [],
+    "fields_outside_table": [],
+    "relationship_types_used_but_not_listed": [
+      "verified_by"
+    ],
+    "extensions_permitted": true,
+    "decision": "PASS",
+    "criterion_ref": "AC-001",
+    "validation_results": [
+      "PASS"
+    ]
+  },
+  "rules": 17,
+  "positive_ids": 17,
+  "negative_ids": 38,
+  "mapping": [
+    {
+      "rule": "VAL-01",
+      "positive": "TC-01P",
+      "negative": [
+        "TC-01N"
+      ]
+    },
+    {
+      "rule": "VAL-02",
+      "positive": "TC-02P",
+      "negative": [
+        "TC-02N1",
+        "TC-02N2",
+        "TC-02N3"
+      ]
+    },
+    {
+      "rule": "VAL-03",
+      "positive": "TC-03P",
+      "negative": [
+        "TC-03N1",
+        "TC-03N2",
+        "TC-03N3",
+        "TC-03N4"
+      ]
+    },
+    {
+      "rule": "VAL-04",
+      "positive": "TC-04P",
+      "negative": [
+        "TC-04N"
+      ]
+    },
+    {
+      "rule": "VAL-05",
+      "positive": "TC-05P",
+      "negative": [
+        "TC-05N1",
+        "TC-05N2",
+        "TC-05N3",
+        "TC-05N4"
+      ]
+    },
+    {
+      "rule": "VAL-06",
+      "positive": "TC-06P",
+      "negative": [
+        "TC-06N"
+      ]
+    },
+    {
+      "rule": "VAL-07",
+      "positive": "TC-07P",
+      "negative": [
+        "TC-07N"
+      ]
+    },
+    {
+      "rule": "VAL-08",
+      "positive": "TC-08P",
+      "negative": [
+        "TC-08N1",
+        "TC-08N2",
+        "TC-08N3"
+      ]
+    },
+    {
+      "rule": "VAL-09",
+      "positive": "TC-09P",
+      "negative": [
+        "TC-09N1",
+        "TC-09N2",
+        "TC-09N3",
+        "TC-09N4",
+        "TC-09N5"
+      ]
+    },
+    {
+      "rule": "VAL-10",
+      "positive": "TC-10P",
+      "negative": [
+        "TC-10N1",
+        "TC-10N2",
+        "TC-10N3"
+      ]
+    },
+    {
+      "rule": "VAL-11",
+      "positive": "TC-11P",
+      "negative": [
+        "TC-11N"
+      ]
+    },
+    {
+      "rule": "VAL-12",
+      "positive": "TC-12P",
+      "negative": [
+        "TC-12N"
+      ]
+    },
+    {
+      "rule": "VAL-13",
+      "positive": "TC-13P",
+      "negative": [
+        "TC-13N"
+      ]
+    },
+    {
+      "rule": "VAL-14",
+      "positive": "TC-14P",
+      "negative": [
+        "TC-14N"
+      ]
+    },
+    {
+      "rule": "VAL-15",
+      "positive": "TC-15P",
+      "negative": [
+        "TC-15N"
+      ]
+    },
+    {
+      "rule": "VAL-16",
+      "positive": "TC-16P",
+      "negative": [
+        "TC-16N1",
+        "TC-16N2",
+        "TC-16N3",
+        "TC-16N4",
+        "TC-16N5",
+        "TC-16N6"
+      ]
+    },
+    {
+      "rule": "VAL-17",
+      "positive": "TC-17P",
+      "negative": [
+        "TC-17N"
+      ]
+    }
+  ],
+  "ai_transparency": {
+    "tool": "OpenAI Codex",
+    "model": "GPT-6",
+    "role": "Technical reviewer",
+    "date_utc": "2026-12-16",
+    "scope": "Static publication inventory only"
+  }
+}
