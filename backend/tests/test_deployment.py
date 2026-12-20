@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, insert, select, text
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import Settings, settings
 from app.core.security import require_researcher
@@ -20,10 +21,33 @@ from app.db.plans import evidence_editions
 from app.db.research import research_records
 from app.db.session import get_db
 from app.main import app
-from pa_site import initialize, initialize_storage, migrate_plans
+from pa_site import initialize, initialize_storage, migrate_existing, migrate_plans
 
 
 class DeploymentTests(unittest.TestCase):
+    def test_migrate_requires_the_confirmed_existing_database(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "research.sqlite"
+            other = Path(tmp) / "other.sqlite"
+            other.touch()
+            engine = create_engine("sqlite:///" + str(target), poolclass=NullPool)
+            self.addCleanup(engine.dispose)
+            with patch("app.db.research.engine", engine), patch("pa_site.refresh_market") as collect:
+                with self.assertRaises(SystemExit):
+                    migrate_existing(target)
+                self.assertFalse(target.exists())
+                target.touch()
+                for wrong in (other, Path("research.sqlite")):
+                    with self.assertRaises(SystemExit):
+                        migrate_existing(wrong)
+                self.assertEqual(target.stat().st_size, 0)
+                migrate_existing(target)
+                migrate_existing(target)
+                with engine.connect() as conn:
+                    self.assertEqual(conn.execute(text("SELECT count(*) FROM users")).scalar(), 0)
+                collect.assert_not_called()
+                self.assertFalse((Path(tmp) / ".env").exists())
+
     def test_pythonanywhere_init_publishes_and_repairs_the_api_snapshot(self):
         domain = "test.pythonanywhere.com"
         observed = "2026-01-02T12:00:00.000Z"
@@ -77,7 +101,8 @@ class DeploymentTests(unittest.TestCase):
 
     def _legacy_database(self, tmp):
         """A PR #13-style database: old plan columns and no plan constraints."""
-        engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"))
+        # Release Windows file handles before TemporaryDirectory exits.
+        engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"), poolclass=NullPool)
         self.addCleanup(engine.dispose)
         with engine.begin() as conn:
             conn.execute(text(

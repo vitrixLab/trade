@@ -419,6 +419,19 @@ def initialize_storage(engine) -> None:
     _in_migration_transaction(engine, work)
 
 
+def migrate_existing(expected: Path) -> None:
+    """Upgrade only the existing SQLite file confirmed by the operator."""
+    from app.db.research import engine
+
+    url = engine.url
+    if (url.get_backend_name() != "sqlite" or not url.database
+            or url.query.get("uri") or not expected.is_absolute()
+            or not expected.is_file() or not Path(url.database).is_file()
+            or not expected.samefile(url.database)):
+        raise SystemExit("Stop: expected an existing SQLite file matching the configured database.")
+    initialize_storage(engine)
+
+
 def initialize(directory: Path, domain: str) -> None:
     domain = domain.lower()
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*(?:\.eu)?\.pythonanywhere\.com", domain):
@@ -462,6 +475,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("init").add_argument("domain")
+    commands.add_parser("migrate", help="Upgrade a backed-up existing SQLite database").add_argument(
+        "--sqlite-file", required=True, type=Path)
     commands.add_parser("serve")
     commands.add_parser("collect", help="Refresh the market snapshot in the configured API directory")
     args = parser.parse_args()
@@ -471,12 +486,15 @@ def main() -> None:
     if args.command == "init":
         directory.mkdir(mode=0o700, exist_ok=True)
     elif not (directory / ".env").is_file():
-        parser.error("Run init with your PythonAnywhere hostname first.")
+        parser.error("Missing configuration. Verify the deployment directory before proceeding.")
     os.chdir(directory)  # The shared Settings class reads .env from the working directory.
     os.environ["ENVIRONMENT"] = "production"
     os.environ["DEBUG"] = "false"
     if args.command == "init":
         initialize(directory, args.domain)
+        return
+    if args.command == "migrate":
+        migrate_existing(args.sqlite_file)
         return
     if args.command == "collect":
         from app.core.config import settings
