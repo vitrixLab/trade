@@ -33,16 +33,19 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
   const google = page.getByRole("button", { name: "Use test Google account" });
   await google.click();
   await page.getByLabel("Your name").fill("Sam");
+  await expect(page.getByRole("navigation", { name: "Quick links" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Portfolio" })).toHaveCount(0);
   await page.getByLabel("Workspace name").fill("Magnolia Research");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByRole("heading", { name: "Verify the portfolio snapshot" })).toBeVisible();
+  await expect(page.getByText("USD 15,000.00", { exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Sign in" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Transaction plans" })).toBeVisible();
   const otherTab = await page.context().newPage();
   await otherTab.goto("/approvals");
   await expect(otherTab.getByRole("heading", { name: "Check the cost of a 100-share order" })).toBeVisible();
+  await expect(otherTab.getByText("USD 7.00", { exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Account" }).click();
   await expect(page.getByText("Magnolia Research", { exact: true })).toBeVisible();
   await page.reload();
@@ -60,10 +63,14 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
 test("private deep links require a session and public responses omit private briefs", async ({ request }) => {
   const home = await request.get("/");
   expect(await home.text()).not.toContain("Verify the portfolio snapshot");
-  for (const path of ["/account", "/dashboard", "/approvals"]) {
+  for (const [path, destination] of [
+    ["/account", "/login"],
+    ["/dashboard", "/login?next=%2Fdashboard"],
+    ["/approvals", "/login?next=%2Fapprovals"],
+  ]) {
     const response = await request.get(path, { maxRedirects: 0 });
     expect(response.status()).toBe(307);
-    expect(response.headers().location).toMatch(/^\/login(?:\?|$)/);
+    expect(response.headers().location).toBe(destination);
     expect(await response.text()).not.toContain("Verify the portfolio snapshot");
   }
   expect((await request.get("/research")).status()).toBe(200);
@@ -81,16 +88,63 @@ test("the local admin logs in without Google and returns to the same owned works
   await form.getByLabel("Password").fill("admin");
   await login.click();
   await expect(page).toHaveURL(/\/approvals$/);
+  const demo = page.locator("header nav").getByRole("link", { name: "Review demo", exact: true });
+  await expect(demo).toHaveCount(0);
   await page.getByRole("link", { name: "Account", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Welcome, Test Admin" })).toBeVisible();
   const session = await (await page.request.get("/api/v1/auth/session")).json();
   expect(session.workspaces).toEqual([{ workspace_id: expect.any(String), name: "Admin test workspace", role: "owner" }]);
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(login).toBeVisible();
+  const guest = await page.context().newPage();
+  await guest.goto("/");
+  await expect(guest.locator("header nav").getByRole("link", { name: "Review demo", exact: true })).toBeVisible();
+  await guest.close();
   expect((await page.request.get("/api/v1/auth/session")).status()).toBe(401);
   await form.getByLabel("Username").fill("admin");
   await form.getByLabel("Password").fill("admin");
   await login.click();
   await expect(page.getByText("Admin test workspace", { exact: true })).toBeVisible();
   expect((await (await page.request.get("/api/v1/auth/session")).json()).workspaces).toEqual(session.workspaces);
+});
+
+test("account quick links support narrow screens and keyboard navigation", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/account");
+  const form = page.getByRole("form", { name: "Local test account" });
+  const shortcuts = page.getByRole("navigation", { name: "Quick links" });
+  await form.getByLabel("Username").fill("admin");
+  await expect(shortcuts).toHaveCount(0);
+  await form.getByLabel("Password").fill("admin");
+  await form.getByRole("button").click();
+  await expect(shortcuts).toBeVisible();
+  await expect(shortcuts.getByRole("link")).toHaveCount(6);
+  const reviews = page.getByRole("link", { name: "Review plans for Admin test workspace" });
+  await expect(reviews).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews$/);
+  expect((await reviews.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.getByRole("link", { name: "Skip to content" }).focus();
+  await page.keyboard.press("Enter");
+  for (const [label, path] of [
+    ["Portfolio", "/dashboard"], ["Transaction plans", "/approvals"],
+    ["AI research", "/research"], ["Public review demo", "/workspace"],
+    ["API tester", "/api-tester"], ["Overview", "/"],
+  ]) {
+    const link = shortcuts.getByRole("link", { name: label, exact: true });
+    await page.keyboard.press("Tab");
+    await expect(link).toBeFocused();
+    await expect(link).toHaveAttribute("href", path);
+    expect(await link.evaluate(el => getComputedStyle(el).outlineStyle)).not.toBe("none");
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/");
+  await page.goto("/account");
+  await reviews.press("Enter");
+  await expect(page.getByRole("heading",{level:1})).toHaveText("Review queue");
+  const status = page.getByRole("navigation", {name:"Review status"});
+  await status.getByRole("link",{name:"Decided plans"}).press("Enter");
+  await expect(page.getByRole("heading",{level:1})).toHaveText("Decided plans");
+  await expect(status.getByRole("link",{name:"Decided plans"})).toHaveAttribute("aria-current","page");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

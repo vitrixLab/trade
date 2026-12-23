@@ -114,10 +114,10 @@ function ActionForm({ plan, progress, ready, record }: {
     <form className="plan-form" onSubmit={submit}>
       <h3>{draft ? "Submit this plan" : "Review this plan"}</h3>
       <p className="field-hint">Demo {draft ? "analyst · " + analyst : "reviewer · " + reviewer}</p>
-      {!draft && <fieldset className="decision-choice">
+      {!draft && <fieldset className="decision-choice flex-wrap">
         <legend>Decision</legend>
         {(["approved", "rejected"] as const).map(value => (
-          <label key={value}>
+          <label className="min-h-11" key={value}>
             <input type="radio" name="outcome" value={value} checked={outcome === value}
               onChange={() => setOutcome(value)} />
             {value === "approved" ? "Approve" : "Reject"}
@@ -125,9 +125,10 @@ function ActionForm({ plan, progress, ready, record }: {
         ))}
       </fieldset>}
       <label htmlFor="plan-message">{draft ? "Analyst note" : "Reason for decision"}</label>
-      <textarea id="plan-message" rows={2} required maxLength={600} value={message}
+      <textarea id="plan-message" aria-describedby="plan-hint" rows={2} required maxLength={600} value={message}
         onChange={e => setMessage(e.target.value)}
         placeholder={draft ? "What should the reviewer check?" : "What did the evidence show?"} />
+      <p className="field-hint" id="plan-hint">Required · {message.length} of 600 characters</p>
       <button className="primary-action" disabled={!ready || !message.trim()} type="submit">
         {draft ? "Submit for review" : "Record decision"} <ArrowRight size={16} aria-hidden="true" />
       </button>
@@ -158,7 +159,7 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
   return (
     <>
       <div className="queue-toolbar">
-        <nav className="queue-filters" aria-label="Filter plans">
+        <nav id="plan-filters" tabIndex={-1} className="queue-filters" aria-label="Filter plans">
           {filters.map(([key, label]) => (
             <Link key={key} href={queueUrl(key)} scroll={false} aria-current={filter === key ? "page" : undefined}>
               {label} <span>{rows.filter(row => inQueue(key, planStatus(row.progress))).length}</span>

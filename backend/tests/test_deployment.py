@@ -4,6 +4,7 @@ import json
 import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -13,6 +14,7 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine, insert, select, text
 from sqlalchemy.orm import sessionmaker
 
+from app.ai.openrouter import Completion
 from app.core.config import Settings, settings
 from app.core.security import require_researcher
 from app.db.accounts import metadata as accounts_metadata, members, users, workspaces
@@ -75,10 +77,12 @@ class DeploymentTests(unittest.TestCase):
         self.assertEqual(config.MARKET_DATA_DIR, Path("/opt/trade/data/market"))
         self.assertFalse(config.DEBUG)
 
-    def _legacy_database(self, tmp):
+    def _legacy_database(self, cleanup: ExitStack):
         """A PR #13-style database: old plan columns and no plan constraints."""
+        tmp = cleanup.enter_context(tempfile.TemporaryDirectory())
         engine = create_engine("sqlite:///" + str(Path(tmp) / "legacy.sqlite"))
-        self.addCleanup(engine.dispose)
+        # Release pooled SQLite handles before Windows removes the directory.
+        cleanup.callback(engine.dispose)
         with engine.begin() as conn:
             conn.execute(text(
                 "CREATE TABLE evidence_editions ("
@@ -160,8 +164,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_migration_upgrades_a_populated_legacy_database(self):
         """A PR #13-style database matches a fresh install and keeps its history."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 conn.execute(text(
                     "INSERT INTO evidence_editions VALUES"
@@ -286,8 +290,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_failed_integrity_check_rolls_back_the_migration(self):
         """A migration that cannot pass the FK check keeps no partial repairs."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 # This plan's submitter is no longer a member: the restored FK
                 # cannot be satisfied, so the migration must fail as a whole.
@@ -331,8 +335,8 @@ class DeploymentTests(unittest.TestCase):
 
     def test_initializer_rolls_back_new_tables_on_failure(self):
         """The initializer's table creation shares the migration transaction."""
-        with tempfile.TemporaryDirectory() as tmp:
-            engine = self._legacy_database(tmp)
+        with ExitStack() as cleanup:
+            engine = self._legacy_database(cleanup)
             with engine.begin() as conn:
                 # A table the initializer would create and an unrepairable plan.
                 conn.execute(text("DROP TABLE plan_evidence"))
@@ -366,6 +370,14 @@ class DeploymentTests(unittest.TestCase):
                 self.assertEqual(result.status_code, 200)
                 self.assertEqual(result.json(), snapshot)
                 self.assertEqual(result.headers["cache-control"], "no-store")
+                for invalid in [
+                    {**snapshot, "currency": "EUR"},
+                    {"currency": "USD", "series": [{"symbol": "BTCEUR"}]},
+                    {"currency": "USD", "series": [{"symbol": "BTCUSD", "unit": "EUR per BTC"}]},
+                    {"currency": "USD", "series": [{"symbol": "BTCUSD", "observation": {"currency": "EUR"}}]},
+                ]:
+                    (Path(tmp) / "latest.json").write_text(json.dumps(invalid))
+                    self.assertEqual(client.get(url).status_code, 503)
                 (Path(tmp) / "latest.json").write_text("{")
                 self.assertEqual(client.get(url).status_code, 503)
 
@@ -382,10 +394,19 @@ class DeploymentTests(unittest.TestCase):
 
             with patch.dict(app.dependency_overrides, {
                 get_db: database, require_researcher: lambda: {"sub": "reviewer"},
-            }), TestClient(app) as client:
+            }), patch("app.ai.openrouter.complete_chat", return_value=Completion(
+                content='{"response": "ok", "sources": []}',
+                model="test/model",
+                usage={},
+            )), TestClient(app) as client:
                 plan = dict(instrument_id="TEST", side="BUY", quantity=1, price="1.00",
                             timestamp="2026-12-01T00:00:00Z", thesis="test", evidence="fixture",
                             human_approval=True)
+                for invalid in [{"currency": "EUR"}, {"instrument_id": "INSTR-PSE-MER-001"}]:
+                    rejected = client.post("/api/v1/transaction-plans", json={**plan, **invalid})
+                    self.assertEqual(rejected.status_code, 422)
+                with engine.connect() as db:
+                    self.assertEqual(db.execute(select(research_records)).all(), [])
                 pending = client.post("/api/v1/transaction-plans", json={**plan, "human_approval": False})
                 self.assertEqual(pending.status_code, 400)
                 result = client.post("/api/v1/transaction-plans", json=plan)
@@ -408,6 +429,7 @@ class DeploymentTests(unittest.TestCase):
                         research_records.c.record_id == plan_id)).mappings().one()
                     self.assertEqual(saved["submitted_by"], "reviewer")
                     self.assertEqual(saved["payload"]["plan"]["quantity"], 1)
+                    self.assertEqual(saved["payload"]["plan"]["currency"], "USD")
                     turns = db.execute(select(research_records.c.payload).where(
                         research_records.c.conversation_id == "chat-test")).scalars()
                     self.assertCountEqual([turn["message"] for turn in turns], ["first", "second"])

@@ -26,7 +26,8 @@ def main():
             result = market_data.collect(["XAUUSD"], directory)
         if result[0]["status"] != "saved":
             raise RuntimeError(f"Failed to publish the synthetic gold observation: {result}")
-        from app.db.accounts import metadata, engine
+        from app.db.accounts import engine
+        from app.db.plans import metadata  # Includes account tables and the workspace review queue.
         metadata.create_all(engine)
         if "TRADE_E2E_PUBLIC_JWK" in os.environ:
             from app.api.v1.endpoints.account import google_keys, settings

@@ -47,17 +47,21 @@ export async function holdingsQuotes(fund: "semis" | "mega"): Promise<SpotQuote[
   return quotes;
 }
 
-export async function nasdaqClose(): Promise<NasdaqClose | null> {
+export function nasdaqClose(): Promise<NasdaqClose | null> {
+  return indexClose("NASDAQCOM");
+}
+
+export async function indexClose<T extends "NASDAQCOM" | "NASDAQ100" | "DJIA" | "SP500">(symbol:T) {
   const url = new URL("https://fred.stlouisfed.org/graph/fredgraph.csv");
-  url.searchParams.set("id", "NASDAQCOM");
+  url.searchParams.set("id", symbol);
   url.searchParams.set("cosd", new Date(Date.now() - 21 * 86400_000).toISOString().slice(0, 10));
   const [header, ...rows] = await referenceFile(url);
-  if (header !== "observation_date,NASDAQCOM") return null;
+  if (header !== "observation_date,"+symbol) return null;
   for (const row of rows.reverse()) {
     const [date, value] = row.split(",");
     const level = Number(value);
     if (validDate(date) && Number.isFinite(level) && level > 0) {
-      return { symbol: "NASDAQCOM", level, unit: "index points", date };
+      return { symbol, level, unit: "index points" as const, date };
     }
   }
   return null;

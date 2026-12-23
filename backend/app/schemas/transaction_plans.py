@@ -1,18 +1,19 @@
 """Schemas for transaction plan submission (human-review queue)."""
 
-from pydantic import BaseModel, Field, conint, constr
+from pydantic import BaseModel, Field, conint, constr, field_validator
 from datetime import datetime
-from typing import Optional
+from typing import Literal
 
 
 class TransactionPlanCreate(BaseModel):
+    currency: Literal["USD"] = "USD"
     instrument_id: constr(strip_whitespace=True, min_length=1) = Field(
         ..., description="Verified instrument identifier"
     )
     side: str = Field(..., pattern="^(BUY|SELL)$", description="BUY or SELL")
     quantity: conint(ge=1) = Field(..., description="Order quantity in shares/units")
     price: str = Field(
-        ..., pattern=r"^[0-9]+(\.[0-9]+)?$", description="Limit price as decimal string"
+        ..., pattern=r"^[0-9]+(\.[0-9]+)?$", description="USD limit price as decimal string"
     )
     timestamp: datetime = Field(..., description="Plan submission time (UTC)")
     thesis: str = Field(
@@ -26,9 +27,11 @@ class TransactionPlanCreate(BaseModel):
     )
 
     class Config:
+        extra = "forbid"
         json_schema_extra = {
             "example": {
-                "instrument_id": "INSTR-AAPL-001",
+                "instrument_id": "INSTR-US-DEMO-001",
+                "currency": "USD",
                 "side": "BUY",
                 "quantity": 100,
                 "price": "185.50",
@@ -38,6 +41,13 @@ class TransactionPlanCreate(BaseModel):
                 "human_approval": True,
             }
         }
+
+    @field_validator("instrument_id")
+    @classmethod
+    def reject_legacy_instrument(cls, value: str) -> str:
+        if value.upper().startswith("INSTR-PSE-"):
+            raise ValueError("Legacy peso instruments cannot be submitted as USD plans")
+        return value
 
 
 class TransactionPlanResponse(BaseModel):

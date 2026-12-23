@@ -1,6 +1,6 @@
 # Trading Analysis Engine & Research Workspace
 
-A research-first workspace for recording portfolio state, market data, major events, hypotheses, quantitative findings, and evidence-backed investment plans. Replace the `<PLACEHOLDER>` values below with your instrument, region, currency, and venue details.
+A research-first workspace for recording portfolio state, market data, major events, hypotheses, quantitative findings, and evidence-backed investment plans. The US workspace uses USD for all monetary values. See the [currency audit and compatibility notes](docs/audit/usd-currency.md) before importing records or interpreting synthetic costs.
 
 The research API is hosted on PythonAnywhere. [API health](https://vitrixlab.pythonanywhere.com/api/v1/health) · [Deployed API schema](https://vitrixlab.pythonanywhere.com/api/v1/openapi.json)
 
@@ -27,6 +27,8 @@ See the [system architecture](ARCHITECTURE.md) for request routing, authenticati
 ## Futures research
 
 The `mnq-robot replay` and `mnq-robot paper` commands share an explainable strategy, portfolio risk checks and a simulated fill ledger for Micro Gold and Micro Nasdaq-100 futures. Run the synthetic example or supply your own dated bars to measure results after costs. [Replay and paper trading guide](docs/futures-simulation.md)
+
+Use a research experiment manifest to record pinned inputs, runner settings and output evidence for offline runs. [Manifest guide](docs/RESEARCH_EXPERIMENT_MANIFEST.md)
 
 ## Spot gold research
 

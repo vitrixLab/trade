@@ -4,15 +4,36 @@ All AI outputs carry evidence classification labels per docs/AI_QUANT_STRATEGY.m
 Human review is required before any action is taken on AI output.
 """
 
+import hashlib
+import json
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status
 
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import openrouter
+from app.ai.paper_trade import paper_request
+from app.ai.openrouter import AIProviderError
+from app.ai.research import (
+    CHAT_HISTORY_TURNS,
+    EVIDENCE_DISCLAIMER,
+    ChatOutput,
+    MemoOutput,
+    PROMPT_VERSION,
+    SummaryOutput,
+    build_chat_messages,
+    build_memo_messages,
+    build_summarize_messages,
+    generation_metadata,
+    parse_json_object,
+    with_disclaimer,
+)
+from app.core.config import settings
 from app.core.security import require_researcher
-from app.db.research import save_record
+from app.db.research import research_records, save_record
 from app.db.session import get_db
 from app.schemas.ai_research import (
     ResearchMemoRequest,
@@ -25,18 +46,55 @@ from app.schemas.ai_research import (
     ChatResponse,
 )
 from app.strategies.baseline import (
+    Signal,
     TrendFollowingSignal,
     MeanReversionSignal,
-    compute_all_signals,
 )
 from app.strategies.cost_model import DEFAULT_COST_MODEL
 
 router = APIRouter()
 
-EVIDENCE_DISCLAIMER = (
-    "This is AI-generated research assistance, not individualized financial advice. "
-    "All outputs require human review before any action."
-)
+
+def _complete(messages):
+    try:
+        return openrouter.complete_chat(messages)
+    except AIProviderError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+
+
+def _validated_output(completion, model):
+    try:
+        return model.model_validate(parse_json_object(completion.content))
+    except (ValueError, ValidationError):
+        raise HTTPException(
+            status_code=502,
+            detail="AI provider returned an invalid response.",
+        ) from None
+
+
+def _conversation_history(db: Session, conversation_id: str, user: dict) -> list[dict[str, str]]:
+    rows = db.execute(
+        select(research_records.c.payload)
+        .where(
+            research_records.c.conversation_id == conversation_id,
+            research_records.c.kind == "chat_turn",
+            research_records.c.submitted_by == user.get("sub", "unknown"),
+        )
+        .order_by(research_records.c.created_at.desc(), research_records.c.record_id.desc())
+        .limit(CHAT_HISTORY_TURNS)
+    ).scalars().all()
+    db.rollback()
+    history: list[dict[str, str]] = []
+    for payload in reversed(rows):
+        if not isinstance(payload, dict):
+            continue
+        message = payload.get("message")
+        reply = payload.get("reply")
+        text = reply.get("response") if isinstance(reply, dict) else None
+        if isinstance(message, str) and isinstance(text, str):
+            history.append({"role": "user", "content": message})
+            history.append({"role": "assistant", "content": text})
+    return history
 
 
 @router.post(
@@ -51,33 +109,101 @@ def generate_research_memo(
 ):
     """Draft a research memo using AI. Output is a hypothesis, not a trade signal."""
     memo_id = f"MEMO-{uuid.uuid4().hex.upper()}"
+    completion = _complete(build_memo_messages(request))
+    output = _validated_output(completion, MemoOutput)
     now = datetime.now(timezone.utc)
-
-    # TODO: integrate LLM via LangChain (OpenAI/Anthropic)
     memo = ResearchMemoResponse(
         memo_id=memo_id,
         instrument_id=request.instrument_id,
-        title=f"AI Research Draft: {request.instrument_id}",
-        executive_summary=(
-            f"AI-generated draft for {request.instrument_id}. "
-            f"Question: {request.research_question}. {EVIDENCE_DISCLAIMER}"
-        ),
-        bull_case="AI-generated bull case placeholder.",
-        base_case="AI-generated base case placeholder.",
-        bear_case="AI-generated bear case placeholder.",
-        invalidation_conditions=[
-            "Price invalidates thesis",
-            "Macro regime change",
-            "New contradictory evidence",
-        ],
-        confidence="medium",
+        title=output.title,
+        executive_summary=with_disclaimer(output.executive_summary),
+        bull_case=output.bull_case,
+        base_case=output.base_case,
+        bear_case=output.bear_case,
+        invalidation_conditions=output.invalidation_conditions,
+        confidence=output.confidence,
         evidence_classification=request.evidence_classification,
-        sources=[],
+        sources=output.sources,
         generated_at=now,
-        model_used="placeholder-llm",
+        model_used=completion.model,
+        research_only=True,
+        not_financial_advice=True,
+        human_review_required=True,
     )
-    save_record(db, memo_id, "memo", user, memo.model_dump(mode="json"))
+    save_record(db, memo_id, "memo", user, {
+        **memo.model_dump(mode="json"),
+        "generation": generation_metadata(completion),
+    })
     return memo
+
+
+def _sample_query(user):
+    subject = user.get("sub")
+    if not isinstance(subject, str) or not subject.strip():
+        raise HTTPException(403, "Researcher identity required.")
+    records = research_records.c
+    return select(records.payload).where(
+        records.kind == "mock_trade",
+        records.submitted_by == subject,
+    ).order_by(records.created_at.desc(), records.record_id.desc())
+
+
+@router.post("/ai/mock-trades", summary="Generate or replay the synthetic BTC/USD memo")
+def run_mock_trade(
+    refresh: bool = False,
+    cache_only: bool = False,
+    user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
+):
+    query = _sample_query(user)
+    if refresh and cache_only:
+        raise HTTPException(422, "Choose either refresh or cache_only.")
+    request = paper_request()
+    messages = build_memo_messages(request)
+    # Reuse the indexed conversation_id as a lookup key within this record kind.
+    fingerprint = json.dumps(
+        [messages, PROMPT_VERSION, settings.AI_PROVIDER, settings.AI_MODEL,
+         settings.OPENROUTER_BASE_URL, settings.OPENROUTER_MAX_TOKENS],
+        sort_keys=True,
+    )
+    key = "paper:" + hashlib.sha256(fingerprint.encode()).hexdigest()
+    if not refresh:
+        with db.begin():
+            previous = db.scalar(query.where(research_records.c.conversation_id == key).limit(1))
+        if previous is not None:
+            return {"cached": True, "sample": previous}
+        if cache_only:
+            raise HTTPException(404, "No matching sample.")
+
+    # Release the read transaction before waiting for the provider.
+    completion = _complete(messages)
+    memo = _validated_output(completion, MemoOutput)
+    sample_id = "PAPER-" + uuid.uuid4().hex
+    sample = {
+        "id": sample_id,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "input": request.model_dump(mode="json"),
+        "output": memo.model_dump(mode="json"),
+        "generation": generation_metadata(completion),
+        "requested_model": settings.AI_MODEL,
+        "simulation": True,
+        "research_only": True,
+        "human_review_required": True,
+        "not_financial_advice": True,
+    }
+    save_record(db, sample_id, "mock_trade", user, sample, conversation_id=key)
+    return {"cached": False, "sample": sample}
+
+
+@router.get("/ai/mock-trades", summary="Read your saved paper trade inputs and outputs, newest first")
+def mock_trade_history(
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    user: dict = Depends(require_researcher),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(_sample_query(user).limit(limit + 1).offset(offset)).all()
+    return {"samples": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 
 @router.post(
@@ -103,6 +229,7 @@ def generate_signal(
 
     if not prices:
         signal = SignalResponse(
+            currency=request.currency,
             signal_id=signal_id,
             instrument_id=request.instrument_id,
             side=None,
@@ -117,6 +244,7 @@ def generate_signal(
             human_review_required=True,
             generated_at=now,
             strategy_family=request.strategy_family,
+            cost_model_version=DEFAULT_COST_MODEL.version,
         )
         save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
         return signal
@@ -133,48 +261,17 @@ def generate_signal(
         )
     else:
         # Unsupported family - return HOLD
-        signal_obj = type(
-            "DummySignal",
-            (),
-            {
-                "instrument_id": request.instrument_id,
-                "strategy_family": strategy_family,
-                "side": "HOLD",
-                "strength": 0.0,
-                "price": prices[-1],
-                "timestamp": now.isoformat(),
-                "cost_model": DEFAULT_COST_MODEL,
-                "evidence_classification": "HYPOTHESIS",
-                "reasoning": (
-                    f"Strategy family '{request.strategy_family}' not implemented. "
-                    f"Supported: trend, mean_reversion. {EVIDENCE_DISCLAIMER}"
-                ),
-                "suggested_plan": None,
-                "to_dict": lambda self: {
-                    "instrument_id": self.instrument_id,
-                    "strategy_family": self.strategy_family,
-                    "side": self.side,
-                    "strength": self.strength,
-                    "price": self.price,
-                    "timestamp": self.timestamp,
-                    "evidence_classification": self.evidence_classification,
-                    "reasoning": self.reasoning,
-                    "suggested_plan": self.suggested_plan,
-                    "human_review_required": True,
-                    "research_only": True,
-                },
-            },
-        )(
-            request.instrument_id,
-            strategy_family,
-            "HOLD",
-            0.0,
-            prices[-1],
-            now.isoformat(),
-            DEFAULT_COST_MODEL,
+        signal_obj = Signal(
+            request.instrument_id, strategy_family, "HOLD", 0.0, prices[-1],
+            now.isoformat(), DEFAULT_COST_MODEL,
+            reasoning=(
+                f"Strategy family '{request.strategy_family}' not implemented. "
+                f"Supported: trend, mean_reversion. {EVIDENCE_DISCLAIMER}"
+            ),
         )
 
     signal = SignalResponse(
+        currency=request.currency,
         signal_id=signal_id,
         instrument_id=signal_obj.instrument_id,
         side=signal_obj.side,
@@ -185,6 +282,7 @@ def generate_signal(
         human_review_required=True,
         generated_at=now,
         strategy_family=signal_obj.strategy_family,
+        cost_model_version=signal_obj.cost_model.version,
     )
     save_record(db, signal_id, "signal", user, signal.model_dump(mode="json"))
     return signal
@@ -202,17 +300,24 @@ def summarize_texts(
 ):
     """Summarize source texts into key research points."""
     summary_id = f"SUM-{uuid.uuid4().hex.upper()}"
+    completion = _complete(build_summarize_messages(request))
+    output = _validated_output(completion, SummaryOutput)
     now = datetime.now(timezone.utc)
-
-    # TODO: integrate LLM summarization
     summary = SummarizeResponse(
         summary_id=summary_id,
-        summary=f"AI summary of {len(request.texts)} text(s) on '{request.topic}'. {EVIDENCE_DISCLAIMER}",
-        key_points=["Placeholder key point 1", "Placeholder key point 2"],
+        summary=with_disclaimer(output.summary),
+        key_points=output.key_points,
         evidence_classification="HYPOTHESIS",
         generated_at=now,
+        model_used=completion.model,
+        research_only=True,
+        not_financial_advice=True,
+        human_review_required=True,
     )
-    save_record(db, summary_id, "summary", user, summary.model_dump(mode="json"))
+    save_record(db, summary_id, "summary", user, {
+        **summary.model_dump(mode="json"),
+        "generation": generation_metadata(completion),
+    })
     return summary
 
 
@@ -228,19 +333,26 @@ def ai_chat(
 ):
     """Chat with AI research assistant. Outputs require human verification."""
     conversation_id = request.conversation_id or f"CHAT-{uuid.uuid4().hex.upper()}"
-
-    # TODO: integrate LLM chat with conversation memory
+    history = (
+        _conversation_history(db, conversation_id, user)
+        if request.conversation_id
+        else []
+    )
+    completion = _complete(build_chat_messages(request, history))
+    output = _validated_output(completion, ChatOutput)
     response = ChatResponse(
-        response=(
-            f"I'm a research assistant. You asked: '{request.message}'. "
-            f"This is AI-generated output requiring human verification. "
-            f"{EVIDENCE_DISCLAIMER}"
-        ),
+        response=with_disclaimer(output.response),
         conversation_id=conversation_id,
         evidence_classification="HYPOTHESIS",
-        sources=[],
+        sources=output.sources,
+        model_used=completion.model,
+        research_only=True,
+        not_financial_advice=True,
+        human_review_required=True,
     )
     save_record(db, uuid.uuid4().hex, "chat_turn", user,
-                {"message": request.message, "reply": response.model_dump(mode="json")},
+                {"message": request.message,
+                 "reply": response.model_dump(mode="json"),
+                 "generation": generation_metadata(completion)},
                 conversation_id=conversation_id)
     return response

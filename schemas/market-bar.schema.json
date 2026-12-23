@@ -23,7 +23,7 @@
     "instrument_id": { "type": "string", "minLength": 1 },
     "symbol": { "type": "string", "minLength": 1 },
     "venue": { "type": ["string", "null"] },
-    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "currency": { "type": "string", "const": "USD" },
     "interval": { "type": "string" },
     "timestamp": { "$ref": "common.schema.json#/$defs/timestamp" },
     "open": { "$ref": "common.schema.json#/$defs/money" },

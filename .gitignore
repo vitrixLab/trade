@@ -48,5 +48,8 @@ manifest_foundation
 .pytest_cache/
 .tox/
 
+# Local server-only news photo snapshot key
+/frontend/.news-photo-key
+
 # Playwright integration test output
 /frontend/test-results/

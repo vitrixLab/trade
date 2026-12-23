@@ -8,6 +8,7 @@ test("a plan moves from analyst submission to a reasoned decision in one demo ta
   const filters = page.getByRole("navigation", { name: "Filter plans" });
   await filters.getByRole("link", { name: /Drafts/ }).click();
   await expect(page.getByRole("heading", { name: "Nasdaq futures replay" })).toBeVisible();
+  await expect(page.getByLabel("Analyst note")).toHaveAccessibleDescription(/Required.*0 of 600/);
   await page.getByLabel("Analyst note").fill("Please verify the closing level against the replay bar.");
   await page.getByRole("button", { name: "Submit for review" }).click();
   await expect(page).toHaveURL(/status=pending&plan=nasdaq-replay/);
@@ -40,7 +41,7 @@ test("the team workspace is reachable on a phone and shows dated evidence", asyn
   await page.getByRole("link", { name: "Review demo", exact: true }).click();
   await page.getByRole("link", { name: /MGC Micro Gold bar check/ }).click();
   const detail = page.getByRole("article", { name: "Micro Gold bar check" });
-  await expect(detail.getByRole("link", { name: "Futures replay bars" })).toBeVisible();
+  await expect(detail.getByRole("link", { name: "Futures replay bars" })).toHaveAttribute("href", "/evidence/mgc");
   await expect(detail.locator('time[datetime="2025-12-02T15:01:00Z"]')).toBeVisible();
   await expect(detail.getByText("Approved", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

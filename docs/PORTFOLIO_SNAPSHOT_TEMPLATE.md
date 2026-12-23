@@ -3,7 +3,7 @@
 **As of:** <YYYY-MM-DD> <HH:MM> <Timezone> (UTC±HH:MM)  
 **Status:** <user_reported / verified / unverified>  
 **Instrument label:** <SYMBOL> (issuer, ticker and venue require authoritative verification)  
-**Currency:** <CCY>
+**Currency:** USD
 
 ## Executed activity since prior snapshot
 
@@ -11,7 +11,7 @@
 |---|---|---:|---:|---:|---:|---:|---|
 | <Date> | <BUY/SELL> | <n> | <price> | <amount> | <fees> | <flow> | <Filled/...> |
 
-**Realized result:** <net P&L>, or <pct>% on estimated fee-inclusive cost basis. See [TRANSACTION_LEDGER.md](TRANSACTION_LEDGER.md) for full reconciliation.
+**Realized result:** <net P&L>, or <pct>% on estimated fee-inclusive cost basis. See [the transaction ledger template](TRANSACTION_LEDGER_TEMPLATE.md) for full reconciliation.
 
 ## Position and open order state
 

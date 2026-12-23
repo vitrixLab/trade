@@ -2,10 +2,19 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowRight, LockKeyhole } from "lucide-react";
+import { ArrowRight, Braces, ChartPie, ClipboardList, FlaskConical, LayoutGrid, ListChecks, LockKeyhole } from "lucide-react";
 import { GoogleSignIn } from "./google-sign-in";
 import { withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
+
+const shortcuts = [
+  { href: "/dashboard", label: "Portfolio", icon: ChartPie },
+  { href: "/approvals", label: "Transaction plans", icon: ClipboardList },
+  { href: "/research", label: "AI research", icon: FlaskConical },
+  { href: "/workspace", label: "Public review demo", icon: ListChecks },
+  { href: "/api-tester", label: "API tester", icon: Braces },
+  { href: "/", label: "Overview", icon: LayoutGrid },
+];
 
 type Workspace = { workspace_id: string; name: string; role: string };
 type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
@@ -96,9 +105,13 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
   }
 
   const account = view.kind === "member" ? view.account : null;
+  const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
+    <div className="feed-rail">
     <div className="eyebrow"><span className="short-rule" /> Your account</div>
     <h1>{account ? account.display_name ? "Your workspace" : "Set up your workspace" : "Sign in to Trade Analysis"}</h1>
+    </div>
+      <div className="feed-stream">
     {view.kind === "loading" && <p role="status">Checking your session…</p>}
     {view.kind === "unavailable" && <div className="account-feedback">
       <p role="alert">The account service is unavailable. Please try again.</p>
@@ -108,9 +121,9 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
         <h2>Local test account</h2>
         <label htmlFor="test-username">Username</label>
-        <input id="test-username" name="username" autoComplete="username" required />
+        <input id="test-username" name="username" autoComplete="username" disabled={busy} required />
         <label htmlFor="test-password">Password</label>
-        <input id="test-password" name="password" type="password" autoComplete="current-password" required />
+        <input id="test-password" name="password" type="password" autoComplete="current-password" disabled={busy} required />
         <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
       </form>}
       {view.google && <><p className="intro">Use your Gmail or Google Workspace account to create a research workspace or return to one you own.</p>
@@ -126,20 +139,44 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       <p className="intro">Signed in as <strong>{account.email}</strong></p>
       {account.display_name === null ? <form className="account-card account-form" onSubmit={complete}>
         <label htmlFor="display-name">Your name</label>
-        <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" />
+        <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <label htmlFor="workspace-name">Workspace name</label>
-        <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" />
+        <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
-      </form> : <div className="account-card">
-        <h2>Welcome, {account.display_name}</h2>
-        {account.workspaces.map(w => <div key={w.workspace_id} className="account-membership">
-          <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
-        </div>)}
-        {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
+      </form> : <div className="account-sections">
+        <nav className="account-card account-shortcuts" aria-labelledby="quick-links-title">
+          <h2 id="quick-links-title">Quick links</h2>
+          <ul>
+            {shortcuts.map(({ href, label, icon: Icon }) => (
+              <li key={href}>
+                <Link href={href}>
+                  <Icon size={19} aria-hidden="true" />
+                  {label}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="account-card">
+          <h2>Welcome, {account.display_name}</h2>
+          {account.workspaces.map(w => <div key={w.workspace_id}>
+            <div className="account-membership">
+            <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
+            </div>
+            <Link className="quiet-link inline-flex min-h-11 items-center" prefetch={false}
+              href={"/workspaces/" + encodeURIComponent(w.workspace_id) + "/reviews"}
+              aria-label={"Review plans for " + w.name}>Review plans</Link>
+          </div>)}
+          {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
+          {signOut}
+        </div>
       </div>}
-      <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>
+      {account.display_name === null && signOut}
+      {busy && <p role="status">Updating your account…</p>}
     </>}
     {error && <p className="account-feedback" role="alert">{error}</p>}
-    <Link href="/workspace" className="account-demo-link">Explore the public review demo <ArrowRight size={15} aria-hidden="true" /></Link>
+    {(!account || account.display_name === null) && <Link href="/workspace" className="account-demo-link">Explore the public review demo <ArrowRight size={15} aria-hidden="true" /></Link>}
+    </div>
   </>;
 }

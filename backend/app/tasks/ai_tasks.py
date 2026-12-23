@@ -10,27 +10,18 @@ from app.worker import celery_app
 
 @celery_app.task(bind=True, name="ai.generate_research_memo")
 def generate_research_memo_task(self, instrument_id: str, research_question: str):
-    """Background task: generate an AI research memo."""
-    # TODO: integrate LangChain LLM call
-    return {
-        "task_id": self.request.id,
-        "instrument_id": instrument_id,
-        "status": "completed",
-        "memo": "Placeholder research memo",
-    }
+    """Background task not implemented; use POST /api/v1/ai/research."""
+    raise RuntimeError(
+        "ai.generate_research_memo is not implemented; use /api/v1/ai/research"
+    )
 
 
 @celery_app.task(bind=True, name="ai.generate_signal")
 def generate_signal_task(self, instrument_id: str, strategy_family: str):
-    """Background task: generate an AI-assisted signal."""
-    # TODO: integrate C++ engine bridge + LLM
-    return {
-        "task_id": self.request.id,
-        "instrument_id": instrument_id,
-        "strategy_family": strategy_family,
-        "status": "completed",
-        "signal": "HOLD",
-    }
+    """Background task not implemented; use POST /api/v1/ai/signal."""
+    raise RuntimeError(
+        "ai.generate_signal is not implemented; use /api/v1/ai/signal"
+    )
 
 
 @celery_app.task(bind=True, name="ai.run_backtest")

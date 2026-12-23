@@ -19,7 +19,7 @@
     "symbol": { "type": "string", "minLength": 1 },
     "shares_held": { "type": "integer" },
     "average_cost_per_share": { "$ref": "common.schema.json#/$defs/money" },
-    "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+    "currency": { "type": "string", "const": "USD" },
     "open_buy_orders": { "type": "integer", "minimum": 0 },
     "open_sell_orders": { "type": "integer", "minimum": 0 },
     "available_cash": { "$ref": "common.schema.json#/$defs/money" },
