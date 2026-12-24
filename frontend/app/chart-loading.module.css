@@ -27,17 +27,17 @@
 .reveal { position:relative; min-width:0; }
 .curtain { display:none; }
 @media screen and (prefers-reduced-motion:no-preference) {
-  .draw { animation:draw .95s ease-out .8s backwards; }
+  .draw { animation:draw 1.25s ease-out 1.5s backwards; }
   .curtain {
     display:block; position:absolute; inset:0; background:#fff; pointer-events:none;
-    overflow:hidden; animation:uncover .4s ease-out 1.6s both;
+    overflow:hidden; animation:uncover .5s ease-out 2.5s both;
   }
   .curtain .placeholder { height:100%; min-height:0; max-height:420px; }
-  .curtain .activity i { animation-iteration-count:2.25; }
+  .curtain .activity i { animation-iteration-count:3.5; }
   .bars span, .trace g, .trace > path {
-    animation:collect .65s ease-out backwards;
+    animation:collect 1s ease-out backwards;
   }
-  .trace > path { animation:draw 1.35s ease-in-out backwards; }
+  .trace > path { animation:draw 2.2s ease-in-out backwards; }
   .reveal:focus-within .curtain, .reveal:active .curtain { visibility:hidden !important; }
 }
 @keyframes collect { from { opacity:.15; } to { opacity:1; } }

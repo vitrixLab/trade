@@ -18,13 +18,13 @@ export function ChartLoading({shape="bars",label,className=""}:{
         {shape==="line" ? <path d="M6 98 L48 65 L87 79 L137 42 L195 71 L236 53 L268 65 L314 19"
           fill="none" strokeWidth="6"/> :
           [95,84,63,74,83,66,48,59,47,33,49,32].map((y,i)=>
-            <g key={i} style={{animationDelay:i*75+"ms"}} transform={`translate(${14+i*26} ${y})`}>
+            <g key={i} style={{animationDelay:i*115+"ms"}} transform={`translate(${14+i*26} ${y})`}>
               <path d="M0 -24 V24" strokeWidth="2"/>
               <rect x="-7" y="-13" width="14" height="26" rx="3" fill="#e8e8fc"/>
             </g>)}
       </svg> :
       <div aria-hidden="true" className={s.bars}>
-        {[45,70,58,93,72,36,65,82].map((h,i)=><span key={h} style={{height:h+"%",animationDelay:i*120+"ms"}}/>)}
+        {[45,70,58,93,72,36,65,82].map((h,i)=><span key={h} style={{height:h+"%",animationDelay:i*180+"ms"}}/>)}
       </div>}
     <Activity label={label ?? "Preparing chart"}/>
   </div>;

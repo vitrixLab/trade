@@ -41,7 +41,7 @@ test("fast charts reveal once and respect reduced motion",async ({page})=>{
     const overlay=el.closest("[aria-hidden=true]");
     return overlay ? getComputedStyle(overlay).animationDelay : null;
   });
-  expect(hold).toBe("1.6s");
+  expect(hold).toBe("2.5s");
   await expect(badge).toBeHidden();
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.getByRole("button",{name:"Waterfall"}).click();

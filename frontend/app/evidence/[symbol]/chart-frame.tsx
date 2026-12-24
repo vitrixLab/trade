@@ -8,7 +8,7 @@ export function ChartFrame({src,title}:{src:string;title:string}) {
   const [pending,setPending]=useState(true);
   const [intro,setIntro]=useState(true);
   useEffect(()=>{
-    const timer=setTimeout(()=>setIntro(false),1600);
+    const timer=setTimeout(()=>setIntro(false),3000);
     return ()=>clearTimeout(timer);
   },[]);
   useEffect(()=>{
