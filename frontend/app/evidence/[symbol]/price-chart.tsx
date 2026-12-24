@@ -1,4 +1,5 @@
 "use client";
+import {ChartLoading,ChartReveal} from "@/app/chart-loading";
 import { Skeleton } from "../../ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
@@ -144,10 +145,10 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
         </table>
       </div>}
     </>}
-    {bars.length ? !table && <Plot bars={bars} line={line}/> : !failed &&
+    {bars.length ? !table && <ChartReveal key={String(line)} shape={line?"line":"candles"}><Plot bars={bars} line={line}/></ChartReveal> : !failed &&
       <div role="group" aria-label="Loading chart" aria-busy="true">
         <div className={styles.legend}><Skeleton width="56%"/><Skeleton width="25%"/></div>
-        <Skeleton variant="block" className={styles.plot}/>
+        <ChartLoading shape={line?"line":"candles"} label="Fetching price history" className={styles.plot}/>
         <div className={styles.legend}><Skeleton width="70%"/></div>
       </div>}
   </>;

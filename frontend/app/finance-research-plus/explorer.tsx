@@ -1,5 +1,6 @@
 "use client";
 
+import motion from "@/app/chart-loading.module.css";
 import { SlidersHorizontal, Landmark } from "lucide-react";
 
 import {useState} from "react";
@@ -28,7 +29,7 @@ function RateTrend({ values }: { values: Observation[] }) {
   const range = Math.max(...levels) - min;
   const x = (i: number) => 6 + i * 168 / (points.length - 1);
   const y = (v: number) => range ? 54 - (v - min) * 46 / range : 31;
-  return <svg viewBox="0 0 180 62" role="img"
+  return <svg className={motion.draw} viewBox="0 0 180 62" role="img"
     aria-label={"Lower bound or single rate: " + points.map(v => v.period + " " + rate(v.low)).join(", ")}>
     {points.map(({low,id},i) => {
       if (low === null) return null;

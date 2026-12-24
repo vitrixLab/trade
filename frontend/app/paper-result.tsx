@@ -1,3 +1,5 @@
+import {ChartReveal} from "./chart-loading";
+import motion from "@/app/chart-loading.module.css";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -32,7 +34,7 @@ function Movement({ trade }: { trade: Trade }) {
   const path = trade.closes.map((p,i) => (i ? "L" : "M") + (68 + i*68) + " " + y(p)).join(" ");
   return <section className={s.box}>
     <h3><ChartSpline/>Price movement</h3>
-    <svg viewBox="0 0 510 158" className={s.chart} role="img" aria-label={`One-minute closes: ${trade.closes.join(", ")} USD. Dashed lines lead to the three hypothetical levels.`}>
+    <ChartReveal shape="line"><svg viewBox="0 0 510 158" className={s.chart} role="img" aria-label={`One-minute closes: ${trade.closes.join(", ")} USD. Dashed lines lead to the three hypothetical levels.`}>
       <defs><linearGradient id="price-fill" x2="0" y2="1"><stop stopColor="#1671ee" stopOpacity=".18"/><stop offset="1" stopColor="#1671ee" stopOpacity="0"/></linearGradient></defs>
       {[45300,45000,44700,44400].map(p => <g key={p}>
         <text x="4" y={y(p)+4} fontSize="12" fill="#465572">{money(p)}</text>
@@ -46,7 +48,7 @@ function Movement({ trade }: { trade: Trade }) {
         <circle cx="431" cy={y(p)} r="3.5"/>
         <text x="440" y={y(p)+[0,12,4][i]} fill="#142643" fontSize="13">{money(p)}</text>
       </g>)}
-    </svg>
+    </svg></ChartReveal>
     <p className={s.caption}>1 min closes · Dashed lines show scenarios</p>
   </section>;
 }
@@ -110,7 +112,7 @@ export function PaperResult({ sample, close, demo, runs, select }: {
               <details key={i}>
                 <summary><span><i style={{background:colors[i]}}/>{["Bull","Base","Bear"][i]} scenario</span>
                   {trade && <><b>{money(trade.levels[i])}</b><small>{["Reclaim","Exit","Stop"][i]} level</small>
-                  <svg aria-hidden viewBox="0 0 100 58">
+                  <svg className={motion.draw} aria-hidden viewBox="0 0 100 58">
                     <defs><linearGradient id={"shade"+i} x2="0" y2="1"><stop stopColor={colors[i]} stopOpacity=".24"/><stop offset="1" stopColor={colors[i]} stopOpacity="0"/></linearGradient></defs>
                     <path d={`M1 39 L16 36 32 12 48 9 64 23 98 ${[16,23,54][i]} V58 H1Z`} fill={`url(#shade${i})`}/>
                     <path d={`M1 39 L16 36 32 12 48 9 64 23 98 ${[16,23,54][i]}`} fill="none" stroke={colors[i]} strokeWidth="2"/>

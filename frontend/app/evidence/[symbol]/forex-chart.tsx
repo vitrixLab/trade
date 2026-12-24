@@ -1,3 +1,4 @@
+import {ChartFrame} from "./chart-frame";
 import { SourceLink } from "@/app/source-link";
 import { PaperCheck } from "./paper-check";
 import styles from "./chart.module.css";
@@ -16,8 +17,7 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
     </PaperCheck>
     <p className={styles.note}>TradingView controls the interactive chart. The saved price is a separate observation, not a history of these bars.</p>
     <a className="inline-flex min-h-11 items-center text-sm" href="#after-chart">Skip interactive chart</a>
-    <iframe title={symbol+" interactive candlestick chart"} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      referrerPolicy="no-referrer"
+    <ChartFrame key={symbol} title={symbol+" interactive candlestick chart"}
       src={"https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#"+encodeURIComponent(JSON.stringify(config))} />
     <SourceLink id="after-chart" className={styles.note} href={source}>View {symbol} chart on TradingView</SourceLink>
   </section>;

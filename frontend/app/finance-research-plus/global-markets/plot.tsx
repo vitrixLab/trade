@@ -1,3 +1,4 @@
+import {ChartReveal} from "@/app/chart-loading";
 import type {ReactNode} from "react";
 import type {Mode, Row} from "./charts";
 import s from "./charts.module.css";
@@ -42,7 +43,7 @@ export default function Plot({rows,mode,labels,title}:{rows:Row[];mode:Mode;labe
       <small>{tree?"Area shows share of displayed total · "+money.format(sum(shown)):
         bubble?"Market cap across · Annual trading value up · Equal marker sizes":
         trend?"Annual nominal GDP · 2023 to 2025":labels.join(" / ")+" · Zero baseline"}</small>
-      {shown.length>0 && <div className={s.canvas} tabIndex={0} role="region" aria-label={title+" chart, values in table below"}>
+      {shown.length>0 && <ChartReveal key={mode} shape={trend?"line":"bars"}><div className={s.canvas} tabIndex={0} role="region" aria-label={title+" chart, values in table below"}>
         <svg aria-hidden="true" viewBox={`0 0 ${width} 288`} style={{minWidth:width===560?420:width}}>
           {tree?tiles(shown):<>
             {[0,1,2,3,4].map(i=><g key={i}>
@@ -64,7 +65,7 @@ export default function Plot({rows,mode,labels,title}:{rows:Row[];mode:Mode;labe
             })}
           </>}
         </svg>
-      </div>}
+      </div></ChartReveal>}
       {rows.some(r=>r.values.includes(null)) && <small>Missing observations are excluded from the chart and marked N/A below.</small>}
     </>}
     <div className={s.data} tabIndex={0} role="region" aria-label={title+" values"}>

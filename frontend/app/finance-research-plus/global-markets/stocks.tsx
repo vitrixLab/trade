@@ -1,6 +1,7 @@
 "use client";
 import {useSearchParams} from "next/navigation";
-import {Activity,Views,Plot,setQuery} from "./charts";
+import {Activity} from "@/app/chart-loading";
+import {Views,Plot,setQuery} from "./charts";
 import { Skeleton } from "@/app/ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";

@@ -21,7 +21,7 @@ export function PairQuote({ symbol }: { symbol: string }) {
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, [symbol]);
   return <>
-    <div role="status" className="my-2 space-y-2 rounded-2xl border border-[var(--line)] bg-white p-4 text-sm shadow-sm">
+    <div role="status" aria-label="Pair quote" className="my-2 space-y-2 rounded-2xl border border-[var(--line)] bg-white p-4 text-sm shadow-sm">
       {quote && quote.symbol === symbol ? <>
         <p>{quote.source} · {quote.kind}</p>
         <p className="text-2xl">{quote.price} <span className="text-base">{quote.unit}</span></p>

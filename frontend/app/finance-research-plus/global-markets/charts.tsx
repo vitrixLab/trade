@@ -3,6 +3,7 @@
 import {lazy,Suspense,useRef,useState,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {ChartBar,ChartColumn,ChartLine,ChartPie,ChartScatter,LayoutDashboard,Maximize2,Table2,X} from "lucide-react";
+import {ChartLoading,ChartReveal} from "@/app/chart-loading";
 import s from "./charts.module.css";
 
 export function setQuery(values:Record<string,string>,replace=false) {
@@ -33,7 +34,8 @@ export function Views({name,param,modes,children}:{name:string;param:string;mode
       </button>;
     })}
   </div>;
-  const content=children(mode);
+  const body=children(mode);
+  const content=mode==="Bars" ? <ChartReveal shape="table">{body}</ChartReveal> : body;
   return <div className={s.views}>
     <div className={s.head}>{controls}
       <button type="button" aria-label={"Expand "+name} title="Expand chart" onClick={()=>{setOpen(true);dialog.current?.showModal();}}><Maximize2 size={17} aria-hidden/></button>
@@ -51,22 +53,9 @@ export type Row={name:string;code:string;values:(number|null)[]};
 
 const ChartBody=lazy(()=>import("./plot"));
 
-export function Activity({label}:{label:string}) {
-  return <span className={s.activity}>
-    <i aria-hidden="true"/>{label}
-  </span>;
-}
-
 export function Plot(props:{rows:Row[];mode:Mode;labels:string[];title:string}) {
   const table=props.mode==="Table";
-  return <Suspense fallback={
-    <div className={s.placeholder} role="status">
-      <div aria-hidden="true" className={table?s.lines:s.bars}>
-        {[45,70,58,93,72,36,65,82].map(h=><span key={h} style={table?undefined:{height:h+"%"}}/>)}
-      </div>
-      <Activity label={table?"Preparing table":"Preparing chart"}/>
-    </div>
-  }>
+  return <Suspense fallback={<ChartLoading shape={table?"table":props.mode==="Trends"?"line":"bars"}/>}>
     <ChartBody {...props}/>
   </Suspense>;
 }

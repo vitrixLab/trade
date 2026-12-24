@@ -1,3 +1,4 @@
+import {ChartReveal} from "@/app/chart-loading";
 import {Views} from "./charts";
 import s from "./charts.module.css";
 
@@ -27,11 +28,11 @@ export function BasketChart({rates}:{rates:string[]}) {
     return <figure className={s.figure}>
       <figcaption>{weights?"Currency basket":waterfall?"Change from example rates":mode==="Table"?"Scenario data":"One rate up 1%"} · Simulation</figcaption>
       <small>{weights?"Absolute basket weights":waterfall?"Each edited rate replaces its example in the order shown. Contributions depend on order.":"Sensitivity holds the other five rates fixed. Changes are in index points."}</small>
-      {weights?<svg viewBox="0 0 220 220" className={s.donut} aria-hidden="true">
+      {mode!=="Table" && <ChartReveal key={mode}>{weights?<svg viewBox="0 0 220 220" className={s.donut} aria-hidden="true">
         {rows.map((r,i)=><circle key={r.pair} cx="110" cy="110" r="87" fill="none" stroke={colors[i]} strokeWidth="32" pathLength="100"
           strokeDasharray={r.weight+" "+(100-r.weight)} strokeDashoffset={-rows.slice(0,i).reduce((n,a)=>n+a.weight,0)} transform="rotate(-90 110 110)"/>)}
         <text x="110" y="111" textAnchor="middle" fontWeight="bold" fontSize="26">100%</text><text x="110" y="132" textAnchor="middle">6 currencies</text>
-      </svg>:mode!=="Table" && <div className={s.canvas} role="region" aria-label="Simulated point changes" tabIndex={0}>
+      </svg>:<div className={s.canvas} role="region" aria-label="Simulated point changes" tabIndex={0}>
         <svg viewBox="0 0 540 244" style={{minWidth:490}} aria-hidden="true">
           <line x1="0" y1={y(0)} x2="540" y2={y(0)} stroke="#809388"/>
           {rows.map((r,i)=>{
@@ -45,7 +46,7 @@ export function BasketChart({rates}:{rates:string[]}) {
             </g>;
           })}
         </svg>
-      </div>}
+      </div>}</ChartReveal>}
       {waterfall && <p>{levels[0].toFixed(3)} to {end.toFixed(3)} · {signed(end-levels[0])} points</p>}
       <div className={s.data} role="region" tabIndex={0} aria-label="Dollar basket values"><table>
         <caption className="sr-only">Simulated basket by pair. Changes in points.</caption>
