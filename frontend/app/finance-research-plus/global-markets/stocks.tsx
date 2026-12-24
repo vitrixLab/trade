@@ -1,4 +1,7 @@
 "use client";
+import {useSearchParams} from "next/navigation";
+import {Activity} from "@/app/chart-loading";
+import {Views,Plot,setQuery} from "./charts";
 import { Skeleton } from "@/app/ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
@@ -54,6 +57,9 @@ export function Stocks() {
   },[revision]);
 
 
+  const pending = indexStatus==="loading"
+    ? status==="loading" ? "Fetching market data" : "Fetching index closes"
+    : status==="loading" ? "Fetching prices" : null;
   const stocks = usStocks.map(stock=>({...stock,quote:snapshot?.quotes.find(q=>
     q.symbol===stock.symbol && q.unit==="USD per share")}));
   return <>
@@ -65,9 +71,11 @@ export function Stocks() {
       </div>
       <small>Daily closing levels in index points · FRED data cached for up to one hour</small>
       <div role="status">
-        {(status==="loading" || indexStatus==="loading") && <span className="sr-only">Updating market data</span>}
+        {pending && <Activity label={pending}/>}
         {indexStatus==="failed" && <p>Index update failed. {extra ? "Showing previous closes." : "Try refreshing."}</p>}
         {status==="failed" && <p>Stock price request failed. {snapshot ? "Showing the last snapshot." : "Try refreshing."}</p>}
+      </div>
+      <div>
         {benchmarks.map(([id,name])=>{
           const composite = id==="NASDAQCOM";
           const close = composite ? snapshot?.nasdaq : extra?.[id];
@@ -87,6 +95,7 @@ export function Stocks() {
     <section className={`trade-scallops ${styles.metric}`}>
       <h2>US equities</h2>
       <small>USD per share · Delayed quotes and dated fund holdings. These are not live prices.</small>
+      {status==="loading" && <Activity label="Fetching prices"/>}
       {stocks.map(({symbol,label,quote})=>{
         const provider = Object.values(quoteSources).find(s=>s.name===quote?.source);
         return <div className={styles.stock} key={symbol}>
@@ -108,24 +117,32 @@ function display(value:number|null) {
 }
 
 function WorldMarkets() {
-  const [sort,setSort] = useState<"cap"|"traded">("cap");
-  const [expanded,setExpanded] = useState(false);
+  const params=useSearchParams();
+  const sort=params.get("rank")==="traded"?"traded":"cap";
+  const expanded=params.get("all")==="1";
   const ranked = [...markets].sort((a,b)=>(b[sort] ?? -1)-(a[sort] ?? -1));
   return <section className={`trade-scallops ${styles.metric}`}>
     <h2>Global equity markets</h2>
     <small>2025 · USD by economy across exchanges. N/A indicates an unpublished value in this snapshot.</small>
     <div className={styles.controls}>
-      <label>Rank markets by<select value={sort} onChange={e=>setSort(e.target.value==="cap" ? "cap" : "traded")}>
+      <label>Rank markets by<select value={sort} onChange={e=>setQuery({rank:e.target.value})}>
         <option value="cap">Market capitalization</option><option value="traded">Annual trading value</option>
       </select></label>
     </div>
-    <table className={styles.markets}>
+    <Views name="Equity markets" param="equities" modes={["Table","Columns","Bubbles","Treemap"]}>{mode=>{
+      const visible=ranked.slice(0,expanded?ranked.length:6);
+      const metric=sort==="cap"?"Market cap":"Annual trading value";
+      if(mode!=="Table") return <Plot mode={mode} title={"2025 "+(mode==="Treemap"?metric:"Equity markets")}
+        labels={mode==="Treemap"?[metric]:["Market cap","Annual trading value"]}
+        rows={visible.map((r,i)=>({code:String(i+1),name:r.name,values:mode==="Treemap"?[r[sort]]:[r.cap,r.traded]}))}/>;
+      return <table className={styles.markets}>
       <caption className="sr-only">2025 stock market capitalization and trading value in US dollars</caption>
       <thead><tr><th scope="col">Economy</th><th scope="col">Market cap</th><th scope="col">Traded</th></tr></thead>
       <tbody>{ranked.slice(0,expanded ? ranked.length : 6).map(row=>
         <tr key={row.name}><th scope="row">{row.name}</th><td>{display(row.cap)}</td><td>{display(row.traded)}</td></tr>)}</tbody>
-    </table>
-    <button className={styles.reset} aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+    </table>;
+    }}</Views>
+    <button className={styles.reset} aria-expanded={expanded} onClick={()=>setQuery({all:expanded?"":"1"})}>
       {expanded ? "Show fewer" : `Show all ${markets.length} economies`}
     </button>
     <small>World Federation of Exchanges via World Bank · Updated 16 Dec 2026</small>

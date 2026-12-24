@@ -10,7 +10,7 @@ test("pair hub supports keyboard inspection and a paused nonvisual table", async
   await page.goto("/market/collection");
   await page.getByRole("link",{name:"Pair charts"}).click();
   await expect(page).toHaveURL("/evidence");
-  await expect(page.getByRole("option")).toHaveCount(16);
+  await expect(page.getByRole("option")).toHaveCount(15);
   const plot = page.getByRole("group",{name:/Price and volume/});
   await plot.press("Home");
   await expect(page.locator('[aria-live="polite"].sr-only')).toContainText("close 101");

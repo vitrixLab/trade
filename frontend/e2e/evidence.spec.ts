@@ -29,12 +29,12 @@ test("review synthetic instruments and USD pairs on mobile", async ({ page }) =>
     {symbol:"BTCUSD", price:"12345", unit:"USD per coin", observedAt:"2026-12-01T00:00:00Z", source:"Binance.US", kind:"last trade"}
   ]}}));
   await page.getByRole("link",{name:"BTC / USD"}).click();
-  await expect(page.getByRole("status")).toContainText("12345");
-  await expect(page.getByRole("status")).toHaveCSS("background-image", "none");
+  await expect(page.getByRole("status",{name:"Pair quote"})).toContainText("12345");
+  await expect(page.getByRole("status",{name:"Pair quote"})).toHaveCSS("background-image", "none");
   await page.locator("summary").click();
   await expect(page.locator("pre")).toContainText("BTCUSD");
   await page.getByRole("link",{name:"ETH / USD"}).click();
-  await expect(page.getByRole("status")).toContainText("unavailable");
+  await expect(page.getByRole("status",{name:"Pair quote"})).toContainText("unavailable");
 });
 
 test("gold replay shows its spread and keeps feedback local", async ({ page }) => {

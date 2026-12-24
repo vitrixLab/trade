@@ -1,4 +1,5 @@
 "use client";
+import {Activity} from "./chart-loading";
 import { Skeleton } from "./ui-skeleton";
 
 import { useState, useSyncExternalStore } from "react";
@@ -131,7 +132,7 @@ function JournalRuns({ demo }: { demo: boolean }) {
     </div>
     <small>{demo ? "Free examples · Saved in this tab" :
       "New runs use OpenRouter credits. Review required."}</small>
-    <p role="status">{status || (runs.length ? `${runs.length} ${demo ? "sample" : "saved"} run${runs.length === 1 ? "" : "s"}` : "")}</p>
+    <p role="status">{busy ? <Activity label={status}/> : status || (runs.length ? `${runs.length} ${demo ? "sample" : "saved"} run${runs.length === 1 ? "" : "s"}` : "")}</p>
     {busy && !runs.length && <div aria-busy="true" className={styles.run}>
       <div className="grid flex-1 gap-2 py-1"><Skeleton width="80%"/><Skeleton width="55%"/></div>
     </div>}

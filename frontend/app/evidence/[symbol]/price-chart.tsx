@@ -1,4 +1,5 @@
 "use client";
+import {ChartLoading,ChartReveal} from "@/app/chart-loading";
 import { Skeleton } from "../../ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
@@ -79,6 +80,7 @@ function Plot({bars, line}: {bars:Bar[]; line:boolean}) {
         <div key={key}><dt>{key}</dt><dd>{key==="volume"?number.format(selected.volume):price(selected[key])}</dd></div>)}
     </dl>
     <p aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
+    <ChartReveal shape={line?"line":"candles"}>
     <div className={styles.plot} ref={host} tabIndex={0} role="group" aria-label="Price and volume. Use left and right arrows to inspect bars."
       onKeyDown={event => {
         if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
@@ -87,6 +89,7 @@ function Plot({bars, line}: {bars:Bar[]; line:boolean}) {
         const index = event.key === "Home" ? 0 : event.key === "End" ? bars.length-1 : next;
         if (bars[index]) inspect.current(index);
       }} />
+    </ChartReveal>
     <div className={styles.legend}>
       <span>Drag to pan · Scroll or pinch to zoom</span>
       <span>Arrow keys inspect bars. Home and End jump to the first and latest.</span>
@@ -144,10 +147,10 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
         </table>
       </div>}
     </>}
-    {bars.length ? !table && <Plot bars={bars} line={line}/> : !failed &&
+    {bars.length ? !table && <Plot key={String(line)} bars={bars} line={line}/> : !failed &&
       <div role="group" aria-label="Loading chart" aria-busy="true">
         <div className={styles.legend}><Skeleton width="56%"/><Skeleton width="25%"/></div>
-        <Skeleton variant="block" className={styles.plot}/>
+        <ChartLoading shape={line?"line":"candles"} label="Fetching price history" className={styles.plot}/>
         <div className={styles.legend}><Skeleton width="70%"/></div>
       </div>}
   </>;

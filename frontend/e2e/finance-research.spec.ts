@@ -91,6 +91,7 @@ test("global markets compares GDP, finds exchanges and calculates example DXY",a
   await page.getByRole("button",{name:"Next",exact:true}).click();
   await expect(page.getByText("Page 2 of 5")).toBeVisible();
   await page.getByRole("searchbox").fill("PHL");
+  await expect(page.locator("summary")).toHaveCount(1);
   await expect(page.locator("summary")).toContainText("Philippines");
   await page.getByRole("combobox",{name:"Year",exact:true}).selectOption("2023");
   await page.locator("summary").press("Enter");

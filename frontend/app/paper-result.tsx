@@ -1,3 +1,4 @@
+import {ChartReveal} from "./chart-loading";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -32,7 +33,7 @@ function Movement({ trade }: { trade: Trade }) {
   const path = trade.closes.map((p,i) => (i ? "L" : "M") + (68 + i*68) + " " + y(p)).join(" ");
   return <section className={s.box}>
     <h3><ChartSpline/>Price movement</h3>
-    <svg viewBox="0 0 510 158" className={s.chart} role="img" aria-label={`One-minute closes: ${trade.closes.join(", ")} USD. Dashed lines lead to the three hypothetical levels.`}>
+    <ChartReveal shape="line"><svg viewBox="0 0 510 158" className={s.chart} role="img" aria-label={`One-minute closes: ${trade.closes.join(", ")} USD. Dashed lines lead to the three hypothetical levels.`}>
       <defs><linearGradient id="price-fill" x2="0" y2="1"><stop stopColor="#1671ee" stopOpacity=".18"/><stop offset="1" stopColor="#1671ee" stopOpacity="0"/></linearGradient></defs>
       {[45300,45000,44700,44400].map(p => <g key={p}>
         <text x="4" y={y(p)+4} fontSize="12" fill="#465572">{money(p)}</text>
@@ -46,7 +47,7 @@ function Movement({ trade }: { trade: Trade }) {
         <circle cx="431" cy={y(p)} r="3.5"/>
         <text x="440" y={y(p)+[0,12,4][i]} fill="#142643" fontSize="13">{money(p)}</text>
       </g>)}
-    </svg>
+    </svg></ChartReveal>
     <p className={s.caption}>1 min closes · Dashed lines show scenarios</p>
   </section>;
 }
