@@ -184,6 +184,59 @@ class WorkspacePlansTests(unittest.TestCase):
 
     # ---------------------------------------------------------------- submit
 
+    def test_rejected_and_superseded_paper_plans_are_locked(self):
+        root = "/api/v1/workspaces/ws-alpha"
+        path = root + "/paper/XAUUSD"
+        data = dict(action="buy", price="2200", quantity="1", analysis="Check an example snapshot.")
+        reviewer = self._as("user-reviewer")
+        first = self._post(self.client, path, data).json()["plan_id"]
+        second = self._post(self.client, path, data | {"quantity":"2"}).json()["plan_id"]
+        for pid, outcome in [(first, "approved"), (second, "rejected")]:
+            review = self._post(reviewer, root+"/plans/"+pid+"/decisions",
+                                {"outcome":outcome, "reason":"Checked this edition."})
+            self.assertEqual(review.status_code, 200)
+            response = self._post(self.client, path+"/confirm", {"plan_id":pid})
+            self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.client.get(path).json()["status"], "rejected")
+        self.assertEqual(self.client.post(path, json=data).status_code, 403)
+
+    def test_paper_replay(self):
+        from unittest.mock import patch
+        from datetime import timedelta
+        root = "/api/v1/workspaces/ws-alpha"
+        path = root + "/paper/BTCUSD"
+        reviewer = self._as("user-reviewer")
+        other = self._as("user-analyst")
+        terms = dict(action="buy", price="45000", quantity="0.01", analysis="Test the prior close.")
+        for bad in [dict(quantity="0"), dict(price="NaN"), dict(quantity="1"),
+                    dict(action="bot"), dict(approved=True), dict(limit="2")]:
+            self.assertEqual(self._post(self.client, path, terms | bad).status_code, 422)
+        self.assertEqual(self._post(reviewer, path, terms).status_code, 403)
+        self.assertEqual(self.client.get(path.replace("ws-alpha", "other")).status_code, 404)
+        for action, limit, result in [("buy", None, "filled"), ("bid", "44000", "unfilled"),
+                                       ("bid", "46000", "filled"), ("bot", "44000", "bot_draft")]:
+            proposed = self._post(self.client, path, terms | dict(action=action, limit=limit))
+            self.assertEqual(proposed.status_code, 201, proposed.text)
+            pid = proposed.json()["plan_id"]
+            confirm = path + "/confirm"
+            body = {"plan_id": pid}
+            self.assertEqual(self._post(self.client, confirm, body).status_code, 409)
+            review = self._post(reviewer, root+"/plans/"+pid+"/decisions",
+                                {"outcome":"approved","reason":"Checked the example."})
+            self.assertEqual(review.status_code, 200, review.text)
+            self.assertEqual(self._post(other, confirm, body).status_code, 409)
+            self.assertEqual(self._post(self.client, confirm.replace("BTC", "ETH"), body).status_code, 409)
+            self.assertEqual(self._post(self.client, confirm, body | {"price":"1"}).status_code, 422)
+            with patch("app.api.v1.endpoints.paper_scenarios._now",
+                       return_value=datetime.now(timezone.utc)+timedelta(days=2)):
+                self.assertEqual(self._post(self.client, confirm, body).status_code, 409)
+            replay = self._post(self.client, confirm, body)
+            self.assertEqual(replay.status_code, 200, replay.text)
+            self.assertEqual(replay.json()["result"], result)
+            self.assertEqual(replay.json()["total"], "450.45" if result=="filled" else "0.00")
+            self.assertEqual(self._post(self.client, confirm, body).status_code, 409)
+            self.assertEqual(self.client.get(path).json()["status"], "recorded")
+
     def test_submit_requires_session(self):
         client = TestClient(app, base_url="http://localhost")
         response = client.post(

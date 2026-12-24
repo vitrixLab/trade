@@ -10,6 +10,10 @@ export default function Page() {
   return <SiteNotice title="Terms of use">
       <section><h2>Research and simulation</h2>
         <p>Use this preview to study markets and review sample plans. Prices may be delayed or incomplete. A simulated decision does not submit an order. Check price, timestamp and provider independently before relying on a result.</p></section>
+      <section id="paper-trading" className="scroll-mt-24"><h2>Paper trading</h2>
+        <p>Each exercise uses a price you enter. A buy uses that price. A bid fills only if the example price is at or below your limit. Unfilled bids expire immediately. The simulation assumes exact fills, a 0.10% fee and a separate $10,000 cap per exercise.</p>
+        <p>Only the author can replay the latest version once, after a different reviewer approves it and within 24 hours of submission. Your workspace retains the analysis, decision and replay record. Bot drafts remain inactive. No broker connection, live order or background monitoring is provided.</p>
+      </section>
       <section><h2>Accounts and responsible use</h2>
         <p>Use only workspaces you are authorized to access. Keep credentials private. Do not upload brokerage secrets or use the preview as your only record of a decision.</p></section>
       <section id="credits" className="scroll-mt-24"><h2>Third-party credits</h2>
@@ -18,9 +22,10 @@ export default function Page() {
           We use DM Sans and Instrument Serif via <SourceLink href="https://fontsource.org/">Fontsource</SourceLink>.</p>
         <p>Google provides optional account sign-in. OpenRouter connects AI research requests to the model provider identified on each result.</p>
       </section>
-      <section><h2>Market data and attribution</h2>
+      <section id="market-data" className="scroll-mt-24"><h2>Market data and attribution</h2>
         <p>Charts and prices identify their providers. Keep attribution with research exports and check provider permissions before redistribution. The copyright notice covers the site’s original material. Third-party data, software and marks belong to their respective owners.</p>
-        <p>Embedded charts are provided by <SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink>. Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
+        <p><SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink> controls the interactive charts for XAU/USD and EUR/USD. Each saved price is a separate observation and does not represent the history shown in the chart.</p>
+        <p>Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
       <section><h2>Financial sources</h2>
         <p>Market sources include Binance.US, Gold API, Frankfurter, the European Central Bank and OANDA through TradingView.
           World Bank indicators appear under <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>. We format and compare the figures for display.</p>

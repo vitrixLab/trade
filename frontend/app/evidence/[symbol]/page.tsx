@@ -1,3 +1,4 @@
+import { PaperPanel } from "../paper-panel";
 import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -88,7 +89,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
         })}</ul>
       </section>)}
     </div>
-      <RelatedRail topic="charts"/>
+      {pair ? <PaperPanel symbol={pair.symbol}/> : <RelatedRail topic="charts"/>}
     </main>
   </>;
 }
