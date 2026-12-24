@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { demoPlans, formatDemoTime } from "@/lib/demo-plans";
 import { chartPairs as pairs } from "@/lib/chart-data";
-import { PriceChart } from "./price-chart";
-import { ForexChart } from "./forex-chart";
+import { PairChart } from "../pair-chart";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
 import { marketQuery } from "@/lib/market-return";
@@ -69,9 +68,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
           <Link className="py-3 underline" href="/api-tester">API tester</Link>
         </div>
       </> : pair && <>
-        {pair.symbol === "XAUUSD" || pair.symbol === "EURUSD"
-          ? <ForexChart symbol={pair.symbol} />
-          : <PriceChart symbol={pair.symbol} />}
+        <PairChart symbol={pair.symbol}/>
       </>}
       {[
         {title:"Synthetic samples", items:demoPlans.map(p => p.evidence)},

@@ -1,10 +1,14 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useEffect,useState,useSyncExternalStore} from "react";
 import {ChartLoading} from "@/app/chart-loading";
 import s from "@/app/chart-loading.module.css";
 
+const subscribe=()=>()=>{};
+
 export function ChartFrame({src,title}:{src:string;title:string}) {
+  // Mount the frame with its event handlers so fast loads cannot beat hydration.
+  const hydrated=useSyncExternalStore(subscribe,()=>true,()=>false);
   const [pending,setPending]=useState(true);
   const [intro,setIntro]=useState(true);
   useEffect(()=>{
@@ -18,9 +22,9 @@ export function ChartFrame({src,title}:{src:string;title:string}) {
     return ()=>clearTimeout(timeout);
   },[pending]);
   return <div className={s.frame}>
-    <iframe title={title} src={src} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+    {hydrated && <iframe title={title} src={src} sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer" onLoad={()=>setPending(false)} onError={()=>setPending(false)}
-      onFocus={()=>{setPending(false);setIntro(false);}}/>
+      onFocus={()=>{setPending(false);setIntro(false);}}/>}
     {(pending || intro) && <div className={pending?s.overlay:s.intro}><ChartLoading shape="candles" label={pending?"Loading TradingView chart":"Drawing chart"}/></div>}
   </div>;
 }

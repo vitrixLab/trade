@@ -20,16 +20,16 @@
 @keyframes arrive { from { opacity:0; transform:translateY(3px); } }
 
 .trace { position:absolute; inset:10%; width:80%; height:80%; }
-.frame { position:relative; }
+.frame { position:relative; min-height:514px; }
 .overlay { position:absolute; inset:12px 0; background:white; pointer-events:none; }
 .overlay .placeholder { height:100%; }
 
-.reveal { position:relative; min-width:0; }
+.reveal { position:relative; min-width:0; isolation:isolate; }
 .curtain { display:none; }
 @media screen and (prefers-reduced-motion:no-preference) {
   .draw { animation:draw 1.25s ease-out 1.5s backwards; }
   .curtain {
-    display:block; position:absolute; inset:0; background:#fff; pointer-events:none;
+    display:block; position:absolute; inset:0; z-index:1; background:#fff; pointer-events:none;
     overflow:hidden; animation:uncover .5s ease-out 2.5s both;
   }
   .curtain .placeholder { height:100%; min-height:0; max-height:420px; }
