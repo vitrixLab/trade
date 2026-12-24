@@ -46,7 +46,7 @@ export function DashboardView({ sample }: { sample: DashboardSample }) {
           <div className={styles.review}>
             <div><strong>{!marker ? "Checking…" : marker.reviewed ? "Reviewed" : "Not reviewed"}</strong>
               <p id="review-note">{marker?.temporary ? "Changes last until you reload this tab." :
-                "This marker is personal to this browser."}</p>
+                "Saved on this browser only. Team decisions are separate."}</p>
               {marker?.reviewed && <small id="review-toggle-hint">Press again to clear the marker.</small>}
             </div>
             <button type="button" disabled={!marker} aria-pressed={marker?.reviewed}

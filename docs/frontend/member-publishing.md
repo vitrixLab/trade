@@ -8,7 +8,7 @@ The research blog displays three Trade Analysis articles per page. Each article 
 
 ## Setup
 
-Use the normal account metadata initializer against the target database before enabling submissions. For a standalone backend, run `python -m app.db.accounts` from backend with the application database configured. This adds blog_entitlements and blog_submissions. Deploy the API before the frontend. Preview environments pointing at an older API cannot take submissions.
+Use the normal account metadata initializer against the target database before enabling submissions. For a standalone backend, run `python -m app.db.accounts` from backend with the application database configured. This adds blog_entitlements, blog_submissions and blog_recovery. Deploy the API before the frontend. Preview environments pointing at an older API cannot take submissions.
 
 No billing integration is assumed. An authorized operator must verify payment independently, match the member's stable users.user_id, and set blog_entitlements.paid_until to the verified expiry as Unix seconds. Renewals update that row. To revoke access, expire it or remove it. Never take the expiry or user ID from the author form. A missing row grants no rights. Expiry prevents further submissions and access to the author's queue. It does not retract published work.
 
@@ -20,3 +20,11 @@ No billing integration is assumed. An authorized operator must verify payment in
 4. Verify the public URL while signed out. The public API serves title and body only for an approved article. Confirm withdrawn articles return 404 from the API.
 
 Before scaling beyond the pilot, connect billing events to grants and revocations, add a scoped reviewer console with an audit trail, and set submission quotas and retention policy.
+
+## Recovering an unfinished article
+
+After verifying publishing access, the editor requests a recovery key from `POST /api/v1/auth/blog/recovery`. The API checks the authenticated author, paid membership and completed profile. Each author has one key valid for up to an hour. The next authorized request replaces an expired key or a key whose active workspace list has changed. Publishing access also works with an empty workspace list.
+
+Treat the key and response as sensitive. Exclude the response body from logs and caches. The editor stores only encrypted draft data and recovery metadata in tab session storage. Sign back in as the same author in that tab before expiry. Successful submission and Discard draft clear the current draft. Closing the tab, clearing storage or losing access can prevent recovery. When recovery is unavailable, the form still works and warns the author to copy their text.
+
+For QA, type a title and body and wait for the saved indicator. Reload and verify both fields. Switch accounts and verify the previous text is absent. Test expiry, membership removal, a rejected submission, discard and successful submission with disposable accounts.

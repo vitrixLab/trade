@@ -43,7 +43,7 @@ test("the portfolio dashboard labels sample provenance and keeps review status l
   await expect(page.getByText("Snapshot marked as reviewed in this browser.")).toBeAttached();
   await page.reload();
   await expect(reviewToggle(page)).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("This marker is personal to this browser", { exact: false })).toBeVisible();
+  await expect(page.getByText("Saved on this browser only", { exact: false })).toBeVisible();
 });
 
 for (const failure of ["quota exceeded", "storage denied"]) {
@@ -211,7 +211,7 @@ test("the mobile title keeps its line count when Instrument Serif loads", async 
 
 test("sample portfolio stays protected and opens in the dashboard tab", async ({page}) => {
   await page.goto("/dashboard/sample");
-  await expect(page).toHaveURL(/login\?next=%2Fdashboard$/);
+  await expect(page).toHaveURL(/login\?next=%2Fdashboard%2Fsample$/);
   await signInToDashboard(page);
   await page.setViewportSize({width:360,height:800});
   await page.getByRole("link",{name:"Sample portfolio snapshot"}).click();

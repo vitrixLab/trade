@@ -1,5 +1,6 @@
 "use client";
 
+import { marketQuery } from "@/lib/market-return";
 import { RelatedRail } from "@/app/related-rail";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -21,7 +22,8 @@ const compactUsd = new Intl.NumberFormat("en-US", {
   style:"currency", currency:"USD", notation:"compact", maximumFractionDigits:2,
 });
 
-function Post({ row, saved, toggle, activity, hot, activityPending }: {
+function Post({ filters, row, saved, toggle, activity, hot, activityPending }: {
+  filters:string;
   activityPending:boolean;
   row: Series; saved: boolean; toggle: () => void; activity?:Activity; hot:boolean;
 }) {
@@ -41,7 +43,7 @@ function Post({ row, saved, toggle, activity, hot, activityPending }: {
     }
   }
 
-  return <article id={symbol} aria-labelledby={symbol + "-title"} data-movement={movement}
+  return <article tabIndex={-1} id={symbol} aria-labelledby={symbol + "-title"} data-movement={movement}
     className={movement ? `${styles.card} trade-scallops` : styles.card}>
     <div className={styles.byline}>
       <PairLogo symbol={symbol}/>
@@ -49,7 +51,7 @@ function Post({ row, saved, toggle, activity, hot, activityPending }: {
         <h2 id={symbol + "-title"}>{symbol.slice(0,-3)} / USD{hot && <span className={styles.hot}><Flame aria-hidden="true" size={15}/>Hot</span>}</h2>
         <p>{observation?.provider ?? provider} · {kind}</p>
       </div>
-      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/evidence/"+symbol.toLowerCase()} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
+      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/evidence/"+symbol.toLowerCase()+filters} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
     </div>
     <Quote row={row}/>
     {warning && <p className={styles.warning}>
@@ -72,7 +74,7 @@ function Post({ row, saved, toggle, activity, hot, activityPending }: {
       <button onClick={toggle} aria-pressed={saved} aria-label={(saved ? "Saved " : "Save ") + symbol}>
         <Bookmark size={17} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save"}
       </button>
-      <Link prefetch={false} href={sourcePath(symbol)}><FileText size={17} />Source<span className="sr-only"> for {symbol}</span></Link>
+      <Link prefetch={false} href={sourcePath(symbol) + filters}><FileText size={17} />Source<span className="sr-only"> for {symbol}</span></Link>
       <button onClick={share}><Link2 size={17} />Copy link<span className="sr-only"> for {symbol}</span></button>
     </div>
     <p aria-live="polite" className="break-all px-5 pb-4 text-sm empty:p-0">{copy}</p>
@@ -153,6 +155,9 @@ export function CollectionFeed() {
     try { localStorage.setItem(storageKey, JSON.stringify(next)); }
     catch { setTemporary(true); }
   }
+  const filters = marketQuery(Object.fromEntries(
+    Array.from(query).filter(([key]) => query.getAll(key).length === 1)
+  ));
   const ranked = rankPairs(series ?? [],tickers ?? {},view,sort,search);
   const posts = ranked.posts.filter(row=>!onlySaved || saved.includes(row.symbol));
   const filtered = search || view !== "all" || sort !== "newest";
@@ -160,15 +165,25 @@ export function CollectionFeed() {
   const index = posts.findIndex(row => row.symbol === target);
   const requested = index < 0 ? query.get("page") ?? "1" : String(1 + Math.floor(index / size));
   const {entries,current,pages} = paginate(posts,requested,size);
+  const settled = ready && (Boolean(tickers) || (view === "all" && !["volume","rise","fall"].includes(sort)));
+  const focused = useRef("");
   useEffect(() => {
-    if (ready && target) document.getElementById(target)?.scrollIntoView();
-  }, [ready,target,current]);
+    if (!target) focused.current = "";
+    if (!settled || index < 0 || focused.current === target) return;
+    const card = document.getElementById(target);
+    if (card) {
+      card.focus({preventScroll:true});
+      card.scrollIntoView();
+      focused.current = target;
+    }
+  }, [settled,index,target,current]);
 
   return <div className={`feed-layout ${styles.layout}`}>
     <div className={styles.sidebar}>
       <Link href="/research"><ArrowLeft />Research</Link>
       <h1>Market data collection</h1>
       <Link className="mb-2 px-3 underline" href="/evidence">Pair charts</Link>
+      <Link className="mb-2 px-3 underline" href="/market/source">All sources</Link>
       <div className={styles.filters}>
         <button aria-pressed={!onlySaved} onClick={() => navigate(1,false)}><Newspaper />Feed</button>
         <button ref={savedFilter} aria-pressed={onlySaved} onClick={() => navigate(1,true)}><Bookmark />Saved</button>
@@ -214,7 +229,8 @@ export function CollectionFeed() {
         {onlySaved && !saved.length ? "Choose Save on a feed post to follow that instrument here." :
           "No matching pairs. Try another filter or search."}
       </p>}
-      {entries.map(row => <Post key={row.symbol} row={row} saved={saved.includes(row.symbol)}
+      {settled && target && index < 0 && <p role="status">That pair is no longer in these results.</p>}
+      {entries.map(row => <Post filters={filters} key={row.symbol} row={row} saved={saved.includes(row.symbol)}
         activityPending={!tickers} activity={tickers?.[row.symbol]} hot={ranked.hot.includes(row.symbol)} toggle={() => toggle(row.symbol)} />)}
       {pages > 1 && <nav aria-label="Pagination" className={styles.pages}>
         <button disabled={current === 1} onClick={() => navigate(current-1)}>Previous</button>

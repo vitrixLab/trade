@@ -11,7 +11,7 @@ export const metadata = { title: "Market sources — Trade Analysis" };
 
 export default async function Sources() {
   return <>
-    <SiteHeader current="/research" access={await readAccess()}/>
+    <SiteHeader current={"/market/source"} access={await readAccess()}/>
     <main className="feed-layout" id="main">
       <div className="feed-rail">
         <Link className="inline-flex items-center gap-2 py-3" href="/market/collection"><ArrowLeft size={16} aria-hidden/> Market feed</Link>

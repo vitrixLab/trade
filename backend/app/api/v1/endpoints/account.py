@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.db.accounts import blog_entitlements, blog_submissions, challenges, members, sessions, users, workspaces
+from app.db.accounts import blog_entitlements, blog_recovery, blog_submissions, challenges, members, sessions, users, workspaces
 from app.db.session import get_db
 
 router = APIRouter(prefix="/auth")
@@ -271,6 +271,38 @@ def paid_author(request: Request, db: Session) -> str:
     if not entitled:
         raise HTTPException(403, "An active publishing membership and completed profile are required.")
     return user_id
+
+
+@router.post("/blog/recovery", dependencies=[Depends(from_frontend)])
+def recovery(request: Request, response: Response, db: Session = Depends(get_db)):
+    """Issue a short-lived editor key. Unsubmitted text never leaves the tab."""
+    author = paid_author(request, db)
+    ids = db.scalars(select(members.c.workspace_id).where(
+        members.c.user_id == author, members.c.status == "active"
+    ).order_by(members.c.workspace_id))
+    scope = digest(",".join(ids))
+    now = int(time.time())
+    response.headers["Cache-Control"] = "private, no-store"
+    keys = blog_recovery.c
+    for _ in range(2):
+        row = db.execute(select(blog_recovery).where(keys.user_id == author)).mappings().first()
+        if row and row.scope == scope and row.expires > now:
+            return {"key": row.key_hex, "expires": row.expires}
+        values = dict(scope=scope, key_hex=secrets.token_hex(32), expires=now + 3600)
+        try:
+            if row:
+                result = db.execute(update(blog_recovery).where(
+                    keys.user_id == author, keys.key_hex == row.key_hex).values(**values))
+                if not result.rowcount:
+                    db.rollback()
+                    continue
+            else:
+                db.execute(insert(blog_recovery).values(user_id=author, **values))
+            db.commit()
+            return {"key": values["key_hex"], "expires": values["expires"]}
+        except IntegrityError:
+            db.rollback()
+    raise HTTPException(409, "Retry draft recovery.")
 
 
 @router.get("/blog/submissions")

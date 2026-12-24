@@ -9,7 +9,7 @@ export default async function Article({params}:{params:Promise<{id:string}>}) {
   const {id} = await params;
   const item = articles.find(a=>a.id===id);
   if (!item) notFound();
-  return <ResearchShell reading>
+  return <ResearchShell reading articleId={id}>
     <Link href={library}>← All financial articles</Link>
     <article className={styles.panel}>
       <small>{item.institution} · <time>{item.date}</time> · Historical release</small>

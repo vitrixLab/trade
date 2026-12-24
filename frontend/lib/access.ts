@@ -20,8 +20,20 @@ export function canOpen(access: { role: AccessRole; needsSetup?: boolean }, path
   return access.role === "user" && (!access.needsSetup || link.path === "/account");
 }
 
-// Only internal destinations in our user navigation can be resumed after sign-in.
+const queuePath = /^\/workspaces\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/reviews(?:\?status=(?:pending|decided))?$/;
+
+export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; workspaceIds?: string[] }) {
+  if (access.role !== "user") return null;
+  if (access.needsSetup) return { href: "/account", label: "Finish setup" };
+  const ids = access.workspaceIds ?? [];
+  const href = "/workspaces/" + ids[0] + "/reviews?status=pending";
+  if (ids.length === 1 && queuePath.test(href)) return { href, label: "Team reviews" };
+  return { href: "/account#workspaces", label: ids.length ? "Choose workspace" : "Workspace access" };
+}
+
 export function returnPath(value: unknown) {
+  if (typeof value === "string" && (queuePath.test(value) ||
+    ["/dashboard/sample", "/blog/write", "/research#journal-title"].includes(value))) return value;
   return siteLinks.find(link => link.path === value && link.access === "user")?.path ?? "/account";
 }
 

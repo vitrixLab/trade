@@ -125,6 +125,7 @@ function ActionForm({ plan, progress, ready, record }: {
           </label>
         ))}
       </fieldset>}
+      <small>Simulation only. Decisions stay in this tab.</small>
       <label htmlFor="plan-message">{draft ? "Analyst note" : "Reason for decision"}</label>
       <textarea id="plan-message" aria-describedby="plan-hint" rows={2} required maxLength={600} value={message}
         onChange={e => setMessage(e.target.value)}

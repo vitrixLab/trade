@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 let accountChannel: BroadcastChannel | null = null;
@@ -9,8 +10,13 @@ export function notifyAccessChange() {
 }
 
 export function SessionRefresh({ validFor }: { validFor?: number }) {
+  const router = useRouter();
   useEffect(() => {
-    const refresh = () => window.location.reload();
+    const refresh = () => {
+      // Only the public demo can keep its mounted inputs through an account change.
+      if (window.location.pathname === "/workspace") router.refresh();
+      else window.location.reload();
+    };
     const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("trade-account");
     accountChannel = channel;
     if (channel) channel.onmessage = refresh;
@@ -18,6 +24,6 @@ export function SessionRefresh({ validFor }: { validFor?: number }) {
     window.addEventListener("pageshow", restore);
     const timer = validFor === undefined ? undefined : window.setTimeout(refresh, validFor);
     return () => { channel?.close(); accountChannel = null; clearTimeout(timer); window.removeEventListener("pageshow", restore); };
-  }, [validFor]);
+  }, [router, validFor]);
   return null;
 }

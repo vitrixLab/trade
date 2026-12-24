@@ -8,28 +8,30 @@ import { PriceChart } from "./price-chart";
 import { ForexChart } from "./forex-chart";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
+import { marketQuery } from "@/lib/market-return";
 import { PairQuote } from "./pair-quote";
 import { GoldEvidence } from "./gold-evidence";
 
 
-type Props = { params: Promise<{ symbol: string }> };
+type Props = { searchParams: Promise<Record<string,string | string[] | undefined>>; params: Promise<{ symbol: string }> };
 
 export async function generateMetadata({ params }: Props) {
   return { title: (await params).symbol.toUpperCase() + " evidence — Trade Analysis" };
 }
 
-export default async function EvidencePage({ params }: Props) {
+export default async function EvidencePage({ params, searchParams }: Props) {
+  const filters = marketQuery(await searchParams);
   const { symbol } = await params;
   const plan = demoPlans.find(p => p.evidence.symbol.toLowerCase() === symbol);
   const pair = pairs.find(p => p.symbol.toLowerCase() === symbol);
   if (!plan && !pair) notFound();
   const sample = plan?.evidence;
   if (plan && sample?.symbol === "USGOLD") return <>
-    <SiteHeader current="/evidence" access={await readAccess()} />
+    <SiteHeader current={"/evidence/" + symbol} access={await readAccess()} />
     <GoldEvidence plan={plan}/>
   </>;
   return <>
-    <SiteHeader current="/evidence" access={await readAccess()} />
+    <SiteHeader current={"/evidence/" + symbol} access={await readAccess()} />
     <main id="main" className="feed-layout">
       <div className="feed-rail">
       <p className="text-sm font-semibold uppercase tracking-widest text-[var(--green)]">
@@ -38,7 +40,7 @@ export default async function EvidencePage({ params }: Props) {
       <h1 className="my-4 text-5xl sm:text-6xl" style={{fontFamily:"var(--display)"}}>{sample?.name ?? pair?.label}</h1>
       <Link className="mr-4 inline-block py-3 underline" href={pair ? "/evidence?pair="+pair.symbol : "/evidence"}>Pair charts</Link>
       {pair && <>
-        <Link className="inline-block py-3 underline" href="/market/collection">Market feed</Link>
+        <Link className="inline-block py-3 underline" href={"/market/collection" + filters + (pair ? "#" + pair.symbol : "")}>Market feed</Link>
         {pair.symbol !== "EURUSD" && <PairQuote key={pair.symbol} symbol={pair.symbol} />}
       </>}
       </div>

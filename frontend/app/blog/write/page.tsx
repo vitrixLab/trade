@@ -1,4 +1,5 @@
 import { RelatedRail } from "@/app/related-rail";
+import { withDestination } from "@/lib/access";
 import Link from "next/link";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
@@ -9,7 +10,7 @@ export const metadata = {title:"Write a post — Trade Analysis",robots:{index:f
 export default async function Write() {
   const access = await readAccess();
   return <>
-    <SiteHeader current="/blog" access={access}/>
+    <SiteHeader current="/blog/write" access={access}/>
     <main id="main" className="feed-layout">
       <div className="feed-rail">
         <Link className="inline-block py-3 underline" href="/blog">← Research blog</Link>
@@ -19,8 +20,8 @@ export default async function Write() {
       <div className="feed-stream">
         <section>
           {access.unavailable ? <p>Account verification is unavailable. Try again later.</p> :
-            access.role !== "user" ? <Link className="inline-block py-3 underline" href="/login">Sign in to check your membership</Link> :
-            access.needsSetup ? <Link className="inline-block py-3 underline" href="/account">Finish setting up your profile</Link> : <Editor/>}
+            access.role !== "user" ? <Link className="inline-block py-3 underline" href={withDestination("/login", "/blog/write")}>Sign in to check your membership</Link> :
+            access.needsSetup ? <Link className="inline-block py-3 underline" href={withDestination("/account", "/blog/write")}>Finish setting up your profile</Link> : <Editor/>}
         </section>
       </div>
       <RelatedRail topic="research"/>

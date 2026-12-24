@@ -38,7 +38,7 @@ test("workspace shares the selected sample without copying the reviewer draft", 
 
 test("a plan moves from analyst submission to a reasoned decision in one demo tab", async ({ page, context }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Open review queue" }).click();
+  await page.getByRole("link", { name: "Try review demo" }).click();
   await expect(page.getByRole("heading", { name: "Spot gold quote review" })).toBeVisible();
 
   const filters = page.getByRole("navigation", { name: "Filter plans" });

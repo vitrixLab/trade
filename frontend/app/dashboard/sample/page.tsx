@@ -8,7 +8,7 @@ import { SiteHeader } from "../../site-header";
 export const metadata = { title: "Sample portfolio snapshot — Trade Analysis" };
 
 export default async function SamplePortfolioPage() {
-  const access = await requirePage("/dashboard");
+  const access = await requirePage("/dashboard", "/dashboard/sample");
   return <>
     <SiteHeader current="/dashboard" access={access} />
     <main id="main" className="feed-layout">

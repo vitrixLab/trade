@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { backendOrigin } from "@/lib/backend-origin.mjs";
+import { withDestination } from "@/lib/access";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../../site-header";
 import {
@@ -137,8 +138,10 @@ export default async function ReviewsPage({
   const { status = "pending" } = await searchParams;
   if (status !== "pending" && status !== "decided") notFound();
   const access = await readAccess();
-  if (access.role !== "user") {
-    redirect(access.role === "public" ? "/login" : "/account");
+  if (access.unavailable) throw new Error("Could not verify your session.");
+  if (access.role !== "user" || access.needsSetup) {
+    const next = "/workspaces/" + workspace_id + "/reviews?status=" + status;
+    redirect(withDestination(access.role === "public" ? "/login" : "/account", next));
   }
   const session = (await cookies()).get("trade_web_session")?.value;
   const queue = await fetchQueue(workspace_id, session, status);

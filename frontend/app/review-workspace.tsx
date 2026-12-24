@@ -52,7 +52,7 @@ function RecordDate({ record }: { record: ReviewRecord }) {
   return <time dateTime={record.date}>{formatRecordDate(record.date)}</time>;
 }
 
-export function ReviewHome({ records }: { records: ReviewRecord[] }) {
+export function ReviewHome({ records, team }: { team: { href: string; label: string } | null; records: ReviewRecord[] }) {
   const reviewed = useReviews(records);
   const remaining = records.filter(record => !reviewed.includes(record.edition));
   const next = remaining[0];
@@ -62,13 +62,14 @@ export function ReviewHome({ records }: { records: ReviewRecord[] }) {
       <main className="frame" id="main">
         <section className="workspace-entry" aria-labelledby="workspace-title">
           <div>
-            <div className="eyebrow"><span className="short-rule" /> Team workspace demo</div>
+            <div className="eyebrow"><span className="short-rule" /> {team ? "Team reviews" : "Team workspace demo"}</div>
             <h1 id="workspace-title">Research <em>workspace</em></h1>
-            <p className="intro">Follow a sample plan from dated evidence to a reviewer’s decision.</p>
+            <p className="intro">{team ? "Open your team queue or practice with a simulated plan." : "Follow a sample plan from dated evidence to a reviewer’s decision."}</p>
             <nav className="entry-actions page-shortcuts" aria-label="Quick links">
-              <Link href="/workspace?status=pending" className="primary-action">
-                Open review queue <ArrowRight size={17} aria-hidden="true" />
+              <Link href={team?.href ?? "/workspace?status=pending"} className="primary-action">
+                {team?.label ?? "Try review demo"} <ArrowRight size={17} aria-hidden="true" />
               </Link>
+              {team && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
               <a href="#spot-heading" className="quiet-link">Market prices</a>
               <a href="#list-title" className="quiet-link">Review list</a>
               <Link href="/market/collection" className="quiet-link">Collection data</Link>
@@ -198,7 +199,7 @@ export function ReviewDetail({ record, paperPilot, signedIn }: {
         <div className={order.marker}>{controls}</div>
         <p>Review only. No approval or order is sent.</p>
       </section>
-      <Link className={order.demo} href="/workspace?status=pending">Open the team review demo <ArrowRight/></Link>
+      <Link className={order.demo} href="/workspace?status=pending">Try the public review demo <ArrowRight/></Link>
     </article>
     <RelatedRail topic="portfolio"/>
   </main>;

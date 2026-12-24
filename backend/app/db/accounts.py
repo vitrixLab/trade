@@ -37,6 +37,14 @@ challenges = Table(
     Column("expires", Integer, nullable=False, index=True),
 )
 
+blog_recovery = Table(
+    "blog_recovery", metadata,
+    Column("user_id", ForeignKey(users.c.user_id), primary_key=True),
+    Column("scope", String(64), nullable=False),
+    Column("key_hex", String(64), nullable=False),
+    Column("expires", Integer, nullable=False),
+)
+
 blog_entitlements = Table(
     "blog_entitlements", metadata,
     Column("user_id", ForeignKey(users.c.user_id), primary_key=True),

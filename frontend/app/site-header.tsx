@@ -17,7 +17,7 @@ export function SiteHeader({ current, access }: { current: string; access: SiteA
         <span aria-hidden="true" className="brand-mark"><i /><i /><i /></span>Trade Analysis
       </Link>
       <WorkspaceNav>
-        {links.map(link => link.path === '/research' && access ? <ResearchMenu key={link.path} current={current}/> : <Link key={link.path} href={link.path} aria-current={current === link.path ? "page" : undefined}>
+        {links.map(link => link.path === '/research' && access ? <ResearchMenu key={link.path} current={current}/> : <Link key={link.path} href={link.path} aria-current={current === link.path ? "page" : current.startsWith(link.path + "/") ? "location" : undefined}>
           {link.label}
         </Link>)}
         {access && <MediaMenu current={current} articles={posts.slice(0,2).map(({slug,title,topic}) => ({

@@ -1,4 +1,5 @@
 import { RelatedRail } from "@/app/related-rail";
+import { marketQuery } from "@/lib/market-return";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -77,7 +78,11 @@ async function LatestTrade({ symbol, base }: { symbol: Parameters<typeof lastTra
   );
 }
 
-export default async function SourcePage({ params }: { params: Promise<{ symbol: string }> }) {
+export default async function SourcePage({ params, searchParams }: {
+  params: Promise<{ symbol: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const filters = marketQuery(await searchParams);
   const { symbol: slug } = await params;
   const symbol = collectionSymbols.find(item => item.toLowerCase() === slug);
   if (!symbol) notFound();
@@ -86,10 +91,10 @@ export default async function SourcePage({ params }: { params: Promise<{ symbol:
   const base = symbol.slice(0, -3);
 
   return <>
-    <SiteHeader current="/research" access={access} />
+    <SiteHeader current={"/market/source/" + slug} access={access} />
     <main className="feed-layout" id="main">
       <div className="feed-rail">
-        <Link className="inline-flex items-center gap-2 py-3" href={"/market/collection#" + symbol}>
+        <Link className="inline-flex items-center gap-2 py-3" href={"/market/collection" + filters + "#" + symbol}>
           <ArrowLeft size={16} /> Market feed
         </Link>
         <p className="mt-4 text-sm font-semibold uppercase tracking-widest text-[var(--green)]">Market source</p>
@@ -104,7 +109,7 @@ export default async function SourcePage({ params }: { params: Promise<{ symbol:
               <PairLogo symbol={symbol}/>
               <h2 className="text-xl font-semibold">Saved observation</h2>
             </div>
-            <Link href={"/evidence/" + symbol.toLowerCase()} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--green)] px-4 py-3 text-white">
+            <Link href={"/evidence/" + symbol.toLowerCase() + filters} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--green)] px-4 py-3 text-white">
               <ChartCandlestick size={18} aria-hidden="true" /> View chart
               <span className="sr-only">for {symbol.slice(0, -3)} / USD</span>
             </Link>

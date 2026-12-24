@@ -16,7 +16,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.api.v1.endpoints.account import CHALLENGE, LEGACY_SESSION, SESSION, google_keys
 from app.core.config import settings
-from app.db.accounts import blog_entitlements, blog_submissions, metadata, sessions
+from app.db.accounts import blog_entitlements, blog_recovery, blog_submissions, members, metadata, sessions
 from app.db.session import get_db
 from app.main import app
 
@@ -86,6 +86,8 @@ class AccountTests(unittest.TestCase):
         return self.client.post("/api/v1/auth/google", json={"credential": token})
 
     def test_blog_submission_requires_current_entitlement(self):
+        recovery = "/api/v1/auth/blog/recovery"
+        self.assertEqual(self.client.post(recovery).status_code, 401)
         path = "/api/v1/auth/blog/submissions"
         post = {"title": "Review", "body": "An original research article for editorial review."}
         self.assertEqual(self.client.post(path, json=post).status_code, 401)
@@ -96,6 +98,18 @@ class AccountTests(unittest.TestCase):
             user = db.execute(select(sessions.c.user_id)).scalar_one()
             db.execute(blog_entitlements.insert().values(user_id=user, paid_until=int(time.time())+600))
             db.commit()
+        key = self.client.post(recovery)
+        self.assertIn("no-store", key.headers["cache-control"])
+        self.assertEqual(key.json(), self.client.post(recovery).json())
+        with self.db() as db:
+            db.execute(update(members).values(status="inactive"))
+            db.commit()
+        rotated = self.client.post(recovery).json()
+        self.assertNotEqual(key.json()["key"], rotated["key"])
+        with self.db() as db:
+            db.execute(update(blog_recovery).values(expires=0))
+            db.commit()
+        self.assertNotEqual(rotated["key"], self.client.post(recovery).json()["key"])
         self.assertEqual(self.client.post(path, json=post, headers={"Origin": "https://other.example"}).status_code, 403)
         self.assertEqual(self.client.post(path, json=dict(post, body=" ")).status_code, 422)
         self.assertEqual(self.client.post(path, json=post).status_code, 201)
@@ -111,6 +125,7 @@ class AccountTests(unittest.TestCase):
             db.commit()
         self.assertEqual(self.client.post(path, json=post).status_code, 403)
 
+        self.assertEqual(self.client.post(recovery).status_code, 403)
         self.client.cookies.clear()
         self.assertEqual(self.client.get(public).json(), post)
         entry = self.client.get("/api/v1/blog").json()["entries"][0]

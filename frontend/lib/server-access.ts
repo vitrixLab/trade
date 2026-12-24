@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { type AccessRole, canOpen, siteLinks, withDestination } from "./access";
 import { backendOrigin } from "./backend-origin.mjs";
 
-export type SiteAccess = { role: AccessRole; validFor?: number; needsSetup?: boolean; unavailable?: boolean; paperPilot?: boolean };
+export type SiteAccess = { role: AccessRole; workspaceIds?: string[]; validFor?: number; needsSetup?: boolean; unavailable?: boolean; paperPilot?: boolean };
 
 export const readAccess = cache(async (): Promise<SiteAccess> => {
   const session = (await cookies()).get("trade_web_session")?.value;
@@ -20,6 +20,7 @@ export const readAccess = cache(async (): Promise<SiteAccess> => {
       const account = await response.json();
       if (account.access_role === "user" && Number.isFinite(account.expires_at)) {
         return { role: "user", validFor: Math.max(1000, account.expires_at * 1000 - Date.now() + 1000),
+          workspaceIds: account.workspaces?.map((w: { workspace_id: string }) => w.workspace_id),
           needsSetup: account.display_name === null,
           paperPilot: Boolean(process.env.PAPER_PILOT_EMAIL && process.env.PAPER_RESEARCH_TOKEN &&
             process.env.AI_BACKEND_ORIGIN && account.email === process.env.PAPER_PILOT_EMAIL &&
@@ -30,12 +31,12 @@ export const readAccess = cache(async (): Promise<SiteAccess> => {
   return { role: "public", unavailable: true };
 });
 
-export async function requirePage(path: string) {
+export async function requirePage(path: string, next = path) {
   if (!siteLinks.some(link => link.path === path)) notFound();
   const access = await readAccess();
   if (!canOpen(access, path)) {
     if (access.unavailable) throw new Error("Could not verify your session.");
-    redirect(withDestination(access.role === "user" ? "/account" : "/login", path));
+    redirect(withDestination(access.role === "user" ? "/account" : "/login", next));
   }
   return access;
 }

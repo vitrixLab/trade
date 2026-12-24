@@ -2,6 +2,7 @@
 import { Skeleton } from "./ui-skeleton";
 
 import { useState, useSyncExternalStore } from "react";
+import { withDestination } from "@/lib/access";
 import Link from "next/link";
 import Image from "next/image";
 import { History, Play, Plus } from "lucide-react";
@@ -68,7 +69,7 @@ export function PaperResearch({ enabled, signedIn }: { enabled: boolean; signedI
     </div>
     {enabled || local ? <JournalRuns key={enabled ? "live" : "demo"} demo={!enabled} /> : <>
       <p>{signedIn ? "Pilot access required." :
-        <><Link className="underline" href="/login">Sign in</Link> with the pilot account.</>}</p>
+        <><Link className="underline" href={withDestination("/login", "/research#journal-title")}>Sign in</Link> with the pilot account.</>}</p>
       <div className={styles.actions}>
         <button disabled>Saved runs</button>
         <button disabled>Run or reuse</button>

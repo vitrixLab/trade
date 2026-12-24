@@ -67,6 +67,11 @@ test("member editor retains rejected text and confirms a queued submission", asy
   await page.goto("/blog/write");
   await expect(page.getByText(/needs an active publishing membership/)).toBeVisible();
 
+  const expires = Math.floor(Date.now()/1000)+3600;
+  let key = "11".repeat(32);
+  await page.route("**/api/v1/auth/blog/recovery", route=>route.fulfill({
+    json:{key,expires}
+  }));
   let expired = true;
   await page.route("**/api/v1/auth/blog/submissions",route=>{
     if (route.request().method()==="GET") return route.fulfill({json:[]});
@@ -75,13 +80,21 @@ test("member editor retains rejected text and confirms a queued submission", asy
   });
   await page.reload();
   await page.getByLabel("Title").fill("Field notes");
-  const body = page.getByLabel("Article",{exact:true});
+  const body = page.getByRole("textbox",{name:"Article",exact:true});
   await expect(body).toHaveAccessibleDescription(/20 to 12,000 characters/);
   await body.fill(" ".repeat(25));
   await page.getByRole("button",{name:"Submit for review"}).click();
   await expect(body).toBeFocused();
   await expect(page.getByRole("status")).toContainText("at least 20 characters");
   await body.fill("My notes on matching market observations.");
+  await expect(page.getByText(/Saved in this tab until/)).toBeVisible();
+  key = "22".repeat(32);
+  await page.reload();
+  await expect(body).toHaveValue("");
+  key = "11".repeat(32);
+  await page.reload();
+  await expect(page.getByText("Draft restored in this tab.")).toBeVisible({timeout:15000});
+  await expect(body).toHaveValue("My notes on matching market observations.");
   const submit = page.getByRole("button",{name:"Submit for review"});
   await submit.click();
   await expect(page.getByText(/Your text is still here/)).toBeVisible();
@@ -89,5 +102,12 @@ test("member editor retains rejected text and confirms a queued submission", asy
   expired = false;
   await submit.click();
   await expect(page.getByText(/Field notes.*pending/)).toBeVisible();
+  await expect(body).toHaveValue("");
+  await page.reload();
+  await expect(body).toHaveValue("");
+  await body.fill("An unsent draft to discard.");
+  await expect(page.getByText(/Saved in this tab until/)).toBeVisible();
+  await page.getByRole("button",{name:"Discard draft"}).click();
+  await page.reload();
   await expect(body).toHaveValue("");
 });
