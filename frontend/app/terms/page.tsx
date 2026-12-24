@@ -1,7 +1,8 @@
 import { SourceLink } from "@/app/source-link";
 import { SiteNotice } from "../site-notice";
 import { outlets } from "@/lib/headlines";
-import publications from "../finance-research-plus/publications.json";
+import { articles } from "../finance-research-plus/fixtures";
+import { publishers } from "../finance-research-plus/institutions";
 
 export const metadata = {title:"Terms of use — Trade Analysis"};
 
@@ -23,7 +24,16 @@ export default function Page() {
       <section><h2>Financial sources</h2>
         <p>Market sources include Binance.US, Gold API, Frankfurter, the European Central Bank and OANDA through TradingView.
           World Bank indicators appear under <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>. We format and compare the figures for display.</p>
-        <p>Finance Research+ draws on publications from {[...new Set(publications.map(item => item.institution))].sort().join(", ")}.</p>
+      </section>
+      <section id="institutional-credits"><h2>Financial publications and institutional marks</h2>
+        <p>Finance Research+ uses names and initials to identify publishers. We created the initials badges for this site. The institutions do not sponsor or endorse our summaries or analysis.</p>
+        <p>Original publications, logos, seals and trademarks belong to their respective rights holders. These terms grant no permission to reproduce them. Check the publisher's usage policy before reusing material.</p>
+        <ul className="list-disc space-y-2 pl-5">
+          {[...new Set(articles.map(item => item.institution))].sort().map(name => {
+            const publisher = publishers[name];
+            return <li key={name}>{publisher ? <SourceLink href={publisher.policy}>{name}</SourceLink> : name}</li>;
+          })}
+        </ul>
       </section>
       <section><h2>News and publisher images</h2>
         <p>Our news feed links to {outlets.map(([name]) => name).join(", ")}. Headlines and featured images belong to their respective publishers, photographers or rights holders. Follow each story’s source link for the original publication.</p>

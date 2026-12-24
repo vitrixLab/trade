@@ -150,3 +150,20 @@ test("institutional library keeps topic filters across pages and links original 
   await page.getByText(/Energy costs weigh/).click();
   await expect(page.getByText(/Read the original publication/)).toHaveAttribute("href",/^https:\/\/www\.worldbank\.org\//);
 });
+
+test("article badges match the publisher credits at phone width",async ({page})=>{
+  test.skip(process.env.FINANCE_RESEARCH_PILOT!=="1","Local pilot only");
+  await page.setViewportSize({width:320,height:780});
+  await page.goto(root+"/articles?institution=World+Bank");
+  const names = await page.getByRole("combobox",{name:"Institution",exact:true}).locator("option").allTextContents();
+  const first = page.getByRole("article").first();
+  await expect(first.getByText("WB",{exact:true})).toHaveAttribute("aria-hidden","true");
+  await first.locator("h2 a").click();
+  await expect(page).toHaveURL(/\/articles\/[^/?]+$/);
+  await expect(page.locator("article").getByText("WB",{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.goto("/terms#institutional-credits");
+  const credits = page.locator("#institutional-credits a");
+  expect(await credits.allTextContents()).toEqual(names.slice(1));
+  await expect(credits.filter({hasText:"Federal Reserve"})).toHaveAttribute("href","https://www.federalreserve.gov/disclaimer.htm");
+});

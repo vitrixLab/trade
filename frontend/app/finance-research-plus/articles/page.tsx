@@ -1,6 +1,6 @@
 import { SourceLink } from "@/app/source-link";
 import { paginate, Pagination } from "../../pagination";
-import { Landmark } from "lucide-react";
+import { InstitutionMark } from "../institution-mark";
 import { Actions } from "../../news-feed";
 import Link from "next/link";
 import {articles} from "../fixtures";
@@ -47,7 +47,7 @@ export default async function Library({searchParams}:{searchParams:Promise<{q?:s
     {hits.length>0 && <small role="status">Showing {(current-1)*5+1}–{(current-1)*5+entries.length} of {hits.length} · Newest first</small>}
     {entries.map(a=><article key={a.id} className={`feed-card trade-scallops ${styles.post}`}>
       <div className={styles.byline}>
-        <span aria-hidden="true"><Landmark size={21}/></span>
+        <InstitutionMark name={a.institution}/>
         <div><strong>{a.institution}</strong><small>{a.author!==a.institution && a.author+" · "}<time>{a.date}</time></small></div>
       </div>
       <h2><Link href={library+"/"+a.id}>{a.title}</Link></h2>

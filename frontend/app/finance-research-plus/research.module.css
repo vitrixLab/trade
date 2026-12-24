@@ -16,6 +16,10 @@
 .line,.actions { flex-wrap:wrap; justify-content:space-between; font-size:14px; }
 .byline > span { display:grid; place-items:center; background:#dfeee4; color:#24553a; border-radius:50%; width:44px; height:44px; flex:none; }
 .byline { margin-bottom:14px; }
+.byline > .institutionMark { color:white; font-weight:700; letter-spacing:-.03em; line-height:1; }
+.institutionMark img { width:40px; height:40px; object-fit:contain; }
+.byline > div { min-width:0; overflow-wrap:anywhere; }
+.byline > div small { display:block; }
 .byline h3,.byline strong { font-size:17px; font-weight:700; }
 .actions { border-top:1px solid #d6e2db; margin-top:14px; font-weight:600; }
 .post h2 a { color:var(--ink); text-decoration:none; }

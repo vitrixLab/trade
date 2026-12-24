@@ -1,4 +1,5 @@
 import { SourceLink } from "@/app/source-link";
+import { InstitutionMark } from "../../institution-mark";
 import {notFound} from "next/navigation";
 import {articles} from "../../fixtures";
 import {library,ResearchShell} from "../../shell";
@@ -12,7 +13,10 @@ export default async function Article({params}:{params:Promise<{id:string}>}) {
   return <ResearchShell reading articleId={id}>
     <Link href={library}>← All financial articles</Link>
     <article className={styles.panel}>
-      <small>{item.institution} · <time>{item.date}</time> · Historical release</small>
+      <div className={styles.byline}>
+        <InstitutionMark name={item.institution}/>
+        <div><strong>{item.institution}</strong><small><time>{item.date}</time> &middot; Historical release</small></div>
+      </div>
       <h1>{item.title}</h1>
       <p>Published by {item.author} · {item.topic}</p>
       <SourceLink href={item.url}>Read the original {item.id.startsWith("fomc-") ? "statement" : "publication"} ↗</SourceLink>
