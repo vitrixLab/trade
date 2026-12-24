@@ -53,7 +53,7 @@ const ChartBody=lazy(()=>import("./plot"));
 
 export function Activity({label}:{label:string}) {
   return <span className={s.activity}>
-    <span aria-hidden="true"><i/><i/><i/><i/></span>{label}
+    <i aria-hidden="true"/>{label}
   </span>;
 }
 
