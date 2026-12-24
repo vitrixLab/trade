@@ -133,13 +133,13 @@ export function ResearchMenu({current}:{current:string}) {
 }
 
 export function MediaMenu({articles,current}:{articles:Article[]; current:string}) {
-  return <Dropdown id="media-panel" label="News Media" current={current === "/news" || current.startsWith("/blog")}>
+  return <Dropdown id="media-panel" label="News Media" current={current.startsWith("/news") || current.startsWith("/blog")}>
         <section aria-label="Featured news">
-          <Link className={styles.heading} href="/news" aria-current={current==="/news"?"page":undefined}>News <ArrowRight size={18}/></Link>
+          <Link className={styles.heading} href="/news" aria-current={current==="/news"?"page":current.startsWith("/news/")?"location":undefined}>News <ArrowRight size={18}/></Link>
           <FeaturedNews/>
         </section>
         <section aria-label="Featured blog articles">
-          <Link className={styles.heading} href="/blog" aria-current={current==="/blog"?"page":undefined}>Blog <ArrowRight size={18}/></Link>
+          <Link className={styles.heading} href="/blog" aria-current={current==="/blog"?"page":current.startsWith("/blog/")?"location":undefined}>Blog <ArrowRight size={18}/></Link>
           {articles.map(post=><Link key={post.slug} href={"/blog/"+post.slug}>
             <Preview photo={post.slug} label={post.topic} title={post.title}/>
           </Link>)}

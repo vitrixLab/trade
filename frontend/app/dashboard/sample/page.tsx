@@ -9,7 +9,7 @@ export const metadata = { title: "Sample portfolio snapshot — Trade Analysis" 
 export default async function SamplePortfolioPage() {
   const access = await requirePage("/dashboard", "/dashboard/sample");
   return <>
-    <SiteHeader current="/dashboard" access={access} />
+    <SiteHeader current="/dashboard/sample" access={access} />
     <main id="main" className="feed-layout">
       <div className="feed-rail">
       <Link className="inline-block py-3 underline" href="/dashboard">← Back to dashboard</Link>

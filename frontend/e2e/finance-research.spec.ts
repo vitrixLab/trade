@@ -159,7 +159,7 @@ test("article badges match the publisher credits at phone width",async ({page})=
   const first = page.getByRole("article").first();
   await expect(first.getByText("WB",{exact:true})).toHaveAttribute("aria-hidden","true");
   await first.locator("h2 a").click();
-  await expect(page).toHaveURL(/\/articles\/[^/?]+$/);
+  await expect(page).toHaveURL(/\/articles\/[^/?]+(?:\?.*)?$/);
   await expect(page.locator("article").getByText("WB",{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.goto("/terms#institutional-credits");

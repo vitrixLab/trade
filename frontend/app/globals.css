@@ -30,7 +30,7 @@ body {
   outline-offset: 4px;
 }
 .skip-link {
-  position: absolute;
+  position: fixed;
   left: 12px;
   top: -100px;
   z-index: 10;
@@ -173,6 +173,9 @@ body {
   min-height: 28px;
 }
 .spot-time a {
+  display:inline-flex;
+  align-items:center;
+  min-height:24px;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -392,6 +395,7 @@ h1 em {
   font-size: 13px;
 }
 .source-link {
+  min-height:44px;
   margin-top: 13px;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -874,3 +878,18 @@ button:not(:disabled):focus-visible, a:focus-visible, summary:focus-visible {
 .plan-status { width: fit-content; border-radius: 999px; padding: 3px 8px; background: #eef0e9; }
 .plan-status[data-status="pending"] { background: #f5efdf; }
 .plan-status[data-status="rejected"] { background: #f5e9e7; }
+
+article[aria-labelledby="notice-title"] p a {
+  display:inline-block;
+  min-height:24px;
+}
+#institutional-credits li a, .account-demo-link {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+}
+[id^="read-"]:focus-visible, #reading-results:focus-visible {
+  outline:3px solid currentColor;
+  outline-offset:4px;
+}
+[id^="read-"], #reading-results { scroll-margin-block: 5rem; }

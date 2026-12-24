@@ -2,6 +2,7 @@ import { SourceLink } from "@/app/source-link";
 import { paginate, Pagination } from "../../pagination";
 import { InstitutionMark } from "../institution-mark";
 import { Actions } from "../../news-feed";
+import { ReadingReturn } from "../../reading-return";
 import Link from "next/link";
 import {articles} from "../fixtures";
 import {library,ResearchShell} from "../shell";
@@ -28,6 +29,8 @@ export default async function Library({searchParams}:{searchParams:Promise<{q?:s
   if (topic) filters.set("topic",topic);
   if (institution) filters.set("institution",institution);
   const path = filters.size ? library+"?"+filters : library;
+  if (current>1) filters.set("page",String(current));
+  const context = filters.size ? "?"+filters : "";
   return <ResearchShell reading>
     <h1>Financial Articles</h1>
     <p>Local pilot · {articles.length} releases from {institutions.length} institutions. AI-assisted notes. Human review pending.</p>
@@ -43,6 +46,7 @@ export default async function Library({searchParams}:{searchParams:Promise<{q?:s
       </select></label>
       <button>Search</button><Link href={library}>Clear</Link>
     </form>
+    <ReadingReturn/>
     {!hits.length && <p role="status">No matching publications. Try a different search.</p>}
     {hits.length>0 && <small role="status">Showing {(current-1)*5+1}–{(current-1)*5+entries.length} of {hits.length} · Newest first</small>}
     {entries.map(a=><article key={a.id} className={`feed-card trade-scallops ${styles.post}`}>
@@ -50,7 +54,7 @@ export default async function Library({searchParams}:{searchParams:Promise<{q?:s
         <InstitutionMark name={a.institution}/>
         <div><strong>{a.institution}</strong><small>{a.author!==a.institution && a.author+" · "}<time>{a.date}</time></small></div>
       </div>
-      <h2><Link href={library+"/"+a.id}>{a.title}</Link></h2>
+      <h2><Link id={"read-"+a.id} href={library+"/"+a.id+context}>{a.title}</Link></h2>
       <p>{a.summary}</p>
       <small>{a.indicator} · {a.topic}</small>
       <SourceLink href={a.url}>Original publication ↗</SourceLink>

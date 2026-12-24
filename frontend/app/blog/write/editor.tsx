@@ -87,7 +87,7 @@ export function Editor() {
   }
 
   return <>
-    {!checking && !posts && <Link href="/blog/community" className="underline">Read member posts</Link>}
+    {!checking && !posts && <Link href="/blog/community" className="inline-flex min-h-11 items-center underline">Read member posts</Link>}
     {posts && <form className="grid min-w-0 grid-cols-1 gap-4" onSubmit={submit}>
       <p>Do not include private account information. Your text goes to the editorial team. If approved, your title and article will be public under the byline Community contributor.</p>
       <label>Title<input readOnly={busy} aria-describedby="title-limit" required maxLength={160} className="mt-1 block w-full rounded-lg border p-3" name="title" value={draft.title} onChange={event=>change({...draft,title:event.target.value})}/></label>

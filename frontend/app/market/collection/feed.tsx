@@ -1,5 +1,6 @@
 "use client";
 
+import { SkipLink } from "../../skip-link";
 import { marketQuery } from "@/lib/market-return";
 import { RelatedRail } from "@/app/related-rail";
 import { useEffect, useRef, useState } from "react";
@@ -179,6 +180,7 @@ export function CollectionFeed() {
   }, [settled,index,target,current]);
 
   return <div className={`feed-layout ${styles.layout}`}>
+    <SkipLink target="pair-search" label="Skip to pair search"/>
     <div className={styles.sidebar}>
       <Link href="/research"><ArrowLeft />Research</Link>
       <h1>Market data collection</h1>
@@ -202,7 +204,7 @@ export function CollectionFeed() {
       </div>
       <div className={styles.controls}>
         <div className={styles.inputs}>
-          <input type="search" aria-label="Search pairs" placeholder="Search coin or pair" value={search}
+          <input id="pair-search" type="search" aria-label="Search pairs" placeholder="Search coin or pair" value={search}
             onChange={event=>filter({q:event.target.value})}/>
           <select aria-label="Sort pairs" value={sort} onChange={event=>filter({sort:event.target.value})}>
             {Object.entries(sorts).map(([key,label])=><option value={key} key={key}>{label}</option>)}

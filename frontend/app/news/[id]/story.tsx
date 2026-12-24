@@ -1,16 +1,20 @@
 "use client";
 
+import { useEffect } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { NewsImage } from "../../news-image";
 import { Actions, NewsPlaceholder, useNews } from "../../news-feed";
 
 export function Story({id}:{id:string}) {
   const {data,reload} = useNews();
+  const story = data?.stories.find(item=>item.id===id);
+  useEffect(()=>{
+    if (data!==undefined) document.title = (story?.title ?? "Summary unavailable")+" | Trade Analysis";
+  },[data,story]);
   if (data === undefined) return <div>
     <span className="sr-only" role="status">Loading news summary…</span>
     <div aria-busy="true"><NewsPlaceholder detail/></div>
   </div>;
-  const story = data?.stories.find(item=>item.id===id);
   if (!story) return <section className="feed-card">
     <h1 className="text-2xl font-semibold">Summary unavailable</h1>
     <p>{data ? "This story is no longer in the current headlines or its feed is unavailable." : "We couldn’t load the news feed."}</p>

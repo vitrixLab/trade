@@ -114,7 +114,7 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
                 <span>P&amp;L / unit {delta.toLocaleString("en-US", {style:"currency",currency:"USD",maximumFractionDigits:8,signDisplay:"exceptZero"})}</span>
                 <MinuteChange row={row} plain/>
               </div>}
-              <small><Link prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link>
+              <small><Link className="inline-flex min-h-6 items-center" prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link>
                 {quote && <> · <time dateTime={quote.observedAt}>{displayTime(quote.observedAt)}</time></>}
               </small>
               {row.lastAttempt && ["empty","error"].includes(row.lastAttempt.status) && <small>Latest update unavailable.</small>}
@@ -126,7 +126,7 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
                 <span>{amount || "Unavailable"}{amount && row.symbol === "XAUUSD" && " / troy oz"}</span>
               </div>
               <MinuteChange row={row}/>
-              <small><Link prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link> · {row.kind}</small>
+              <small><Link className="inline-flex min-h-6 items-center" prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link> · {row.kind}</small>
               {quote && <small>{row.kind === "daily reference" ? "Rate date" : row.kind === "spot" ? "Provider update" : "Trade time"} · <time dateTime={quote.observedAt}>{displayTime(quote.observedAt)}</time></small>}
               {row.lastAttempt && ["empty", "error"].includes(row.lastAttempt.status) && (
                 <small>Latest retrieval {row.lastAttempt.status === "empty" ? "was empty" : "failed"}. {quote && "Showing last saved value."}</small>
