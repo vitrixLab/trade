@@ -13,7 +13,6 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
       <p className={styles.note}>Check the source and time of the saved price. It may differ from the TradingView chart or spot quote.</p>
       <a className="inline-flex min-h-11 items-center" href={"/market/source/"+symbol.toLowerCase()}>Read saved price and source</a>
     </PaperCheck>
-    <p className={styles.note}>TradingView controls the interactive chart. The saved price is a separate observation, not a history of these bars.</p>
     <a className="inline-flex min-h-11 items-center text-sm" href="#after-chart">Skip interactive chart</a>
     <ChartFrame key={symbol} title={symbol+" interactive candlestick chart"}
       src={"https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#"+encodeURIComponent(JSON.stringify(config))} />

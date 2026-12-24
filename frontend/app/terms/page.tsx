@@ -20,7 +20,8 @@ export default function Page() {
       </section>
       <section><h2>Market data and attribution</h2>
         <p>Charts and prices identify their providers. Keep attribution with research exports and check provider permissions before redistribution. The copyright notice covers the site’s original material. Third-party data, software and marks belong to their respective owners.</p>
-        <p>Embedded charts are provided by <SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink>. Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
+        <p><SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink> controls the interactive charts for XAU/USD and EUR/USD. Each saved price is a separate observation and does not represent the history shown in the chart.</p>
+        <p>Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
       <section><h2>Financial sources</h2>
         <p>Market sources include Binance.US, Gold API, Frankfurter, the European Central Bank and OANDA through TradingView.
           World Bank indicators appear under <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>. We format and compare the figures for display.</p>
