@@ -1,4 +1,5 @@
 import { RelatedRail } from "@/app/related-rail";
+import { ReadingReturn } from "../reading-return";
 import Link from "next/link";
 import { EditorialImage } from "@/app/editorial-image";
 import { readAccess } from "@/lib/server-access";
@@ -21,14 +22,15 @@ export default async function Blog({searchParams}:{searchParams:Promise<{page?:s
         <p className="text-sm">Submissions are available to paid members. Likes and saves stay on this browser.</p>
       </nav></div>
       <div className="feed-stream">
+        <ReadingReturn/>
         {entries.map(post=><article aria-label={post.title} key={post.slug} id={post.slug} className="feed-card space-y-3">
           <p className="text-sm font-semibold text-[var(--green)]">Trade Analysis · {post.topic}</p>
-          <Link href={"/blog/"+post.slug} aria-label={"Read "+post.title} className="block overflow-hidden rounded-xl">
-            <EditorialImage id={post.slug} size="card" alt={post.image.alt} className="aspect-video w-full object-cover"/>
+          <Link id={"read-"+post.slug} href={"/blog/"+post.slug} aria-labelledby={"title-"+post.slug}
+            className="block space-y-3 rounded-xl hover:underline">
+            <EditorialImage id={post.slug} size="card" alt={post.image.alt} className="aspect-video w-full rounded-xl object-cover"/>
+            <h2 id={"title-"+post.slug} className="text-2xl font-semibold">{post.title}</h2>
           </Link>
-          <h2 className="text-2xl font-semibold"><Link className="hover:underline" href={"/blog/"+post.slug}>{post.title}</Link></h2>
           <p>{post.paragraphs[0]}</p>
-          <Link className="inline-block py-3 underline" href={"/blog/"+post.slug} aria-label={"Read article — "+post.title}>Read article →</Link>
           <Actions title={post.title} url={"/blog/"+post.slug}/>
         </article>)}
         <Pagination path="/blog" current={current} pages={pages}/>

@@ -1,5 +1,6 @@
 import { RelatedRail } from "@/app/related-rail";
 import { ChartNoAxesCombined, LibraryBig, Globe2 } from "lucide-react";
+import { SkipLink } from "../skip-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/server-access";
@@ -19,6 +20,7 @@ export async function ResearchShell({children,articleId,reading=false,globalMark
   return <>
     <SiteHeader access={access} current={articleId ? library + "/" + articleId : globalMarkets ? markets : reading ? library : root}/>
     <main id="main" className={`feed-layout ${styles.main}`}>
+      {reading && !articleId && <SkipLink target="reading-results" label="Skip to results"/>}
       <aside className={`feed-rail ${styles.header}`}>
         <strong>Finance Research+</strong>
         <nav aria-label="Finance Research+">

@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.2.2",
+  "namespace": "vitrixLab/trade",
+  "id": "NAV-IMPLEMENTATION-124",
+  "type": "implementation",
+  "title": "Restore review drafts and reading context",
+  "description": "NAV-01 through NAV-06. Local implementation and QA observations pending independent review.",
+  "lifecycle_status": "ACTIVE",
+  "claim_status": "UNVERIFIED",
+  "revision": "db8a55dab8e28e522809c2ba04259f59f72db47a",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/commit/db8a55dab8e28e522809c2ba04259f59f72db47a",
+    "revision": "db8a55dab8e28e522809c2ba04259f59f72db47a",
+    "persistence_class": "P2",
+    "authority": "ORIGINATING"
+  },
+  "owner": {
+    "actor_id": "ROLE-FRONTEND-MAINTAINERS",
+    "role": "Frontend maintainers"
+  },
+  "relationships": [
+    {
+      "type": "implements",
+      "target_id": "https://github.com/vitrixLab/trade/issues/124"
+    },
+    {
+      "type": "derives_from",
+      "target_id": "https://github.com/vitrixLab/trade/blob/e66823e7e4225ba884c0619b4222e7080295ef57/docs/frontend/micro-navigation-aap.json"
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "NAV-124-QA-01",
+      "reference": "https://github.com/vitrixLab/trade/blob/a5db9d3e7da301936822b66eb808af3a92b39c9e/docs/frontend/navigation-124-checks.md",
+      "artifact_ref": "NAV-IMPLEMENTATION-124",
+      "applicable_revision": "db8a55dab8e28e522809c2ba04259f59f72db47a",
+      "persistence_class": "P2",
+      "verification_status": "UNVERIFIED",
+      "origin": "Local QA v2 implementation branch",
+      "actor": "OpenAI Codex, GPT-6, codex-cli 0.172.0",
+      "collected_at": "2026-12-24T22:17:31+08:00",
+      "method": "Written report of Playwright, axe-core and backend checks captured at the evidence commit.",
+      "limitations": "No human review, physical device or screen reader certification."
+    }
+  ],
+  "conformance_level": "L2",
+  "approver": null,
+  "updated_at": "2026-12-24T14:17:49+00:00"
+}

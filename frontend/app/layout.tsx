@@ -1,3 +1,5 @@
+import { ReadingLocation } from "./reading-return";
+import { SkipLink } from "./skip-link";
 import Link from "next/link";
 import type { Metadata } from "next";
 import "@fontsource-variable/dm-sans";
@@ -19,7 +21,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <a className="skip-link" href="#main">Skip to content</a>
+        <SkipLink/>
+        <ReadingLocation/>
         <span id="external-tab-note" hidden>Opens in a new tab</span>
         {children}
         <footer className="mt-10 border-t border-[var(--line)] text-sm text-[var(--muted)]">

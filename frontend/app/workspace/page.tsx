@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SkipLink, JumpLink } from "../skip-link";
 import Link from "next/link";
 import type { QueueFilter } from "@/lib/demo-plans";
 import { readAccess } from "@/lib/server-access";
@@ -18,16 +19,17 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
     <>
       <SiteHeader current="/workspace" access={await readAccess()} />
       <main id="main" className={`feed-layout team-workspace ${styles.layout}`}>
+        <SkipLink target="plan-detail" label="Skip to review"/>
         <header className="workspace-heading feed-rail">
           <div className={styles.label}>Team workspace · Demo</div>
           <h1>Plan reviews</h1>
           <p className={styles.hint}>Changes stay in this tab.</p>
           <nav className="page-shortcuts" aria-label="Quick links">
-            <a href="#plan-filters"><ListFilter/>Filter plans</a>
+            <JumpLink target="plan-filters"><ListFilter/>Filter plans</JumpLink>
             <Link href="/research"><Sparkles/>AI research</Link>
             <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
             <Link href="/api-tester"><CodeXml/>API tester</Link>
-            <a href="#pilot-terms"><FileText/>Pilot terms</a>
+            <JumpLink target="pilot-terms"><FileText/>Pilot terms</JumpLink>
           </nav>
         </header>
         <div className={`feed-stream ${styles.stream}`}>

@@ -1,4 +1,5 @@
 "use client";
+import { ReadingReturn } from "./reading-return";
 import { Skeleton } from "./ui-skeleton";
 
 import { paginate, Pagination } from "./pagination";
@@ -105,6 +106,7 @@ export function NewsFeed({limit,page}: {limit?:number;page?:string|string[]}) {
       {data === undefined ? "Loading headlines…" : !data?.stories.length ? "Headlines unavailable." :
         `${data.available} of ${data.total} feeds available.` + (!limit ? ` Page ${current} of ${pages}.` : "")}
     </p>
+    {!limit && <ReadingReturn ready={data!==undefined}/>}
     {data !== undefined && !data?.stories.length ?
       <button className="min-h-11 px-3 underline" onClick={reload}>Retry</button> :
       <div aria-busy={data===undefined} className={limit === 3 ? "grid gap-4 md:grid-cols-3" : "grid gap-4"}>
@@ -117,7 +119,7 @@ export function NewsFeed({limit,page}: {limit?:number;page?:string|string[]}) {
                 {new Date(story.date).toISOString().slice(0,16).replace("T"," ")} UTC
               </time>
             </div>
-            <Link href={`/news/${story.id}`} prefetch={false} className="grow hover:underline">
+            <Link id={limit ? undefined : "read-"+story.id} href={"/news/"+story.id+(!limit && current>1 ? "?page="+current : "")} prefetch={false} className="grow hover:underline">
               <NewsImage path={story.photoPath} lead={!limit && index === 0}/>
               <h3 className="break-words text-lg font-semibold leading-snug">{story.title}</h3>
             </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { JumpLink } from "../skip-link";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
@@ -95,12 +96,23 @@ function HistoryList({ progress }: { progress: PlanProgress }) {
   );
 }
 
+// Public simulations only. A fresh tab gets its own map, even from an opener.
+type Note = {message:string; outcome:Decision["outcome"]};
+const notes = new Map<string, Note>();
+const blank:Note = {message:"",outcome:"approved"};
+
 function ActionForm({ plan, progress, ready, record }: {
   plan: DemoPlan; progress: PlanProgress; ready: boolean; record: (event: DemoEvent) => void;
 }) {
   const draft = !progress.submittedAt;
-  const [message, setMessage] = useState("");
-  const [outcome, setOutcome] = useState<Decision["outcome"]>("approved");
+  const key = plan.id + ":" + planStatus(progress);
+  const [note,setNote] = useState<Note>(()=>notes.get(key) ?? blank);
+  const {message,outcome} = note;
+  function change(next:Note) {
+    if (!next.message && next.outcome === "approved") notes.delete(key);
+    else notes.set(key,next);
+    setNote(next);
+  }
   if (progress.decision) return null;
 
   function submit(e: FormEvent<HTMLFormElement>) {
@@ -120,17 +132,22 @@ function ActionForm({ plan, progress, ready, record }: {
         {(["approved", "rejected"] as const).map(value => (
           <label className="min-h-11" key={value}>
             <input type="radio" name="outcome" value={value} checked={outcome === value}
-              onChange={() => setOutcome(value)} />
+              onChange={() => change({...note,outcome:value})} />
             {value === "approved" ? "Approve" : "Reject"}
           </label>
         ))}
       </fieldset>}
-      <small>Simulation only. Decisions stay in this tab.</small>
+      <small>Simulation only. Unsent notes clear on reload.</small>
       <label htmlFor="plan-message">{draft ? "Analyst note" : "Reason for decision"}</label>
       <textarea id="plan-message" aria-describedby="plan-hint" rows={2} required maxLength={600} value={message}
-        onChange={e => setMessage(e.target.value)}
+        onChange={e => change({...note,message:e.target.value})}
         placeholder={draft ? "What should the reviewer check?" : "What did the evidence show?"} />
       <p className="field-hint" id="plan-hint">Required · {message.length} of 600 characters</p>
+      {(message || outcome !== "approved") && <button type="button" className="min-h-11 underline"
+        onClick={()=>{
+          change(blank);
+          document.getElementById("plan-message")?.focus();
+        }}>Discard draft</button>}
       <button className="primary-action" disabled={!ready || !message.trim()} type="submit">
         {draft ? "Submit for review" : "Record decision"} <ArrowRight size={16} aria-hidden="true" />
       </button>
@@ -142,6 +159,7 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
   const router = useRouter();
   const raw = useSyncExternalStore(subscribe, snapshot, () => null);
   const events = readEvents(raw);
+  const [resetVersion,setResetVersion] = useState(0);
   const [notice, setNotice] = useState("");
   const rows = demoPlans.map(plan => ({ plan, progress: progressFor(plan, events) }));
   const visible = rows.filter(row => inQueue(filter, planStatus(row.progress)));
@@ -162,6 +180,7 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
     const current = readEvents(snapshot());
     const status = planStatus(progressFor(selected.plan, current));
     if (status !== (event.kind === "submitted" ? "draft" : "pending")) return;
+    notes.delete(event.plan + ":" + status);
     save([...current, event]);
     const nextFilter = event.kind === "submitted" ? "pending" : "decided";
     setNotice(event.kind === "submitted" ? "Submitted. The sample plan is awaiting review." : "Decision recorded in this tab.");
@@ -179,6 +198,7 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
           ))}
         </nav>
         {events.length > 0 && <button type="button" className="reset-demo" onClick={() => {
+          notes.clear(); setResetVersion(v=>v+1);
           save([]); setNotice("Demo reset to the original samples."); router.replace(queueUrl("all"), { scroll: false });
         }}><RotateCcw size={14} aria-hidden="true" /> Reset demo</button>}
       </div>
@@ -214,15 +234,15 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
           <p className="plan-thesis">{selected.plan.thesis}</p>
           <EvidenceCard evidence={selected.plan.evidence} />
           <div className={styles.actions}>
-            <a href="#plan-history"><History/>History</a>
+            <JumpLink target="plan-history"><History/>History</JumpLink>
             <button type="button" onClick={() => copyPlan(selected.plan.id)}><Link2/>Copy link</button>
           </div>
           </div>
-          <ActionForm key={selected.plan.id + planStatus(selected.progress)} plan={selected.plan}
+          <ActionForm key={selected.plan.id + planStatus(selected.progress) + resetVersion} plan={selected.plan}
             progress={selected.progress} ready={raw !== null} record={record} />
           <HistoryList progress={selected.progress} />
         </article>
-      </div> : <div className="queue-empty"><Inbox size={26} aria-hidden="true" />
+      </div> : <div className="queue-empty" id="plan-detail" tabIndex={-1}><Inbox size={26} aria-hidden="true" />
         <h2>No plans in this view</h2><Link href={queueUrl("all")}>View all plans <ArrowRight size={15} aria-hidden="true" /></Link>
       </div>}
     </>

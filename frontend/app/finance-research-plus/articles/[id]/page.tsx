@@ -4,14 +4,31 @@ import {notFound} from "next/navigation";
 import {articles} from "../../fixtures";
 import {library,ResearchShell} from "../../shell";
 import styles from "../../research.module.css";
+import {pageQuery,type ReadingQuery} from "@/lib/reading";
 import Link from "next/link";
 
-export default async function Article({params}:{params:Promise<{id:string}>}) {
+type Props = {params:Promise<{id:string}>;searchParams:Promise<ReadingQuery>};
+
+export async function generateMetadata({params}:Props) {
+  const {id} = await params;
+  const item = articles.find(a=>a.id===id);
+  return {title:(item?.title ?? "Publication unavailable")+" | Finance Research+"};
+}
+
+export default async function Article({params,searchParams}:Props) {
+  const query = await searchParams;
+  const filters = new URLSearchParams();
+  if (typeof query.q==="string" && query.q.trim()) filters.set("q",query.q.trim());
+  for (const key of ["topic","institution"] as const) {
+    const value = query[key];
+    if (typeof value==="string" && articles.some(a=>a[key]===value)) filters.set(key,value);
+  }
+  if (typeof query.page==="string" && pageQuery(query.page)) filters.set("page",query.page);
   const {id} = await params;
   const item = articles.find(a=>a.id===id);
   if (!item) notFound();
   return <ResearchShell reading articleId={id}>
-    <Link href={library}>← All financial articles</Link>
+    <Link href={filters.size ? library+"?"+filters : library}>← {filters.size ? "Back to results" : "All financial articles"}</Link>
     <article className={styles.panel}>
       <div className={styles.byline}>
         <InstitutionMark name={item.institution}/>

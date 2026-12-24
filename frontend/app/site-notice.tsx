@@ -1,3 +1,4 @@
+import { JumpLink } from "@/app/skip-link";
 import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { readAccess } from "@/lib/server-access";
@@ -28,7 +29,7 @@ export async function SiteNotice({title, children}:{title:string;children:React.
       </div>
       <article aria-labelledby="notice-title" className="feed-stream space-y-4 leading-7 [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_a]:underline [&_a]:underline-offset-4 [&_p+p]:mt-4 [&_p]:max-w-[68ch]">
         {children}
-        <a href="#notice-title" className="inline-flex min-h-11 items-center font-semibold">Back to top ↑</a>
+        <JumpLink target="notice-title" className="inline-flex min-h-11 items-center font-semibold">Back to top ↑</JumpLink>
       </article>
       <RelatedRail topic="research"/>
     </main>

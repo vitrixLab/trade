@@ -1,3 +1,4 @@
+import { JumpLink } from "@/app/skip-link";
 import {ChartFrame} from "./chart-frame";
 import { PaperCheck } from "./paper-check";
 import styles from "./chart.module.css";
@@ -13,7 +14,7 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
       <p className={styles.note}>Check the source and time of the saved price. It may differ from the TradingView chart or spot quote.</p>
       <a className="inline-flex min-h-11 items-center" href={"/market/source/"+symbol.toLowerCase()}>Read saved price and source</a>
     </PaperCheck>
-    <a className="inline-flex min-h-11 items-center text-sm" href="#after-chart">Skip interactive chart</a>
+    <JumpLink className="inline-flex min-h-11 items-center text-sm" target="after-chart">Skip interactive chart</JumpLink>
     <ChartFrame key={symbol} title={symbol+" interactive candlestick chart"}
       src={"https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#"+encodeURIComponent(JSON.stringify(config))} />
     <p id="after-chart" tabIndex={-1} className={styles.note}>Chart provided by TradingView.</p>

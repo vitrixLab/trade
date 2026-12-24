@@ -1,5 +1,6 @@
 "use client";
 
+import { JumpLink } from "@/app/skip-link";
 import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BookOpen, Check, FileText } from "lucide-react";
@@ -69,8 +70,8 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
                 {team?.label ?? "Try review demo"} <ArrowRight size={17} aria-hidden="true" />
               </Link>
               {team && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
-              <a href="#spot-heading" className="quiet-link">Market prices</a>
-              <a href="#list-title" className="quiet-link">Review list</a>
+              <JumpLink target="spot-heading" className="quiet-link">Market prices</JumpLink>
+              <JumpLink target="list-title" className="quiet-link">Review list</JumpLink>
               <Link href="/market/collection" className="quiet-link">Collection data</Link>
               <Link href="/api-tester" className="quiet-link">API tester</Link>
             </nav>

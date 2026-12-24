@@ -1,6 +1,7 @@
 "use client";
 
 import motion from "@/app/chart-loading.module.css";
+import { JumpLink } from "@/app/skip-link";
 import { SlidersHorizontal, Landmark } from "lucide-react";
 
 import {useState} from "react";
@@ -91,7 +92,7 @@ export function Explorer({catalog,observations}:{catalog:Series[];observations:O
         </div>
         <div className={styles.actions}><label><input type="checkbox" checked={compare.includes(r.id)}
           onChange={e=>setCompare(e.target.checked ? [...compare,r.id] : compare.filter(id=>id!==r.id))}/>
-          Compare<span className="sr-only"> {r.institution}</span></label><a href="#history">View history</a></div>
+          Compare<span className="sr-only"> {r.institution}</span></label><JumpLink target="history">View history</JumpLink></div>
       </article>)}
     </div>
     {hasData && <section className={`trade-scallops ${styles.panel} ${styles.comparison}`}>

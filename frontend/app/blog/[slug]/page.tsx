@@ -23,7 +23,7 @@ export default async function Post(props:Props) {
   const post = await article(props);
   const page = Math.floor(posts.indexOf(post)/3)+1;
   return <>
-    <SiteHeader current="/blog" access={await readAccess()}/>
+    <SiteHeader current={"/blog/"+post.slug} access={await readAccess()}/>
     <main id="main" className="feed-layout">
       <div className="feed-rail">
         <Link href={page===1?"/blog":"/blog?page="+page} className="inline-block py-3 underline">← Research blog</Link>

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Skeleton } from "../../ui-skeleton";
 import { RelatedRail } from "@/app/related-rail";
+import { ReadingReturn } from "../../reading-return";
 import Link from "next/link";
 import { readAccess } from "@/lib/server-access";
 import { community } from "@/lib/community";
@@ -16,7 +17,7 @@ export default async function Community({searchParams}:{searchParams:Promise<{pa
   const n = typeof page==="string" && /^[1-9]\d{0,5}$/.test(page) ? Number(page) : 1;
 
   return <>
-    <SiteHeader current="/blog" access={await readAccess()}/>
+    <SiteHeader current="/blog/community" access={await readAccess()}/>
     <main id="main" className="feed-layout">
       <div className="feed-rail">
         <Link className="inline-block py-3 underline" href="/blog">← Research blog</Link>
@@ -39,10 +40,11 @@ async function Posts({n}:{n:number}) {
   const data = await community<Page>("?page="+n).catch(()=>null);
   return <>
     {!data ? <p role="alert">Member posts are currently unavailable. <a href={"/blog/community?page="+n} className="inline-block py-3 underline">Retry</a></p> : <>
+      <ReadingReturn/>
       {!data.entries.length && <p>Approved member articles will appear here.</p>}
       {data.entries.map(post=><article aria-label={post.title} className="feed-card space-y-3" key={post.submission_id}>
         <p>Community contributor</p>
-        <h2 className="text-2xl font-semibold"><Link className="inline-block py-3 underline" href={"/blog/community/"+post.submission_id}>{post.title}</Link></h2>
+        <h2 className="text-2xl font-semibold"><Link className="inline-block py-3 underline" id={"read-"+post.submission_id} href={"/blog/community/"+post.submission_id+(data.current>1 ? "?page="+data.current : "")}>{post.title}</Link></h2>
         <p>{post.excerpt}</p>
       </article>)}
       <Pagination path="/blog/community" pages={data.pages} current={data.current}/>
