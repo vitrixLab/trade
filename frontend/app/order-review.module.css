@@ -1,0 +1,29 @@
+.page { color:#122140; }
+.page .nav { display:grid; gap:4px; align-content:start; }
+.nav a,.stream a,.stream header,.marker { display:flex; align-items:center; gap:10px; }
+.nav a,.stream a { min-height:44px; font-weight:600; font-size:14px; color:#214d37; }
+.nav a { padding:8px 12px; border-radius:12px; }
+.nav a[aria-current],.nav a:hover { background:#e1eee6; }
+.page svg { width:19px; height:19px; flex:none; }
+.stream header { flex-wrap:wrap; }
+.stream header span { display:grid; place-items:center; width:44px; height:44px; border-radius:50%; background:#e1eee6; color:#215739; }
+.stream time { display:block; font-size:13px; color:#52605c; }
+.stream small { margin-left:auto; padding:5px 10px; background:#fff4db; color:#764e12; border-radius:16px; font-weight:600; }
+.stream h1 { font:clamp(34px,4vw,48px)/1.06 var(--display); margin:20px 0 10px; color:#062f20; }
+.stream h2 { font-size:18px; font-weight:700; margin-bottom:10px; }
+.stream p { color:#52605c; line-height:1.55; font-size:15px; }
+.ticket { --card-surface:#e5f5e9; --scallop:#c4e2d0; --scallop-wash:linear-gradient(105deg,#f3fbf5fa,#e5f5ea70); padding:20px; border-radius:14px; color:#123f2b; margin:18px 0 8px; }
+.ticket dl div { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; padding:10px 0; gap:4px 16px; font-size:15px; }
+.ticket dd { font-weight:650; font-variant-numeric:tabular-nums; }
+.ticket dl div:last-child { border-top:1px solid #aecdb7; margin-top:6px; padding-bottom:0; }
+.ticket dl div:last-child dd { font-size:28px; }
+.marker { flex-wrap:wrap; margin:16px 0 10px; }
+.marker button { min-height:44px; border-radius:24px; margin:0; }
+.marker p { margin:0; font-size:13px; }
+.demo { background:white; border:1px solid var(--line); border-radius:14px; justify-content:space-between; padding:16px; }
+.stream a:hover { text-decoration:underline; }
+@media(max-width:760px) {
+  .page .nav { display:flex; flex-wrap:wrap; }
+  .nav a { font-size:13px; padding:6px; gap:6px; }
+  .stream small { margin-left:0; }
+}

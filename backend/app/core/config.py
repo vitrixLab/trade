@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     GOOGLE_CLIENT_ID: str = ""
+    BETA_INVITE_SHA256: str = Field(default="", pattern=r"^(?:[0-9a-f]{64})?$")
     LOCAL_TEST_ADMIN_PASSWORD: SecretStr | None = None
     AUTH_FRONTEND_ORIGIN: str = "http://localhost:3000"
     ALLOWED_HOSTS: List[str] = ["*"]
@@ -56,7 +57,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production(self):
-        if self.GOOGLE_CLIENT_ID:
+        if self.GOOGLE_CLIENT_ID or self.BETA_INVITE_SHA256:
             url = urlsplit(self.AUTH_FRONTEND_ORIGIN)
             local = self.ENVIRONMENT != "production" and url.hostname in {"localhost", "127.0.0.1", "::1"}
             if (not url.hostname or url.username or url.password or url.path or url.query or url.fragment

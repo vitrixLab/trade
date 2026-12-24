@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../site-header";
 import { NewsFeed } from "../news-feed";
@@ -12,6 +13,7 @@ export default async function News({searchParams}:{searchParams:Promise<{page?:s
         <p>Open a headline for a summary and a link to the original reporting. Feeds may be delayed.</p>
       </div>
       <div className="feed-stream"><NewsFeed page={(await searchParams).page}/></div>
+      <RelatedRail topic="news"/>
     </main>
   </>;
 }

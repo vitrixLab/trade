@@ -22,5 +22,5 @@ export async function generateMetadata(props: SectionProps) {
 export default async function SectionPage(props: SectionProps) {
   const { record, access } = await loadSection(props);
   return <><SiteHeader current={record.path} access={access} />
-    <ReviewDetail record={record} paperPilot={record.path === "/research" && access.paperPilot} /></>;
+    <ReviewDetail record={record} paperPilot={access.paperPilot} signedIn={access.role === "user"} /></>;
 }

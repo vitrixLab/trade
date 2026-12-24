@@ -1,15 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
-test("health result appears without a click, including empty and failed responses", async ({page})=>{
+test("API tester waits for a click and reports empty and failed responses", async ({page})=>{
   await page.goto("/api-tester");
-  await expect(page.locator("output")).toContainText("200");
-  await expect(page.locator("pre")).toContainText("research_only");
-  await page.route("**/api/v1/health",route=>route.fulfill({status:204}));
-  await page.reload();
+  await expect(page.locator("output")).toHaveCount(0);
+  await page.route("**/api/market/collection",route=>route.fulfill({status:204}));
+  await page.getByRole("button",{name:"Send request"}).click();
   await expect(page.locator("pre")).toContainText("empty body");
-  await page.route("**/api/v1/health",route=>route.abort());
-  await page.reload();
+  await page.route("**/api/market/collection",route=>route.abort());
+  await page.getByRole("button",{name:"Send request"}).click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Request failed");
 });
 

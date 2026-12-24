@@ -1,127 +1,185 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Braces, ChartCandlestick, KeyRound, Send } from "lucide-react";
+import s from "./tester.module.css";
 
-const HEALTH_PATH = "/api/v1/health";
-const HEALTH_TIMEOUT_MS = 10_000;
+const presets = [
+  { label: "Market data", icon: ChartCandlestick, url: "/api/market/collection" },
+  { label: "OpenRouter", icon: KeyRound, url: "https://openrouter.ai/api/v1/key" },
+  { label: "Custom API", icon: Braces, url: "" },
+];
+type Result = { status: number; elapsed: number; body?: string; headers?: [string,string][] };
 
-type ApiResult = {
-  status: number;
-  statusText: string;
-  headers: [string, string][];
-  body: string;
-};
+function destination(raw: string) {
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:" || url.origin === location.origin || url.username || url.password ||
+        url.hash || /[\\\s]/.test(raw) || !/^https:\/\//i.test(raw) ||
+        [...url.searchParams.keys()].some(name => /token|secret|password|api[_-]?key|^key$|authorization|signature/i.test(name))) return null;
+    return url;
+  } catch { return null; }
+}
+
+async function preview(response: Response) {
+  const reader = response.body?.getReader();
+  if (!reader) return "The API returned an empty body.";
+  const decoder = new TextDecoder();
+  let text = "";
+  let remaining = 32768;
+  while (remaining > 0) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    text += decoder.decode(value.subarray(0, remaining), { stream: true });
+    remaining -= value.byteLength;
+  }
+  text += decoder.decode();
+  if (remaining <= 0) {
+    void reader.cancel().catch(() => {});
+    return text + "\n… Preview limited to 32 KiB.";
+  }
+  if (!text.trim()) return "The API returned an empty body.";
+  try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
+}
 
 export function ApiTesterClient() {
-  const [result, setResult] = useState<ApiResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(true);
-
+  const [mode, setMode] = useState(0);
+  const [endpoint, setEndpoint] = useState("");
+  const [auth, setAuth] = useState("none");
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const secret = useRef<HTMLInputElement>(null);
   const active = useRef<AbortController | null>(null);
+  const custom = mode === 2;
+  const keyed = auth !== "none";
+  const url = custom ? destination(endpoint) : null;
+
+  function clear() {
+    if (secret.current) secret.current.value = "";
+    setResult(null);
+    setError("");
+  }
+
   useEffect(() => {
-    const start = window.setTimeout(() => void runHealthCheck(), 0);
+    const field = () => { if (secret.current) secret.current.value = ""; };
+    window.addEventListener("pagehide", field);
     return () => {
-      window.clearTimeout(start);
+      window.removeEventListener("pagehide", field);
       active.current?.abort();
       active.current = null;
     };
   }, []);
 
-  async function runHealthCheck() {
-    active.current?.abort();
-    setPending(true);
-    setError(null);
-    setResult(null);
-
+  async function run() {
+    if (active.current) return;
+    const token = secret.current?.value.trim() ?? "";
+    clear();
+    if (custom && !url) {
+      setError("Enter an external HTTPS endpoint without credentials, fragments or key parameters.");
+      return;
+    }
+    if (keyed && (!token || !/^[!-~]+$/.test(token))) {
+      setError("Enter just the API key, without spaces or a header prefix.");
+      return;
+    }
+    if (custom && keyed && url) {
+      if (token.startsWith("sk-or-") && url.origin !== "https://openrouter.ai") {
+        setError("Use the OpenRouter preset for this key.");
+        return;
+      }
+      if (url.href.includes(token) || !window.confirm("Send your key directly to " + url.origin + "?")) return;
+    }
+    const headers: Record<string,string> = { Accept: "application/json" };
+    if (keyed) headers[auth] = auth === "Authorization" ? "Bearer " + token : token;
     const controller = new AbortController();
     active.current = controller;
-    const timeout = setTimeout(() => controller.abort(), HEALTH_TIMEOUT_MS);
-
+    setPending(true);
+    const start = performance.now();
+    const timeout = setTimeout(() => controller.abort(), 10000);
     try {
-      const response = await fetch(HEALTH_PATH, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        signal: controller.signal,
+      const response = await fetch(url?.href ?? presets[mode].url, {
+        method: "GET", headers, credentials: "omit", referrerPolicy: "no-referrer",
+        redirect: "error", cache: "no-store", signal: controller.signal,
       });
-      const body = await response.text();
-      if (active.current !== controller) return;
-      setResult({
-        status: response.status,
-        statusText: response.statusText,
-        headers: [...response.headers.entries()].sort(([left], [right]) => left.localeCompare(right)),
-        body: body.trim() ? body : "The API returned an empty body.",
-      });
+      const elapsed = Math.round(performance.now() - start);
+      const data: Result = { status: response.status, elapsed };
+      if (keyed) {
+        void response.body?.cancel().catch(() => {});
+      } else {
+        data.body = await preview(response);
+        data.headers = [...response.headers.entries()].filter(([name]) =>
+          !/cookie|authorization|token|secret|key/i.test(name)).sort(([a],[b]) => a.localeCompare(b));
+      }
+      if (active.current === controller) setResult(data);
     } catch {
-      if (active.current !== controller) return;
-      setError(controller.signal.aborted
-        ? "The health check timed out after 10 seconds. Please try again."
-        : "Could not reach the API. Check your connection and run the request again.");
+      if (active.current === controller) setError(controller.signal.aborted
+        ? "The request timed out after 10 seconds."
+        : "Request failed. Check the URL, connection and browser access (CORS). Redirects are blocked.");
     } finally {
       clearTimeout(timeout);
-      if (active.current === controller) setPending(false);
+      if (active.current === controller) {
+        active.current = null;
+        setPending(false);
+      }
     }
   }
 
   return <>
-    <section aria-labelledby="guest-access-heading" className="space-y-4 border-y border-[var(--line)] py-6">
-      <div>
-        <h2 id="guest-access-heading" className="text-xl font-semibold">Guest access</h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">This page checks the research API automatically. Run it again to refresh the result.</p>
+    <section className={s.request} aria-label="Request">
+      <div role="group" aria-label="API presets" className={s.presets}>
+        {presets.map(({label,icon: Icon},index) => <button key={label} type="button" disabled={pending}
+          aria-pressed={mode === index} onClick={() => {
+            clear(); setMode(index); setEndpoint(""); setAuth(index === 1 ? "Authorization" : "none");
+          }}><Icon aria-hidden size={17}/>{label}</button>)}
       </div>
-      <div className="space-y-2">
-        <p className="font-medium">Research API health</p>
-        <code className="text-sm">GET /api/v1/health</code>
-      </div>
-      <button
-        className="min-h-11 rounded border border-[var(--green)] px-4 font-medium text-[var(--green)] aria-disabled:cursor-wait aria-disabled:bg-[#edf5ef]"
-        aria-disabled={pending}
-        onClick={() => { if (!pending) void runHealthCheck(); }}
-        type="button"
-      >
-        Run anonymous GET request
-      </button>
-      <p aria-live="polite" aria-atomic="true" className={pending ? "text-sm" : "sr-only"}>
-        {pending ? "Checking API health…" : result ? `Request complete. HTTP status ${result.status}.` : ""}
+      <form autoComplete="off" onSubmit={event => { event.preventDefault(); void run(); }}>
+        <label htmlFor="target">Endpoint</label>
+        <div className={s.endpoint}><b>GET</b>
+          <input type={custom ? "url" : "text"} id="target" readOnly={!custom || pending}
+            placeholder="https://api.example.com/v1/models" spellCheck={false} autoComplete="off"
+            value={custom ? endpoint : presets[mode].url} onChange={event => { clear(); setEndpoint(event.target.value); }}/>
+        </div>
+        {custom && <label>Authentication
+          <select disabled={pending} value={auth} onChange={event => { clear(); setAuth(event.target.value); }}>
+            <option value="none">None</option>
+            <option value="Authorization">Bearer token</option>
+            <option value="X-API-Key">X-API-Key</option>
+            <option value="api-key">api-key</option>
+          </select>
+        </label>}
+        {keyed && <label>API key
+          <input ref={secret} type="password" autoComplete="new-password" readOnly={pending}
+            disabled={custom && !url} spellCheck={false} placeholder="Paste a temporary key" maxLength={4096}
+            onChange={() => { setResult(null); setError(""); }}/>
+        </label>}
+        <p>{mode === 1 ? "Checks your key with OpenRouter. No generation." :
+          custom ? "Use a trusted, read-only endpoint that permits browser requests." : "Preview saved USD quotes without a key."}</p>
+        {keyed && <p>Sent directly to <strong>{custom ? url?.origin ?? "the selected provider" : "https://openrouter.ai"}</strong>. Cleared after sending.</p>}
+        <button type="submit" className={s.send} aria-disabled={pending}>
+          <Send size={17} aria-hidden/>{keyed ? "Test key" : "Send request"}
+        </button>
+      </form>
+      <p aria-live="polite" aria-atomic className={pending ? "" : "sr-only"}>
+        {pending ? "Sending request…" : result ? `Request complete. HTTP status ${result.status}.` : ""}
       </p>
+      {error && <p role="alert">{error}</p>}
     </section>
-
-    {error && <p role="alert" className="text-sm text-red-800">Request failed: {error}</p>}
-    {result && <section aria-labelledby="response-heading" className="space-y-4 border-t border-[var(--line)] pt-6">
-      <h2 id="response-heading" className="text-xl font-semibold">Response</h2>
-      <p>Status: <output aria-live="off">{result.status} {result.statusText}</output></p>
-      {result.status >= 400 && <p role="alert" className="text-sm text-red-800">The health endpoint returned an error. Review the response below or run the request again.</p>}
-      <div className="space-y-2">
-        <h3 id="body-heading" className="font-semibold">Response body</h3>
-        <pre role="region" aria-labelledby="body-heading" tabIndex={0} className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#183b30] p-4 text-sm text-white">{result.body}</pre>
-      </div>
-      <div className="space-y-2">
-        <h3 className="font-semibold">Response headers</h3>
-        {result.headers.length > 0
-          ? <dl className="divide-y text-sm">
-            {result.headers.map(([name, value]) => <div key={name} className="grid gap-1 py-2 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
-              <dt className="font-medium">{name}</dt>
-              <dd className="break-all">{value}</dd>
-            </div>)}
-          </dl>
-          : <p className="text-sm text-[var(--muted)]">No readable response headers.</p>}
-      </div>
+    {result && <section aria-labelledby="response-heading" className={s.response}>
+      <div><h2 id="response-heading">Response</h2><output aria-live="off" data-error={result.status >= 400}>HTTP {result.status}</output>
+        <span>{result.elapsed} ms</span></div>
+      {result.status >= 400 ? <p role="alert">{result.status === 401 ? "Authentication failed." :
+        result.status === 403 ? "Access denied. Check permissions." : result.status === 429 ?
+        "Rate limit reached. Try again later." : "The API returned an error."}</p> :
+        keyed && <p>{mode === 1 ? "OpenRouter accepted the key." : "Request succeeded. Public endpoints may ignore keys."}</p>}
+      {result.body && <>
+        <h3 id="body-heading">Response body</h3>
+        <pre role="region" aria-labelledby="body-heading" tabIndex={0}>{result.body}</pre>
+        <details><summary>Response headers</summary>
+          {result.headers?.map(([name,value]) => <p key={name}><strong>{name}</strong> {value}</p>)}
+        </details>
+      </>}
+      <button onClick={clear}>Clear result <ArrowRight size={16} aria-hidden/></button>
     </section>}
-    <section aria-labelledby="other-tiers-heading" className="space-y-3">
-      <h2 id="other-tiers-heading" className="text-xl font-semibold">Other access tiers</h2>
-      <dl className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1">
-          <dt className="font-medium">User</dt>
-          <dd className="text-sm text-[var(--muted)]">Unavailable — pending product-security decision.</dd>
-        </div>
-        <div className="space-y-1">
-          <dt className="font-medium">Subscriber</dt>
-          <dd className="text-sm text-[var(--muted)]">Unavailable — pending product-security decision.</dd>
-        </div>
-      </dl>
-    </section>
-
   </>;
 }

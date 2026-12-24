@@ -45,6 +45,12 @@ export function backendOrigin() {
   };
 }
 
+export function marketBackendOrigin() {
+  const configured = process.env.MARKET_BACKEND_ORIGIN;
+  if (!configured) return backendOrigin();
+  return { origin: validateOrigin(configured, "MARKET_BACKEND_ORIGIN", hostedDeployment()), configured: true };
+}
+
 export function aiBackendOrigin() {
   const configured = process.env.AI_BACKEND_ORIGIN;
   if (!configured) {

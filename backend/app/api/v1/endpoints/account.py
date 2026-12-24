@@ -29,6 +29,11 @@ CHALLENGE_SECONDS = 600
 LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # Verified Google subjects are nonempty. The empty subject belongs only to the local fixture.
 TEST_ADMIN_SUBJECT = ""
+BETA_PREFIX = "beta:"
+
+
+class BetaInvite(BaseModel):
+    code: SecretStr
 
 
 class GoogleCredential(BaseModel):
@@ -67,7 +72,8 @@ def test_admin_available(request: Request) -> bool:
 
 @router.get("/methods")
 def login_methods(request: Request):
-    return {"google": bool(settings.GOOGLE_CLIENT_ID), "test_admin": test_admin_available(request)}
+    return {"google": bool(settings.GOOGLE_CLIENT_ID), "test_admin": test_admin_available(request),
+            "beta": bool(settings.BETA_INVITE_SHA256)}
 
 
 def set_cookie(response: Response, name: str, value: str, seconds: int):
@@ -89,8 +95,13 @@ def active_session(request: Request, db: Session):
     if key:
         query = select(sessions.c.user_id, sessions.c.expires).where(
             sessions.c.digest == digest(key), sessions.c.expires > int(time.time()))
+        subject = users.c.google_subject
+        allowed = ~subject.startswith(BETA_PREFIX)
+        if settings.BETA_INVITE_SHA256:
+            allowed = allowed | (subject == BETA_PREFIX + settings.BETA_INVITE_SHA256)
+        query = query.join(users).where(allowed)
         if not test_admin_available(request):
-            query = query.join(users).where(users.c.google_subject != TEST_ADMIN_SUBJECT)
+            query = query.where(subject != TEST_ADMIN_SUBJECT)
         row = db.execute(query).one_or_none()
         if row:
             return row
@@ -138,7 +149,7 @@ def verify_google(credential: str):
         raise HTTPException(401, "Google could not verify this sign-in.") from None
     if (claims.get("email_verified") is not True or not isinstance(claims["email"], str)
             or not 0 < len(claims["email"]) <= 320 or not 0 < len(claims["sub"]) <= 255
-            or not isinstance(claims["nonce"], str)):
+            or claims["sub"].startswith(BETA_PREFIX) or not isinstance(claims["nonce"], str)):
         raise HTTPException(401, "A verified Google account is required.")
     return claims
 
@@ -196,6 +207,20 @@ def first_workspace(db: Session, user_id: str, display_name: str, workspace_name
         workspace_id = str(uuid4())
         db.execute(insert(workspaces).values(workspace_id=workspace_id, name=workspace_name))
         db.execute(insert(members).values(workspace_id=workspace_id, user_id=user_id, role="owner", status="active"))
+
+
+@router.post("/beta", dependencies=[Depends(from_frontend)], include_in_schema=False)
+def beta_login(body: BetaInvite, request: Request, response: Response, db: Session = Depends(get_db)):
+    expected = settings.BETA_INVITE_SHA256
+    if not expected:
+        raise HTTPException(404, "Sign-in method unavailable.")
+    code = body.code.get_secret_value().strip()
+    if len(code) != 43 or not secrets.compare_digest(digest(code), expected):
+        raise HTTPException(401, "Invalid or expired invite code.")
+    with db.begin():
+        user_id = resolve_identity(db, BETA_PREFIX + expected, "tester@example.invalid")
+        first_workspace(db, user_id, "Beta tester", "Beta workspace")
+        return start_browser_session(db, user_id, request, response)
 
 
 @router.post("/test-admin", dependencies=[Depends(from_frontend)], include_in_schema=False)

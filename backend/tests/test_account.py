@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -49,6 +51,27 @@ class AccountTests(unittest.TestCase):
         self.addCleanup(lookup.stop)
         self.client = TestClient(app, base_url=origin, headers={"Origin": origin})
         self.addCleanup(self.client.close)
+
+    def test_beta_invite_and_revocation(self):
+        code = secrets.token_urlsafe(32)
+        path = "/api/v1/auth/beta"
+        with patch.object(settings, "BETA_INVITE_SHA256", ""):
+            self.assertEqual(self.client.post(path, json={"code": code}).status_code, 404)
+            settings.BETA_INVITE_SHA256 = hashlib.sha256(code.encode()).hexdigest()
+            methods = self.client.get("/api/v1/auth/methods").json()
+            self.assertTrue(methods["google"] and methods["beta"])
+            self.assertFalse(methods["test_admin"])
+            self.assertEqual(self.client.post(path, json={"code": "x"*43}).status_code, 401)
+            self.assertEqual(self.client.post(path, json={"code": code}, headers={"Origin": "https://other.example"}).status_code, 403)
+            workspace = self.client.post(path, json={"code": code}).json()["workspaces"]
+            self.assertEqual(workspace[0]["name"], "Beta workspace")
+            self.assertEqual(self.client.post(path, json={"code": code}).json()["workspaces"], workspace)
+            session = "/api/v1/auth/session"
+            self.assertEqual(self.client.get(session).json()["access_role"], "user")
+            settings.BETA_INVITE_SHA256 = secrets.token_hex(32)
+            self.assertEqual(self.client.get(session).status_code, 401)
+            settings.BETA_INVITE_SHA256 = ""
+            self.assertEqual(self.client.get(session).status_code, 401)
 
     def challenge(self):
         answer = self.client.post("/api/v1/auth/google/challenge")

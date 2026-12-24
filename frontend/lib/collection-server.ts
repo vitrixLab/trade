@@ -1,11 +1,11 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { backendOrigin } from "./backend-origin.mjs";
+import { marketBackendOrigin } from "./backend-origin.mjs";
 import { publicSnapshot } from "./collection";
 
 export async function readCollection() {
-  const {origin, configured} = backendOrigin();
+  const {origin, configured} = marketBackendOrigin();
   if (configured) {
     const res = await fetch(origin + "/api/v1/market/collection", {
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),

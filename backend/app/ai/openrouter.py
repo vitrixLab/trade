@@ -7,6 +7,8 @@ responses are never logged or echoed.
 
 from __future__ import annotations
 
+from collections import deque
+from threading import Lock
 from dataclasses import dataclass, field
 import time
 from typing import Any, Callable, Mapping, Sequence
@@ -35,6 +37,30 @@ class AIProviderError(Exception):
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+
+
+class AttemptLimit:
+    """Bound billable attempts in a rolling minute on this worker."""
+
+    def __init__(self, per_user=10, total=120):
+        self.per_user = per_user
+        self.total = total
+        self.attempts: deque[tuple[float, str]] = deque()
+        self.lock = Lock()
+
+    def reserve(self, subject: str) -> None:
+        with self.lock:
+            now = time.monotonic()
+            while self.attempts and self.attempts[0][0] <= now - 60:
+                self.attempts.popleft()
+            if len(self.attempts) >= self.total or sum(
+                owner == subject for _, owner in self.attempts
+            ) >= self.per_user:
+                raise AIProviderError(429, "AI request limit reached. Try again later.")
+            self.attempts.append((now, subject))
+
+
+_attempt_limit = AttemptLimit()
 
 
 def _safe_usage(value: Any) -> dict[str, int | float]:
@@ -154,7 +180,7 @@ class OpenRouterClient:
             usage=_safe_usage(body.get("usage")),
         )
 
-    def complete(self, messages: Sequence[Mapping[str, str]]) -> Completion:
+    def complete(self, messages: Sequence[Mapping[str, str]], *, subject: str) -> Completion:
         cleaned: list[dict[str, str]] = []
         for message in messages:
             if not isinstance(message, Mapping):
@@ -174,6 +200,7 @@ class OpenRouterClient:
             "max_tokens": self._max_tokens,
         }
         for attempt in range(self._max_retries + 1):
+            _attempt_limit.reserve(subject)
             response: httpx.Response | None = None
             try:
                 response = self._client.post(self.url, headers=self._headers(), json=payload)
@@ -220,8 +247,8 @@ def _configured_client_kwargs() -> dict[str, Any]:
     }
 
 
-def complete_chat(messages: Sequence[Mapping[str, str]]) -> Completion:
+def complete_chat(messages: Sequence[Mapping[str, str]], *, subject: str) -> Completion:
     """Run one OpenRouter chat completion with the configured provider settings."""
     options = _configured_client_kwargs()
     with OpenRouterClient(**options) as client:
-        return client.complete(messages)
+        return client.complete(messages, subject=subject)

@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import type { Metadata } from "next";
 import { dashboardSample } from "@/lib/dashboard-sample";
 import { requirePage } from "@/lib/server-access";
@@ -14,6 +15,7 @@ export default async function DashboardPage() {
       <SiteHeader current="/dashboard" access={access} />
       <main id="main" className={`feed-layout ${styles.page}`}>
         <DashboardView sample={dashboardSample} />
+        <RelatedRail topic="portfolio"/>
       </main>
     </>
   );

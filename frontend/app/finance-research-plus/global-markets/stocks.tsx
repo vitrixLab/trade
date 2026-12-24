@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "@/app/ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
 import {useEffect, useState} from "react";
@@ -17,6 +18,7 @@ type Close = {level:number;date:string};
 
 export function Stocks() {
   const [extra,setExtra] = useState<Record<string,Close|null>>();
+  const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">("loading");
   const [snapshot,setSnapshot] = useState<SpotSnapshot>();
   const [status,setStatus] = useState<"loading"|"ready"|"failed">("loading");
   const [revision,reload] = useState(0);
@@ -39,9 +41,14 @@ export function Stocks() {
       }
     }
     const indexes = fetch("/api/market/indexes",{signal:controller.signal,cache:"no-store"})
-      .then(response=>response.ok ? response.json() : {})
-      .then(data=>{if (active) setExtra(data);})
-      .catch(()=>{if (active) setExtra({});});
+      .then(response=>{if (!response.ok) throw Error(); return response.json();})
+      .then(data=>{
+        if (!active) return;
+        if (!data || typeof data!=="object" || !Object.values(data).some(Boolean)) throw Error();
+        setExtra(data);
+        setIndexStatus("ready");
+      })
+      .catch(()=>{if (active) setIndexStatus("failed");});
     void Promise.all([indexes,load()]).finally(()=>clearTimeout(timeout));
     return ()=>{active=false; clearTimeout(timeout);controller.abort();};
   },[revision]);
@@ -53,23 +60,25 @@ export function Stocks() {
     <section className={`trade-scallops ${styles.metric}`}>
       <div className={styles.top}>
         <h2>US stock indices</h2>
-        <button className={styles.reset} disabled={status==="loading" || !extra}
-          onClick={()=>{setStatus("loading");setExtra(undefined);reload(n=>n+1);}}>Refresh</button>
+        <button className={styles.reset} disabled={status==="loading" || indexStatus==="loading"}
+          onClick={()=>{setStatus("loading");setIndexStatus("loading");reload(n=>n+1);}}>Refresh</button>
       </div>
       <small>Daily closing levels in index points · FRED data cached for up to one hour</small>
       <div role="status">
+        {(status==="loading" || indexStatus==="loading") && <span className="sr-only">Updating market data</span>}
+        {indexStatus==="failed" && <p>Index update failed. {extra ? "Showing previous closes." : "Try refreshing."}</p>}
         {status==="failed" && <p>Stock price request failed. {snapshot ? "Showing the last snapshot." : "Try refreshing."}</p>}
         {benchmarks.map(([id,name])=>{
           const composite = id==="NASDAQCOM";
           const close = composite ? snapshot?.nasdaq : extra?.[id];
-          const loading = composite ? status==="loading" : !extra;
+          const loading = (composite ? status : indexStatus)==="loading";
           return <div key={id} className={styles.benchmark}>
             <div>
               <SourceLink href={"https://fred.stlouisfed.org/series/"+id}>{name} ↗</SourceLink>
               <small>{id.startsWith("NASDAQ") ? "Nasdaq" : "S&P Dow Jones Indices"}
                 {close && <> · <time>{close.date}</time></>}</small>
             </div>
-            <strong>{close ? points.format(close.level)+" pts" : loading ? "Loading…" : "Unavailable"}</strong>
+            <strong aria-busy={loading}>{close ? points.format(close.level)+" pts" : loading ? <Skeleton width="7ch" height="1em"/> : "Unavailable"}</strong>
           </div>;
         })}
       </div>
@@ -82,7 +91,7 @@ export function Stocks() {
         const provider = Object.values(quoteSources).find(s=>s.name===quote?.source);
         return <div className={styles.stock} key={symbol}>
           <div className={styles.top}><strong>{symbol} · {label}</strong>
-            <strong>{quote ? usd.format(Number(quote.price)) : status==="loading" ? "…" : "Unavailable"}</strong>
+            <strong aria-busy={status==="loading"}>{quote ? usd.format(Number(quote.price)) : status==="loading" ? <Skeleton width="6ch" height="1em"/> : "Unavailable"}</strong>
           </div>
           {quote && provider && <small><SourceLink href={provider.href}>{provider.name} ↗</SourceLink> · {quote.kind} · <time dateTime={quote.observedAt}>
             {quote.observedAt.replace("T"," ").replace(/:\d\d\.\d+Z$/," UTC")}

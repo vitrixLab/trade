@@ -39,10 +39,20 @@ test("research visibility, history, article separation and deep links",async ({p
   await expect(cards.first()).toHaveCSS("background-image","none");
   await page.emulateMedia({forcedColors:"none"});
   await expect(page.getByText("Revised · v2")).toBeVisible();
+  const history = page.getByRole("region", {name:"Simulated observation history"});
+  await expect(history.getByRole("table")).toHaveCount(3);
+  await expect(history.getByRole("table",{name:"US model bank"}).locator("tbody tr").first().locator("[data-direction]")).toHaveCount(1);
+  const viewport = page.viewportSize()!;
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:800});
+    expect(await history.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize(viewport);
   await page.getByText("Filters and date",{exact:false}).click();
   await page.getByLabel("As of").fill("2025-04-12");
   await expect(page.getByText("Revised · v2")).toHaveCount(0);
   await page.getByLabel("Country").selectOption("Canada");
+  await expect(history.getByRole("table")).toHaveCount(1);
   await expect(page.locator("tbody tr")).toHaveCount(4);
   await expect(page.locator("tbody")).toContainText("Unknown");
   await page.getByRole("button",{name:"Reset"}).click();
@@ -113,11 +123,12 @@ test("stock data precedes the directory and survives a failed refresh",async ({p
     }});
   });
   await page.goto(root+"/global-markets?view=exchanges");
-  await expect(page.locator("main h2").first()).toHaveText("US stock indices");
+  const headings = page.locator("main .feed-stream h2");
+  await expect(headings.first()).toHaveText("US stock indices");
   await expect(page.getByText("41,000.00 pts")).toBeVisible();
   await expect(page.getByText("5,300.00 pts")).toBeVisible();
   await expect(page.getByRole("link",{name:/NASDAQ-100/})).toHaveAttribute("href","https://fred.stlouisfed.org/series/NASDAQ100");
-  await expect(page.locator("main h2").last()).toHaveText("Stock exchange directory");
+  await expect(headings.last()).toHaveText("Stock exchange directory");
   await expect(page.getByText("12,000.25 pts")).toBeVisible();
   await expect(page.getByText("$110.12")).toBeVisible();
   await page.getByRole("button",{name:"Refresh"}).click();

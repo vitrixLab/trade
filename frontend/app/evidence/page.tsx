@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { chartPairs } from "@/lib/chart-data";
@@ -47,6 +48,7 @@ export default async function PairCharts({searchParams}: {
           ? <ForexChart key={symbol} symbol={symbol}/>
           : <PriceChart key={symbol} symbol={symbol}/>}
       </div>
+      <RelatedRail topic="charts"/>
     </main>
   </>;
 }

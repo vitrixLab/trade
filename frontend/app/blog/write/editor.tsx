@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "../../ui-skeleton";
 
 import { useEffect, useState, type FormEvent } from "react";
 
@@ -7,6 +8,7 @@ type Submission = {title:string; status:string; submitted_at:number};
 
 export function Editor() {
   const [posts,setPosts] = useState<Submission[]>();
+  const [checking,setChecking] = useState(true);
   const [message,setMessage] = useState("Checking membership…");
   const [busy,setBusy] = useState(false);
 
@@ -19,7 +21,8 @@ export function Editor() {
       if (!Array.isArray(rows)) throw Error();
       setPosts(rows);
       setMessage("");
-    }).catch(()=>{if (!controller.signal.aborted) setMessage("Submissions are unavailable. Try again later.");});
+    }).catch(()=>{if (!controller.signal.aborted) setMessage("Submissions are unavailable. Try again later.");})
+      .finally(()=>{if (!controller.signal.aborted) setChecking(false);});
     return ()=>controller.abort();
   },[]);
 
@@ -60,6 +63,7 @@ export function Editor() {
       <button aria-disabled={busy} className="rounded-xl bg-[var(--green)] p-3 text-white">Submit for review</button>
     </form>}
     <p role="status" className="my-3">{message}</p>
+    {checking && <div aria-busy="true"><Skeleton width="50%" height={20}/></div>}
     {posts && posts.length>0 && <><h2 className="font-semibold">Recent submissions</h2>
       <ul>{posts.map((post,i)=><li key={i} className="border-t py-3">{post.title} · {post.status} · {new Date(post.submitted_at*1000).toISOString().slice(0,10)}</li>)}</ul></>}
   </>;

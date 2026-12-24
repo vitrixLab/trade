@@ -53,8 +53,10 @@ try {
   assert.deepEqual(calls, ["GET /api/v1/ai/mock-trades?limit=5&offset=5",
     "POST /api/v1/ai/mock-trades", "POST /api/v1/ai/mock-trades?refresh=true"]);
   const html = await (await fetch(origin + "/research", { headers: { cookie } })).text();
-  assert.ok(html.includes("Paper trade journal") && !html.includes(token));
-  assert.ok(!(await (await fetch(origin + "/research")).text()).includes("Paper trade journal"));
+  assert.ok(html.includes("Paper Trade Journal") && html.includes("New runs use OpenRouter credits") && !html.includes(token));
+  const guest = await (await fetch(origin + "/research")).text();
+  assert.ok(guest.includes("Paper Trade Journal") && guest.includes("with the pilot account"));
+  assert.ok(!guest.includes("New runs use OpenRouter credits") && !guest.includes(token));
   console.log("Paper BFF checks passed");
 } finally {
   if (next.exitCode === null) { next.kill(); await once(next, "exit"); }

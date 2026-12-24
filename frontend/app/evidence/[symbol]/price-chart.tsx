@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "../../ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
 import { useEffect, useRef, useState } from "react";
@@ -143,7 +144,12 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
         </table>
       </div>}
     </>}
-    {bars.length ? !table && <Plot bars={bars} line={line}/> : !failed && <p className="py-8">Loading chart…</p>}
+    {bars.length ? !table && <Plot bars={bars} line={line}/> : !failed &&
+      <div role="group" aria-label="Loading chart" aria-busy="true">
+        <div className={styles.legend}><Skeleton width="56%"/><Skeleton width="25%"/></div>
+        <Skeleton variant="block" className={styles.plot}/>
+        <div className={styles.legend}><Skeleton width="70%"/></div>
+      </div>}
   </>;
 }
 

@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readAccess } from "@/lib/server-access";
@@ -25,6 +26,7 @@ export default async function Article({params}:{params:Promise<{id:string}>}) {
           <Actions title={post.title} url={"/blog/community/"+id}/>
         </article>
       </div>
+      <RelatedRail topic="research"/>
     </main>
   </>;
 }

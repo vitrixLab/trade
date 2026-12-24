@@ -1,6 +1,37 @@
 import { sign } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
+test("Google and CBT share one sign-in card on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.route("**/api/v1/auth/methods", route => route.fulfill({ json: { google: true, beta: true } }));
+  await page.route("**/api/v1/auth/google/challenge", route => route.fulfill({ json: { client_id: "fixture", nonce: "test" } }));
+  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+    contentType: "application/javascript",
+    body: `window.google = { accounts: { id: { initialize() {}, renderButton(el) {
+      el.appendChild(document.createElement('button')).textContent = 'Google fixture';
+    } } } };`,
+  }));
+  await page.goto("/login");
+  const card = page.getByRole("region", { name: "Sign-in options" });
+  await expect(card.getByRole("button", { name: "Google fixture" })).toBeVisible();
+  await expect(card.getByLabel("Invite code")).toBeEditable();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("closed beta remains available when Google cannot load", async ({ page }) => {
+  await page.route("**/api/v1/auth/methods", route => route.fulfill({ json: { google: true, beta: true } }));
+  await page.route("**/api/v1/auth/google/challenge", route => route.fulfill({ json: { client_id: "fixture", nonce: "test" } }));
+  await page.route("https://accounts.google.com/gsi/client", route => route.abort());
+  await page.goto("/login");
+  const options = page.getByRole("region", { name: "Sign-in options" });
+  await expect(options.getByRole("heading", { name: "Continue with Google" })).toBeVisible();
+  await expect(options.getByRole("form", { name: "Closed beta" })).toBeVisible();
+  await expect(page.getByText(/Google sign-in button could not load/)).toBeVisible();
+  await expect(page.getByLabel("Invite code")).toBeEditable();
+  await expect(page.getByRole("button", { name: "Open test workspace" })).toBeEnabled();
+  await expect(page.getByRole("form", {name: "Local test account"})).toHaveCount(0);
+});
+
 test("a Google user creates one workspace, signs out, and returns to it", async ({ page }) => {
   await page.exposeFunction("signedGoogleFixture", (clientId: string, nonce: string) => {
     const now = Math.floor(Date.now() / 1000);

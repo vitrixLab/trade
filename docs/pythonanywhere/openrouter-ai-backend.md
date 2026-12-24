@@ -6,11 +6,13 @@ The new server is intended to be reached through the Vercel same-origin proxy. V
 
 ## Free account limits
 
-The [existing PythonAnywhere guide](deployment.md#free-account-limits) lists the shared limits checked in December 2026. For this second account, verify these points before provisioning:
+The [existing PythonAnywhere guide](deployment.md#free-account-limits) lists the shared limits checked in December 2026. The application-level deployment target is the separately configured hostname `vitrixlab2.pythonanywhere.com`; the deployment commands also assert the PythonAnywhere username and hostname before changing that site.
+
+Provider billing and tenancy metadata (legal account owner, data-centre region, subscription expiry and renewal contact) is not exposed by this repository or the running application. Do not infer or fabricate those values from source code, environment variable names, DNS, HTTP responses or the deployment date. They belong in the provider's private account inventory, not this code runbook or GitHub acceptance evidence. The code-based acceptance checks are the configured hostname, isolated account/home directory, successful health and authenticated AI smoke tests, and confirmation that the primary backend remains unchanged.
 
 | Resource | Check |
 | --- | --- |
-| One web app, one worker, one-month expiry | A separate free account is required because the primary account's single slot is already occupied. Record the account owner, hostname, region, expiry and renewal owner. |
+| One web app, one worker, one-month expiry | The second deployment uses the separately configured `vitrixlab2` account and `vitrixlab2.pythonanywhere.com` hostname. Confirm the applicable plan limits in the provider dashboard before allocating or renewing a site. |
 | 512 MiB shared storage | Budget for the Git checkout, virtual environment, PythonAnywhere CLI, SQLite database and backups. Install only `requirements-pythonanywhere.txt` with `--no-cache-dir`. |
 | 100 CPU-seconds per day for consoles and tasks | This covers installs and manual commands, not web requests. |
 | Outbound allowlist | The web worker must reach `openrouter.ai`. Verify this from the account before relying on it. If blocked, request allowlisting from PythonAnywhere or choose another host; do not work around the allowlist. |
@@ -27,36 +29,43 @@ The commands below use `~/trade-ai` for the checkout. The launcher stores privat
 
 ## 1. Verify egress and create the checkout
 
-Open a Bash console on the new PythonAnywhere account:
+The [reported second host](https://github.com/vitrixLab/trade/issues/112), `vitrixlab2.pythonanywhere.com`, used `qa/fe-localhost-eye-test`. For a new checkout, select `qa/fe-localhost-eye-test-v2` only after the [reconciled implementation](https://github.com/vitrixLab/trade/commit/f23e50d18cfa0f6a981b06b21bfce72b4f9f7b0b) and [runbook follow-up](https://github.com/vitrixLab/trade/pull/115) have landed there. Use `main` only after a separate promotion. Verify the approved release SHA on the selected branch. Neither review branch is a deployment target.
+
+In Bash, set `trade_domain` from the verified dashboard and `reviewed_branch` and `approved_sha` from the approved release record. Repeat this after opening a new console. These commands target only the recorded second account and hostname. Stop on any failed block. Report a non-200 egress result before proceeding.
 
 ```bash
-curl -fsS -o /dev/null -w 'OpenRouter HTTP %{http_code}\n' https://openrouter.ai/api/v1/models
-trade_domain="$USER.pythonanywhere.com"  # EU accounts: "$USER.eu.pythonanywhere.com"
-git clone --branch feat/112-openrouter-ai-backend-pythonanywhere --single-branch \
+(
+set -euo pipefail
+test "$(id -un)" = vitrixlab2
+test "$trade_domain" = vitrixlab2.pythonanywhere.com
+case "$reviewed_branch" in
+  qa/fe-localhost-eye-test|qa/fe-localhost-eye-test-v2|main) ;;
+  *) exit 1 ;;
+esac
+[[ "$approved_sha" =~ ^[0-9a-f]{40}$ ]]
+status=$(curl -sS -o /dev/null -w '%{http_code}' https://openrouter.ai/api/v1/models)
+echo "OpenRouter HTTP $status"
+test "$status" = 200
+git clone --branch "$reviewed_branch" --single-branch \
   https://github.com/vitrixLab/trade.git "$HOME/trade-ai"
 cd "$HOME/trade-ai"
-git rev-parse HEAD
+test "$(git remote get-url origin)" = https://github.com/vitrixLab/trade.git
+changes=$(git status --porcelain)
+test -z "$changes"
+test "$(git rev-parse HEAD)" = "$approved_sha"
+)
 ```
 
-The OpenRouter check should return HTTP 200. Stop and report the result if it does not; the free outbound allowlist restricts destinations. Record the checked-out SHA as the first deployed revision.
-
-For later updates, fast-forward only and preserve any local edits for separate review:
-
-```bash
-cd "$HOME/trade-ai"
-git fetch origin
-git merge --ff-only origin/<reviewed-branch-or-main>
-git rev-parse HEAD
-```
+The clone tracks a single branch. For an approved promotion, fetch the new branch explicitly and check that the approved revision contains the running revision. If the histories diverge, preserve the existing checkout and validate a separate fresh checkout before cutover. Never reset the running host to reconcile branches. Use the backup and update procedure in [section 8](#8-updates-and-rollback).
 
 Do not update a host with local edits, divergent history or a different remote. Record the previous runnable SHA before changing anything.
 
 ## 2. Install the web dependencies
 
 ```bash
-cd "$HOME/trade-ai/backend"
-python3.11 -m venv .venv
-.venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
+cd "$HOME/trade-ai/backend" || exit 1
+python3.11 -m venv .venv || exit 1
+.venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt || exit 1
 .venv/bin/python -m pip check
 ```
 
@@ -65,8 +74,8 @@ The web requirements include `httpx` for the OpenRouter client. Do not install `
 ## 3. Initialize private storage
 
 ```bash
-cd "$HOME/trade-ai/backend"
-.venv/bin/python pa_site.py init "$trade_domain"
+cd "$HOME/trade-ai/backend" || exit 1
+.venv/bin/python pa_site.py init "$trade_domain" || exit 1
 chmod 600 "$HOME/trade-data/.env"
 ```
 
@@ -92,20 +101,54 @@ OPENROUTER_MAX_INPUT_CHARS=120000
 - `AI_MODEL` must be a valid OpenRouter model ID. `OPENROUTER_SITE_URL` and `OPENROUTER_APP_TITLE` are optional attribution headers sent to OpenRouter.
 - Keep `CORS_ORIGINS=[]` when Vercel proxies `/api/v1/ai/*` same-origin. If the browser calls this host directly, add the exact frontend origin to `CORS_ORIGINS` and review cookie/session behavior before enabling it.
 - The AI endpoints use the researcher bearer credential verified by `require_researcher`. Google sign-in variables are only needed if this server also serves browser sessions; `/api/v1/auth/*` remains on the primary backend in the proxied layout.
+- Require a nonblank JWT `sub` for each researcher. [The provider limiter](https://github.com/vitrixLab/trade/blob/3da360f34ae5301162feb9075c6bb6fccdedd283/backend/app/ai/openrouter.py#L42) counts every outbound attempt, including retries, across research, summary and chat. Each worker permits 10 attempts per subject and 120 total per rolling minute. Excess requests receive HTTP 429. Counters reset on restart and are independent across workers.
 - Configure a spend cap in the OpenRouter key settings. The API fails closed with HTTP 503 until `AI_PROVIDER`, `OPENROUTER_API_KEY` and `AI_MODEL` are all configured.
 
 ## 5. Create the ASGI web app
 
 Generate a PythonAnywhere API token under **Account → API Token**, then open a fresh Bash console so the `pa` CLI can authenticate. Check for an existing site before allocating the free slot.
 
+On the free plan, the ASGI command environment does not receive the outbound proxy variables that WSGI web apps and interactive consoles have. Without them, OpenRouter requests fail with `httpx.ConnectError: [Errno 101] Network is unreachable` and the AI endpoint returns HTTP 502. Create a serve wrapper that supplies the proxy defaults, then point the website at the wrapper:
+
 ```bash
-trade_domain="$USER.pythonanywhere.com"  # EU accounts: "$USER.eu.pythonanywhere.com"
+(
+set -euo pipefail
+test "$(id -un)" = vitrixlab2
+test "$trade_domain" = vitrixlab2.pythonanywhere.com
 command -v pa || python3.11 -m pip install --user --no-cache-dir pythonanywhere
 pa website get
-pa website create --domain "$trade_domain" \
-  --command "$HOME/trade-ai/backend/.venv/bin/python $HOME/trade-ai/backend/pa_site.py serve"
-pa website get --domain "$trade_domain"
+)
 ```
+
+Continue only if the account has no existing site. Review any existing wrapper separately before replacing it.
+
+```bash
+(
+set -euo noclobber
+test "$(id -un)" = vitrixlab2
+test "$trade_domain" = vitrixlab2.pythonanywhere.com
+cat > "$HOME/trade-ai-serve.sh" <<'SH'
+#!/bin/bash
+set -euo pipefail
+export HOME="${HOME:-/home/$(id -un)}"
+export http_proxy="${http_proxy:-${HTTP_PROXY:-http://proxy.server:3128}}"
+export https_proxy="${https_proxy:-${HTTPS_PROXY:-http://proxy.server:3128}}"
+export HTTP_PROXY="${HTTP_PROXY:-$http_proxy}"
+export HTTPS_PROXY="${HTTPS_PROXY:-$https_proxy}"
+export no_proxy="${no_proxy:-${NO_PROXY:-localhost,127.0.0.1,localaddress,.localdomain.com,/var/run/docker.sock}}"
+export NO_PROXY="${NO_PROXY:-$no_proxy}"
+exec "$HOME/trade-ai/backend/.venv/bin/python" "$HOME/trade-ai/backend/pa_site.py" serve
+SH
+chmod 700 "$HOME/trade-ai-serve.sh"
+bash -n "$HOME/trade-ai-serve.sh"
+
+pa website create --domain "$trade_domain" \
+  --command "/bin/bash $HOME/trade-ai-serve.sh"
+pa website get --domain "$trade_domain"
+)
+```
+
+The wrapper keeps any proxy values supplied by the environment and only fills in defaults. A successful `curl` from an interactive console does not prove the ASGI command has egress. Keep `$HOME/trade-ai-serve.sh` outside the Git checkout so updates do not overwrite it.
 
 The detailed `pa website get` output identifies the server and error log paths. The launcher binds Uvicorn to PythonAnywhere's `DOMAIN_SOCKET` with one worker.
 
@@ -150,7 +193,7 @@ Expect HTTP 200 for health with `research_only: true` and `autonomous_execution:
 Authenticated provider smoke test (one billable OpenRouter request). The token is short-lived and is not written to disk:
 
 ```bash
-cd "$HOME/trade-ai/backend"
+cd "$HOME/trade-ai/backend" || exit 1
 TOKEN=$(.venv/bin/python - <<'PY'
 import time
 from pathlib import Path
@@ -172,34 +215,57 @@ curl -fsS -X POST "https://$trade_domain/api/v1/ai/summarize" \
 unset TOKEN
 ```
 
-Expect HTTP 200 with `summary`, `key_points`, `evidence_classification: "HYPOTHESIS"`, `model_used`, the research-only and human-review flags, and `generated_at`. The response also carries the research disclaimer. If it returns 503, check `AI_PROVIDER`, `OPENROUTER_API_KEY` and `AI_MODEL` in `~/trade-data/.env` and reload. If it returns 502, check OpenRouter key validity, credits, model ID and the account's outbound access.
+Expect HTTP 200 with `summary`, `key_points`, `evidence_classification: "HYPOTHESIS"`, `model_used`, the research-only and human-review flags, and `generated_at`. The response also carries the research disclaimer. If it returns 503, check `AI_PROVIDER`, `OPENROUTER_API_KEY` and `AI_MODEL` in `~/trade-data/.env` and reload. If it returns 502, check OpenRouter key validity, credits, model ID, the account's outbound access, and confirm the web app command uses the proxy-aware `$HOME/trade-ai-serve.sh` wrapper from section 5.
 
 Also confirm the frontend proxy path with a signed-in preview session or an equivalent bearer request through the Vercel deployment. Record the deployed SHA, verification date, statuses and any sanitized errors; never record keys, tokens or full private payloads.
 
 ## 8. Updates and rollback
 
-Before updating, back up the private configuration and a SQLite-consistent database copy:
+Set the three release variables from [section 1](#1-verify-egress-and-create-the-checkout). Pause writes and confirm the worker uses the launcher-generated SQLite configuration. For a custom database or a worker environment override, stop and arrange a separate verified backup. Run this entire block together in Bash. Keep the backup directory private.
 
 ```bash
-backup_dir=$(mktemp -d "$HOME/trade-data/backup-ai-XXXXXXXX")
-cp -p "$HOME/trade-data/.env" "$backup_dir/.env"
-sqlite3 -readonly "$HOME/trade-data/research.sqlite" ".backup '$backup_dir/research.sqlite'"
-```
-
-If `DATABASE_URL` points to a different SQLite file, use that path. Then:
-
-```bash
+(
+set -euo pipefail
+test "$(id -un)" = vitrixlab2
+test "$trade_domain" = vitrixlab2.pythonanywhere.com
+case "$reviewed_branch" in
+  qa/fe-localhost-eye-test|qa/fe-localhost-eye-test-v2|main) ;;
+  *) exit 1 ;;
+esac
+[[ "$approved_sha" =~ ^[0-9a-f]{40}$ ]]
+umask 077
 cd "$HOME/trade-ai"
-git fetch origin
-git merge --ff-only origin/<reviewed-branch-or-main>
+test "$(git remote get-url origin)" = https://github.com/vitrixLab/trade.git
+changes=$(git status --porcelain)
+test -z "$changes"
+git fetch origin "refs/heads/$reviewed_branch:refs/remotes/origin/$reviewed_branch" || exit 1
+test "$(git rev-parse "origin/$reviewed_branch")" = "$approved_sha" || exit 1
+git merge-base --is-ancestor HEAD "$approved_sha" || exit 1
+data="$HOME/trade-data"
+test -z "${DATABASE_URL+x}"
+test "$(grep -c '^DATABASE_URL=' "$data/.env")" = 1
+grep -Fxq "DATABASE_URL=\"sqlite:///$data/research.sqlite\"" "$data/.env"
+test -s "$data/research.sqlite"
+backup_dir=$(mktemp -d "$data/backup-ai-XXXXXXXX")
+echo "Backup directory: $backup_dir"
+git rev-parse HEAD > "$backup_dir/previous-sha"
+cp "$data/.env" "$backup_dir/.env"
+sqlite3 -readonly "$data/research.sqlite" ".backup '$backup_dir/research.sqlite'"
+test "$(sqlite3 -readonly "$backup_dir/research.sqlite" 'PRAGMA quick_check;')" = ok
+if [ "$(git branch --show-current)" != "$reviewed_branch" ]; then
+  git switch --no-track -c "$reviewed_branch" "$approved_sha" || exit 1
+fi
+git merge --ff-only "$approved_sha" || exit 1
+test "$(git rev-parse HEAD)" = "$approved_sha" || exit 1
 cd backend
 .venv/bin/python -m pip install --no-cache-dir -r requirements-pythonanywhere.txt
 .venv/bin/python -m pip check
 .venv/bin/python pa_site.py init "$trade_domain"
 pa website reload --domain "$trade_domain"
+)
 ```
 
-Run the verification checks in section 7 after every update. To roll back, check out the prior recorded runnable SHA, reinstall dependencies if they changed, rerun `pa_site.py init "$trade_domain"`, reload and verify. Database migrations may need the pre-update SQLite backup restored when rolling back across a schema change. Since this is a separate host, rolling it back does not affect the primary research backend; unset `AI_BACKEND_ORIGIN` on Vercel if AI traffic should return to the primary server instead.
+A failure stops subsequent commands. Changes already made to the checkout, environment or schema persist. Keep writes paused until [deployment checks](#7-verify-the-deployment) pass after the update or rollback. To roll back, check out the prior recorded runnable SHA, reinstall dependencies if they changed, rerun `pa_site.py init "$trade_domain"`, reload and verify. Database migrations may need the pre-update SQLite backup restored when rolling back across a schema change. Since this is a separate host, rolling it back does not affect the primary research backend; unset `AI_BACKEND_ORIGIN` on Vercel if AI traffic should return to the primary server instead.
 
 ## Operational notes
 
@@ -249,4 +315,6 @@ Keep DEBUG disabled and the database outside the checkout.
 - `/api/v1/ai/signal` never calls OpenRouter and remains deterministic.
 - AI outputs are research artifacts: evidence classification, disclaimers and human-review flags are preserved, and no endpoint places or authorizes orders.
 - Research inputs are sent to OpenRouter to produce a response. Do not send secrets, credentials or personal data to the AI endpoints.
-- The [canonical linking and indexing protocol](https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121) and tracking issues #108 and #111 govern deployment maintenance and removal of obsolete ZIP instructions.
+- The [canonical linking and indexing protocol](https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121) and [Git deployment](https://github.com/vitrixLab/trade/issues/108) and [ZIP removal](https://github.com/vitrixLab/trade/issues/111) govern deployment maintenance and removal of obsolete ZIP instructions.
+
+_AI disclosure · OpenAI Codex · GPT-6 · Implementation review remediation and local QA · 2026-12-20 · No live host verification or deployment._

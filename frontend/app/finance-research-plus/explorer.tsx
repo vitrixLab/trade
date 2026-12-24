@@ -12,6 +12,35 @@ type Series = Record<Field | "id",string>;
 const keys = Object.keys(fields) as Field[];
 const end = "2025-04-30";
 
+const day = new Intl.DateTimeFormat("en-GB", {day:"numeric", month:"short", year:"numeric", timeZone:"UTC"});
+function HistoryMove({value}:{value:number|null}) {
+  const direction = value === null || value === 0 ? "flat" : value > 0 ? "up" : "down";
+  return <span className={styles.move} data-direction={direction}>
+    <span aria-hidden="true">{direction==="up" ? "▲ " : direction==="down" ? "▼ " : ""}</span>{bp(value)}
+  </span>;
+}
+
+function RateTrend({ values }: { values: Observation[] }) {
+  const points = [...values].reverse();
+  const levels = points.flatMap(row => row.low === null ? [] : [row.low]);
+  if (levels.length < 2) return null;
+  const min = Math.min(...levels);
+  const range = Math.max(...levels) - min;
+  const x = (i: number) => 6 + i * 168 / (points.length - 1);
+  const y = (v: number) => range ? 54 - (v - min) * 46 / range : 31;
+  return <svg viewBox="0 0 180 62" role="img"
+    aria-label={"Lower bound or single rate: " + points.map(v => v.period + " " + rate(v.low)).join(", ")}>
+    {points.map(({low,id},i) => {
+      if (low === null) return null;
+      const previous = points[i-1]?.low;
+      return <g key={id}>
+        {previous != null && <line x1={x(i-1)} y1={y(previous)} x2={x(i)} y2={y(low)} stroke="currentColor" strokeWidth="2.5"/>}
+        <circle cx={x(i)} cy={y(low)} r="4" fill="currentColor"><title>{points[i].period} · {rate(low)}</title></circle>
+      </g>;
+    })}
+  </svg>;
+}
+
 export function Explorer({catalog,observations}:{catalog:Series[];observations:Observation[]}) {
   const [filters,setFilters] = useState<Partial<Record<Field,string>>>({});
   const [date,setDate] = useState(end);
@@ -52,9 +81,13 @@ export function Explorer({catalog,observations}:{catalog:Series[];observations:O
           <span aria-hidden="true"><Landmark size={21}/></span>
           <div><h3>{r.institution}</h3><small>{r.country} · {r.asset}</small></div>
         </div>
-        <strong>{level(r.latest)}</strong>
-        <p>{bp(difference(r.latest.low,r.previous?.low))} since previous {r.frequency==="Meeting"?"meeting":"month"}</p>
-        <small>{r.latest.period} · {r.latest.revision>1 ? "Revised" : "Original"}</small>
+        <div className={styles.trend} data-direction={Math.sign(difference(r.latest.low,r.previous?.low) ?? 0)}>
+          <div><strong>{level(r.latest)}</strong>
+            <p>{bp(difference(r.latest.low,r.previous?.low))} since previous {r.frequency==="Meeting"?"meeting":"month"}</p>
+            <small>{r.latest.period} · {r.latest.revision>1 ? "Revised" : "Original"}</small>
+          </div>
+          <RateTrend values={r.values}/>
+        </div>
         <div className={styles.actions}><label><input type="checkbox" checked={compare.includes(r.id)}
           onChange={e=>setCompare(e.target.checked ? [...compare,r.id] : compare.filter(id=>id!==r.id))}/>
           Compare<span className="sr-only"> {r.institution}</span></label><a href="#history">View history</a></div>
@@ -73,19 +106,31 @@ export function Explorer({catalog,observations}:{catalog:Series[];observations:O
         <p>{selected[0].institution} minus {selected[1].institution} · {bp(difference(selected[0].latest.low,selected[1].latest.low))}</p>}
     </section>}
     {hasData && <section className={styles.panel}>
-      <h2 id="history" tabIndex={-1}>Observation history</h2>
-      <p>Changes use consecutive periods. A blank source value stays unknown. Select an earlier date to see the vintage available then.</p>
-      <div className={styles.scroll} tabIndex={0} role="region" aria-label="Simulated observation history">
-        <table>
-          <caption>Simulated values · Moves in basis points (bp)</caption>
-          <thead><tr><th>Institution</th><th>Effective</th><th>Level</th><th>Move</th><th>Published</th><th>Vintage</th></tr></thead>
-          <tbody>{rows.flatMap(r=>r.values.map((v,i)=>{
+      <div className={styles.line}>
+        <h2 id="history" tabIndex={-1}>Observation history</h2>
+        <small>Simulated · As of {day.format(new Date(date || end))}</small>
+      </div>
+      <small>Change from the previous period in basis points (bp). When changes differ, the lower bound comes first.</small>
+      <div className={styles.history} role="region" aria-label="Simulated observation history">
+        {rows.filter(r=>r.latest).map(r=><table key={r.id}>
+          <caption><Landmark size={17} aria-hidden="true"/>{r.institution}</caption>
+          <thead><tr><th scope="col">Effective</th><th scope="col">Level</th><th scope="col">Move</th></tr></thead>
+          <tbody>{r.values.map((v,i)=>{
             const prev = r.values[i+1];
-            return <tr key={v.id}><th scope="row">{r.institution}</th><td>{v.period}</td><td>{level(v)}</td>
-              <td>{bp(difference(v.low,prev?.low))}{v.high!==v.low && " / "+bp(difference(v.high,prev?.high))}</td>
-              <td>{v.published.slice(0,10)}</td><td>{v.revision>1?"Revised":"Original"} · v{v.revision}</td></tr>;
-          }))}</tbody>
-        </table>
+            const lowMove = difference(v.low,prev?.low);
+            const highMove = difference(v.high,prev?.high);
+            return <tr key={v.id}>
+              <th scope="row">
+                <time dateTime={v.period}>{day.format(new Date(v.period))}</time>
+                <small>Published <time dateTime={v.published}>{day.format(new Date(v.published))}</time></small>
+                <small className={v.revision>1 ? styles.revised : undefined}>{v.revision>1?"Revised":"Original"} · v{v.revision}</small>
+              </th>
+              <td>{level(v)}</td>
+              <td><HistoryMove value={lowMove}/>
+                {v.high!==v.low && highMove!==lowMove && <HistoryMove value={highMove}/>}</td>
+            </tr>;
+          })}</tbody>
+        </table>)}
       </div>
       <small>Source · Trade Analysis synthetic fixture v1. Sample coverage ends 30 April 2025. No forecast or live provider data.</small>
     </section>}

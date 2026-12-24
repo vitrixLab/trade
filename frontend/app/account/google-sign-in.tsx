@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "../ui-skeleton";
 
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
@@ -57,6 +58,8 @@ export function GoogleSignIn({ onCredential }: { onCredential: (value: string) =
     <div ref={button} />
     {problem ? <div className="account-feedback"><p role="alert">{problem}</p>
       <button type="button" className="quiet-link" onClick={() => window.location.reload()}>Retry sign-in</button>
-    </div> : (!challenge || !sdkReady) && <p role="status">Loading Google sign-in…</p>}
+    </div> : (!challenge || !sdkReady) && <div role="status" aria-label="Loading Google sign-in">
+      <Skeleton width="min(240px,100%)" variant="block" height={40}/>
+    </div>}
   </>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "./ui-skeleton";
 
 import { paginate, Pagination } from "./pagination";
 import { NewsImage } from "./news-image";
@@ -70,6 +71,24 @@ export function useNews() {
   return {data, reload:()=>{setData(undefined);retry(x=>x+1);}};
 }
 
+const newsCard = "flex min-w-0 flex-col rounded-2xl border bg-white p-4 shadow-sm";
+
+export function NewsPlaceholder({detail=false}:{detail?:boolean}) {
+  return <div aria-hidden="true" className={detail ? "feed-card space-y-4" : newsCard}>
+    <div className={detail ? "flex h-5 items-center" : "mb-3 flex h-5 items-center"}><Skeleton width="60%"/></div>
+    {detail && <Skeleton width="84%" height={38}/>}
+    <Skeleton variant="block" className="mb-3 aspect-video w-full"/>
+    <Skeleton width="72%" height={detail ? 20 : 25}/>
+    {detail && <>
+      <div className="grid gap-3 py-2"><Skeleton/><Skeleton width="88%"/></div>
+      <Skeleton variant="block" width="48%" height={48}/>
+    </>}
+    <div className="mt-3 flex h-11 items-center justify-between border-t">
+      {[1,2,3].map(i=><Skeleton key={i} width="20%"/>)}
+    </div>
+  </div>;
+}
+
 export function NewsFeed({limit,page}: {limit?:number;page?:string|string[]}) {
   const {data,reload} = useNews();
   const {current,pages,entries} = paginate(data?.stories ?? [],page,limit ?? 9);
@@ -86,11 +105,12 @@ export function NewsFeed({limit,page}: {limit?:number;page?:string|string[]}) {
       {data === undefined ? "Loading headlines…" : !data?.stories.length ? "Headlines unavailable." :
         `${data.available} of ${data.total} feeds available.` + (!limit ? ` Page ${current} of ${pages}.` : "")}
     </p>
-    {data === undefined ? null : !data?.stories.length ?
+    {data !== undefined && !data?.stories.length ?
       <button className="min-h-11 px-3 underline" onClick={reload}>Retry</button> :
-      <div className={limit === 3 ? "grid gap-4 md:grid-cols-3" : "grid gap-4"}>
+      <div aria-busy={data===undefined} className={limit === 3 ? "grid gap-4 md:grid-cols-3" : "grid gap-4"}>
+        {data===undefined && Array.from({length:limit ?? 1},(_,i)=><NewsPlaceholder key={i}/>)}
         {entries.map((story,index)=>
-          <article aria-label={story.title} key={story.url} className="flex min-w-0 flex-col rounded-2xl border bg-white p-4 shadow-sm">
+          <article aria-label={story.title} key={story.url} className={newsCard}>
             <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
               <Newspaper aria-hidden="true" size={17}/><strong>{story.source}</strong>
               <time className="text-xs text-[var(--muted)]" dateTime={new Date(story.date).toISOString()}>

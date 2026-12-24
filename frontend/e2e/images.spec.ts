@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import sharp from "sharp";
-import { imagePath, presets, type Preset } from "../lib/image-presets";
+import { approved, imagePath, presets, type Preset } from "../lib/image-presets";
 import { encodePhoto } from "../lib/render-photo";
 
 const card = imagePath("reading-gold","card","webp");
@@ -36,6 +36,13 @@ test("reject malformed, unsupported and oversized inputs and avoid enlargement",
   expect((await sharp(small).metadata()).width).toBe(32);
 });
 
+// Lazy images may have an empty currentSrc until decoding starts.
+async function railThumbnails(page: import("@playwright/test").Page) {
+  const slugs = await page.locator('.related-rail a[href^="/blog/"]').evaluateAll(links =>
+    links.map(link => (link as HTMLAnchorElement).pathname.slice("/blog/".length)));
+  return slugs.filter(approved).map(slug => new URL(imagePath(slug,"menu","webp"),page.url()).href);
+}
+
 for (const width of [320,768,1280]) {
   test("one same-origin image per blog card at "+width, async ({page,baseURL}) => {
     await page.setViewportSize({width,height:850});
@@ -47,8 +54,13 @@ for (const width of [320,768,1280]) {
       await expect.poll(()=>img.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     }
     expect(urls.every(url=>new URL(url).origin === baseURL)).toBe(true);
-    expect(urls.filter(url=>url.includes("/api/images/"))).toHaveLength(3);
-    expect(new Set(urls.filter(url=>url.endsWith(".webp"))).size).toBe(3);
+    const cards = await page.locator("article img").evaluateAll(images =>
+      images.map(image => (image as HTMLImageElement).currentSrc));
+    expect(cards).toHaveLength(3);
+    expect(new Set(cards).size).toBe(3);
+    for (const url of cards) expect(url).toMatch(/\/api\/images\/.+\/(mobile|card|feature|article)\.webp$/);
+    const rail = await railThumbnails(page);
+    expect(urls.filter(url=>url.includes("/api/images/") && !rail.includes(url)).sort()).toEqual(cards.sort());
   });
 }
 
@@ -71,10 +83,23 @@ test.describe("menu intent", () => {
       await page.goto("/");
       const trigger = page.getByRole("button",{name:"News Media"});
       await expect(trigger).toBeVisible();
-      expect(previews).toHaveLength(0);
+      const featured = page.getByRole("region",{name:"Featured blog articles"}).locator("img");
+      await expect(featured).toHaveCount(0);
+      // A related-reading thumbnail can share a URL with a menu preview.
+      const rail = await railThumbnails(page);
+      expect(previews.filter(url=>!rail.includes(url))).toHaveLength(0);
       if (action === "touch") await trigger.tap();
       else await trigger.press("Enter");
-      await expect.poll(()=>previews.length).toBe(2);
+      await expect(featured).toHaveCount(2);
+      await expect.poll(()=>featured.evaluateAll(images =>
+        images.every(image => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
+      const sources = await featured.evaluateAll(images =>
+        images.map(image => (image as HTMLImageElement).currentSrc));
+      expect(new Set(sources).size).toBe(2);
+      for (const src of sources) {
+        expect(src).toMatch(/\/menu\.webp$/);
+        await expect.poll(()=>previews.filter(url=>url===src)).toHaveLength(1);
+      }
     });
   }
 });

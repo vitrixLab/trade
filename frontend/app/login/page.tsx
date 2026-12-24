@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import { redirect } from "next/navigation";
 import { returnPath, withDestination } from "@/lib/access";
 import { readAccess } from "@/lib/server-access";
@@ -13,5 +14,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (access.role === "user") redirect(access.needsSetup ? withDestination("/account", next) : next);
   return <><SiteHeader current="/login" access={access} /><main id="main" className="feed-layout account-page">
     <AccountPanel page="login" next={next} />
+    <RelatedRail topic="portfolio"/>
   </main></>;
 }

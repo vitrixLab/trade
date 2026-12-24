@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "./site-header";
@@ -29,6 +30,7 @@ export async function SiteNotice({title, children}:{title:string;children:React.
         {children}
         <a href="#notice-title" className="inline-flex min-h-11 items-center font-semibold">Back to top ↑</a>
       </article>
+      <RelatedRail topic="research"/>
     </main>
   </>;
 }

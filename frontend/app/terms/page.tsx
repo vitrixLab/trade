@@ -1,5 +1,7 @@
 import { SourceLink } from "@/app/source-link";
 import { SiteNotice } from "../site-notice";
+import { outlets } from "@/lib/headlines";
+import publications from "../finance-research-plus/publications.json";
 
 export const metadata = {title:"Terms of use — Trade Analysis"};
 
@@ -9,10 +11,29 @@ export default function Page() {
         <p>Use this preview to study markets and review sample plans. Prices may be delayed or incomplete. A simulated decision does not submit an order. Check price, timestamp and provider independently before relying on a result.</p></section>
       <section><h2>Accounts and responsible use</h2>
         <p>Use only workspaces you are authorized to access. Keep credentials private. Do not upload brokerage secrets or use the preview as your only record of a decision.</p></section>
+      <section id="credits" className="scroll-mt-24"><h2>Third-party credits</h2>
+        <p>Cryptocurrency logos come from <SourceLink href="https://cryptologos.cc/logos/">CryptoLogos</SourceLink>.
+          Interface icons come from <SourceLink href="https://lucide.dev/">Lucide</SourceLink>.
+          We use DM Sans and Instrument Serif via <SourceLink href="https://fontsource.org/">Fontsource</SourceLink>.</p>
+        <p>Google provides optional account sign-in. OpenRouter connects AI research requests to the model provider identified on each result.</p>
+      </section>
       <section><h2>Market data and attribution</h2>
         <p>Charts and prices identify their providers. Keep attribution with research exports and check provider permissions before redistribution. The copyright notice covers the site’s original material. Third-party data, software and marks belong to their respective owners.</p>
         <p>Embedded charts are provided by <SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink>. Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
+      <section><h2>Financial sources</h2>
+        <p>Market sources include Binance.US, Gold API, Frankfurter, the European Central Bank and OANDA through TradingView.
+          World Bank indicators appear under <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>. We format and compare the figures for display.</p>
+        <p>Finance Research+ draws on publications from {[...new Set(publications.map(item => item.institution))].sort().join(", ")}.</p>
+      </section>
+      <section><h2>News and publisher images</h2>
+        <p>Our news feed links to {outlets.map(([name]) => name).join(", ")}. Headlines and featured images belong to their respective publishers, photographers or rights holders. Follow each story’s source link for the original publication.</p>
+      </section>
       <section><h2>Photography and third-party images</h2>
-        <p>The default news illustration and Trade Analysis blog illustrations are locally hosted photographs from <SourceLink href="https://unsplash.com/">Unsplash</SourceLink> and used under the <SourceLink href="https://unsplash.com/license">Unsplash License</SourceLink>. These photographs remain the property of their respective photographers or rights holders; they are not owned by Trade and are not covered by Trade’s copyright claim over original site content. The Unsplash License generally permits use without attribution, although credit is appreciated. Where practical, Trade links to Unsplash and describes each image with relevant alternative text. Do not assume that this notice grants rights to third-party trademarks, people, artwork or other separately protected material appearing in a photograph. Third-party image rights remain with their respective owners.</p></section>
+        <p>The default news illustration and Trade Analysis blog photographs come from <SourceLink href="https://unsplash.com/">Unsplash</SourceLink> under the <SourceLink href="https://unsplash.com/license">Unsplash License</SourceLink>. We label substitute news photos “Illustration” to distinguish them from publisher images.</p>
+        <p>Photographers and other rights holders retain their rights. Our site copyright excludes third-party images. This notice grants no separate rights to depicted people, trademarks or artwork.</p>
+      </section>
+      <section><h2>Open-source software</h2>
+        <p>The web app uses Next.js, React, Tailwind CSS, clsx, tailwind-merge, Sharp and fast-xml-parser. The backend uses Python, FastAPI, Pydantic and SQLAlchemy. Each project retains its own license and notices.</p>
+      </section>
   </SiteNotice>;
 }

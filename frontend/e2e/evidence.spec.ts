@@ -37,6 +37,24 @@ test("review synthetic instruments and USD pairs on mobile", async ({ page }) =>
   await expect(page.getByRole("status")).toContainText("unavailable");
 });
 
+test("gold replay shows its spread and keeps feedback local", async ({ page }) => {
+  await page.goto("/evidence/usgold");
+  const replay = page.getByRole("region", { name: "Paper replay" });
+  await expect(replay.getByText("$0.02", { exact: true })).toBeVisible();
+  await expect(replay.getByText("$3,501.00", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Review plan" })).toHaveAttribute("href", "/workspace?status=all&plan=spot-gold#plan-detail");
+  const post = page.getByRole("article", { name: "US spot gold" });
+  await post.getByRole("button", { name: "Like", exact: true }).click();
+  await post.getByRole("button", { name: "Comment" }).click();
+  await post.getByLabel("Private comment").fill("Check the spread");
+  await post.getByRole("button", { name: "Add comment" }).click();
+  await page.reload();
+  await expect(post.getByRole("button", { name: "Liked" })).toHaveAttribute("aria-pressed", "true");
+  await expect(post.getByText("Check the spread")).toBeVisible();
+  await post.getByRole("button", { name: "Delete comment 1" }).click();
+  await expect(post.getByText("Check the spread")).toHaveCount(0);
+});
+
 test("paper replay prices fit beside the rail on a narrow tablet", async ({ page }) => {
   await page.setViewportSize({width: 768, height: 1024});
   await page.goto("/evidence/usgold");

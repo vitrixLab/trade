@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { displayTime, sourcePath, type Series } from "@/lib/collection";
 import { isUsdCollection } from "@/lib/usd-collection";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react";
+import Image from "next/image";
+import styles from "./research-feed.module.css";
 import { Skeleton } from "./ui-skeleton";
 
 export const collectionUrl = "/api/market/collection";
@@ -68,32 +70,56 @@ export function MinuteChange({row, plain = false}: {row: Series; plain?: boolean
   </span>;
 }
 
-export function MarketCollection() {
+export function MarketCollection({ dashboard = false }: { dashboard?: boolean }) {
   const { series, failed, refresh, loading } = useCollection();
 
   return (
-    <aside className="note-mat" aria-label="Saved market observations">
-      <div className="source-note collection">
-        <h2>Market data collection</h2>
+    <aside className={dashboard ? styles.market : "note-mat"} aria-label="Saved market observations">
+      <div className={dashboard ? styles.grid : "source-note collection"}>
+        <h2>{dashboard ? <><ChartNoAxesColumnIncreasing/>Saved market quotes</> : "Market data collection"}</h2>
         {failed && <div>
           <p role="status">{loading ? "Retrying collection…" : "Collection storage is unavailable."}
             {series?.length ? " Showing the last saved observations." : ""}</p>
           <button className="min-h-11 underline" type="button" disabled={loading} onClick={refresh}>Retry collection</button>
         </div>}
-        {!failed && !series && (
-          <div className="market-loading" role="status" aria-label="Loading observations">
-            <Skeleton width="46%" />
-            <Skeleton variant="value" />
-            <Skeleton width="72%" />
-            <Skeleton width="58%" />
-          </div>
-        )}
+        {!failed && !series && <>
+          <span role="status" className="sr-only">Loading observations</span>
+          {["XAU","EUR","BTC","ETH"].map(asset=><div key={asset} aria-hidden="true"
+            className={dashboard ? styles.quote : "market-loading"}>
+            <div className={styles.pair}><strong>{asset} / USD</strong></div>
+            <Skeleton variant="value" width="68%" height={30}/>
+            <Skeleton className="mt-3" width="82%"/>
+            <Skeleton className="mt-3" width="55%"/>
+          </div>)}
+        </>}
         {series?.length === 0 && <p>No observations collected yet.</p>}
         {series?.filter(row => ["XAUUSD","EURUSD","BTCUSD","ETHUSD"].includes(row.symbol)).map(row => {
           const quote = row.observation;
           const amount = quote && new Intl.NumberFormat("en-US", {
             style: "currency", currency: "USD", maximumFractionDigits: row.symbol === "EURUSD" ? 6 : 2,
           }).format(Number(quote.value));
+          if (dashboard) {
+            const change = minuteChange(row);
+            const movement = change ? change > 0 ? "up" : "down" : "flat";
+            const asset = row.symbol.slice(0,-3);
+            const delta = change === null ? null : Number(quote?.value) - Number(row.minuteBaseline);
+            return <div key={row.symbol} className={`${styles.quote} trade-scallops`} data-movement={movement}>
+              <div className={styles.pair}>
+                {asset === "XAU" || asset === "EUR" ? <span data-asset={asset}>{asset === "XAU" ? "Au" : "€"}</span> :
+                  <Image src={"/coins/"+asset.toLowerCase()+".png"} width={30} height={30} alt=""/>}
+                <strong>{asset} / USD</strong>
+              </div>
+              <div className={styles.price}>{amount || "Unavailable"}{amount && asset === "XAU" && " / troy oz"}</div>
+              {delta !== null && <div className={styles.delta}>
+                <span>P&amp;L / unit {delta.toLocaleString("en-US", {style:"currency",currency:"USD",maximumFractionDigits:8,signDisplay:"exceptZero"})}</span>
+                <MinuteChange row={row} plain/>
+              </div>}
+              <small><Link prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link>
+                {quote && <> · <time dateTime={quote.observedAt}>{displayTime(quote.observedAt)}</time></>}
+              </small>
+              {row.lastAttempt && ["empty","error"].includes(row.lastAttempt.status) && <small>Latest update unavailable.</small>}
+            </div>;
+          }
           return (
             <div className="collection-series" key={row.symbol}>
               <div className="collection-value"><strong>{row.symbol.slice(0, -3)} / USD</strong>
@@ -108,7 +134,7 @@ export function MarketCollection() {
             </div>
           );
         })}
-        <Link className="source-link" href="/market/collection">Collection data <ArrowRight size={15} aria-hidden="true" /></Link>
+        <Link className={dashboard ? styles.more : "source-link"} href="/market/collection">Collection data <ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
     </aside>
   );

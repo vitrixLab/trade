@@ -20,7 +20,7 @@ for (const path of ["/", "/workspace"]) {
     await page.goto(path);
     await nav.getByRole("link", { name: "API tester" }).click();
     await expect(page).toHaveURL("/api-tester");
-    await page.getByRole("button", { name: "Run anonymous GET request" }).click();
+    await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.locator("output")).toContainText("200");
     expect(JSON.parse(await page.locator("pre").innerText())).toBeTruthy();
   });
@@ -30,16 +30,73 @@ test("a guest can render the API tester", async ({ page }) => {
   await page.goto("/api-tester");
 
   await expect(page.getByRole("heading", { name: "API tester" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Guest access" })).toBeVisible();
-  await expect(page.getByText("GET /api/v1/health")).toBeVisible();
+  await expect(page.getByLabel("Endpoint")).toHaveValue("/api/market/collection");
+  await expect(page.getByRole("main")).not.toContainText("health");
+  await expect(page.locator("output")).toHaveCount(0);
+});
+
+test("OpenRouter checks are manual and never render key metadata", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/api/v1/health", route => { requests.push("health"); return route.abort(); });
+  await page.route("https://openrouter.ai/api/v1/key", async route => {
+    const req = route.request();
+    requests.push(req.headers().authorization);
+    expect(req.method()).toBe("GET");
+    expect(req.headers().referer).toBeUndefined();
+    await route.fulfill({json:{data:{label:"dummy-secret"}}, headers:{"access-control-allow-origin":"*"}});
+  });
+  await page.goto("/api-tester");
+  await page.getByRole("button", {name:"OpenRouter"}).click();
+  const key = page.getByLabel("API key", {exact:true});
+  await key.fill("dummy-secret");
+  expect(requests).toEqual([]);
+  await page.getByRole("button",{name:"Test key"}).click();
+  await expect(page.locator("output")).toContainText("200");
+  expect(requests).toEqual(["Bearer dummy-secret"]);
+  await expect(key).toHaveValue("");
+  await expect(page.locator("body")).not.toContainText("dummy-secret");
+  await expect(page.locator("pre")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain("dummy-secret");
+});
+
+test("custom API validates the destination and clears the key on edits", async ({page}) => {
+  await page.goto("/api-tester");
+  await page.getByRole("button", {name:"Custom API"}).click();
+  const endpoint = page.getByLabel("Endpoint");
+  await page.getByLabel("Authentication").selectOption("X-API-Key");
+  const key = page.getByLabel("API key", {exact:true});
+  for (const invalid of ["http://example.test/", "https://example.test/?api_key=bad", "https://user@example.test"]) {
+    await endpoint.fill(invalid);
+    await expect(key).toBeDisabled();
+  }
+  await endpoint.fill("https://example.test/read");
+  await key.fill("dummy-first");
+  await endpoint.fill("https://example.test/other");
+  await expect(key).toHaveValue("");
+  await key.fill("dummy-second");
+  let received = "";
+  await page.route("https://example.test/other", async route => {
+    received = route.request().headers()["x-api-key"];
+    await route.fulfill({status:401,body:"dummy-second",headers:{"access-control-allow-origin":"*"}});
+  });
+  page.once("dialog", async prompt => {
+    expect(prompt.message()).toContain("https://example.test");
+    await prompt.accept();
+  });
+  await page.getByRole("button",{name:"Test key"}).click();
+  await expect(page.locator("output")).toContainText("401");
+  expect(received).toBe("dummy-second");
+  await expect(page.locator("body")).not.toContainText("dummy-second");
 });
 
 test("keyboard retries keep focus and long response headers reflow", async ({ page }) => {
   const header = "x-" + "trace".repeat(30);
-  await page.route("**/api/v1/health", route => route.fulfill({
+  await page.route("**/api/market/collection", route => route.fulfill({
     status: 503, headers: { [header]: "a".repeat(300) }, body: "Unavailable",
   }));
   await page.goto("/api-tester");
+  await page.getByRole("button", {name:"Send request"}).click();
+  await page.getByText("Response headers").click();
   await expect(page.getByRole("main").getByRole("alert")).toContainText("returned an error");
   for (const width of [320, 768]) {
     await page.setViewportSize({ width, height: 800 });
@@ -47,10 +104,10 @@ test("keyboard retries keep focus and long response headers reflow", async ({ pa
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
-  const run = page.getByRole("button", { name: "Run anonymous GET request" });
+  const run = page.getByRole("button", { name: "Send request" });
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route("**/api/v1/health", async route => {
+  await page.route("**/api/market/collection", async route => {
     await gate;
     await route.fulfill({ status: 200, body: "OK" });
   });
@@ -58,7 +115,7 @@ test("keyboard retries keep focus and long response headers reflow", async ({ pa
     await run.press("Enter");
     await expect(run).toBeDisabled();
     await expect(run).toBeFocused();
-    await expect(page.getByText("Checking API health…")).toBeVisible();
+    await expect(page.getByText("Sending request…")).toBeVisible();
   } finally {
     release();
   }
@@ -68,18 +125,10 @@ test("keyboard retries keep focus and long response headers reflow", async ({ pa
   await expect(page.getByRole("region", { name: "Response body" })).toBeFocused();
 });
 
-test("guest access is limited to the anonymous read-only health endpoint", async ({ page }) => {
-  await page.goto("/api-tester");
-
-  await expect(page.getByRole("button", { name: "Run anonymous GET request" })).toBeVisible();
-  await expect(page.locator("input, select, textarea")).toHaveCount(0);
-  await expect(page.getByText(/POST|PUT|PATCH|DELETE/)).toHaveCount(0);
-});
-
-test("requests use only the fixed same-origin health path and render response data as text", async ({ page }) => {
+test("sample requests use the fixed market data path and render response data as text", async ({ page }) => {
   let requestUrl = "";
   let requestMethod = "";
-  await page.route("**/api/v1/health", async route => {
+  await page.route("**/api/market/collection", async route => {
     requestUrl = route.request().url();
     requestMethod = route.request().method();
     await route.fulfill({
@@ -89,14 +138,15 @@ test("requests use only the fixed same-origin health path and render response da
     });
   });
   await page.goto("/api-tester");
-  await page.getByRole("button", { name: "Run anonymous GET request" }).click();
+  await page.getByRole("button", { name: "Send request" }).click();
 
   expect(new URL(requestUrl).origin).toBe(new URL(page.url()).origin);
-  expect(new URL(requestUrl).pathname).toBe("/api/v1/health");
+  expect(new URL(requestUrl).pathname).toBe("/api/market/collection");
   expect(requestMethod).toBe("GET");
-  await expect(page.getByText(/Status: 200/)).toBeVisible();
+  await expect(page.locator("output")).toContainText("200");
+  await page.getByText("Response headers").click();
   await expect(page.getByText("x-test-header", { exact: true })).toBeVisible();
-  await expect(page.locator("pre")).toHaveText('{"message":"<script>alert(1)</script>"}');
+  await expect(page.locator("pre")).toContainText("<script>alert(1)</script>");
   await expect(page.locator("pre script")).toHaveCount(0);
 });
 
@@ -108,25 +158,14 @@ test("anonymous API requests expose no credentials", async ({ page, context }) =
   }]);
 
   let requestHeaders: Record<string, string> = {};
-  await page.route("**/api/v1/health", async route => {
+  await page.route("**/api/market/collection", async route => {
     requestHeaders = route.request().headers();
     await route.fulfill({ status: 200, body: '{"status":"ok"}' });
   });
   await page.goto("/api-tester");
-  await page.getByRole("button", { name: "Run anonymous GET request" }).click();
+  await page.getByRole("button", { name: "Send request" }).click();
 
   expect(requestHeaders).not.toHaveProperty("authorization");
   expect(requestHeaders).not.toHaveProperty("cookie");
   await expect(page.locator("body")).not.toContainText("not-for-the-api");
-});
-
-test("user and subscriber access remain unavailable pending a product-security decision", async ({ page }) => {
-  await page.goto("/api-tester");
-
-  await expect(page.getByText("User", { exact: true }).locator("..")).toContainText(
-    "Unavailable — pending product-security decision.",
-  );
-  await expect(page.getByText("Subscriber", { exact: true }).locator("..")).toContainText(
-    "Unavailable — pending product-security decision.",
-  );
 });

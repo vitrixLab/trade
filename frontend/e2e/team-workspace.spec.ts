@@ -1,5 +1,41 @@
 import { expect, test } from "@playwright/test";
 
+test("workspace navigation aligns with the feed across breakpoints", async ({ page }) => {
+  await page.goto("/workspace");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [1600, 1200, 961, 960, 768, 760, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const edges = await page.evaluate(() => {
+      const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const nav = box(".masthead-inner");
+      const feed = box("main > .feed-stream");
+      const rail = box("main > .feed-rail");
+      return {
+        brand: box(".masthead .wordmark").left, rail: rail.left,
+        navStart: nav.left, navEnd: nav.right, feedEnd: feed.right,
+        overflow: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    expect(edges.brand).toBeCloseTo(edges.rail);
+    expect(edges.navStart).toBeCloseTo(edges.rail);
+    expect(edges.navEnd).toBeCloseTo(edges.feedEnd);
+    expect(edges.overflow).toBe(false);
+  }
+});
+
+test("workspace shares the selected sample without copying the reviewer draft", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: async (value: string) => sessionStorage.setItem("copied-link", value) },
+  }));
+  await page.goto("/workspace?status=pending&plan=spot-gold");
+  await page.getByLabel("Reason for decision").fill("Private reviewer draft");
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("copied-link")))
+    .toBe(new URL("/workspace?status=all&plan=spot-gold#plan-detail", page.url()).href);
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page.getByRole("region", { name: "Plan history" })).toBeFocused();
+});
+
 test("a plan moves from analyst submission to a reasoned decision in one demo tab", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Open review queue" }).click();

@@ -4,6 +4,8 @@ import type { QueueFilter } from "@/lib/demo-plans";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../site-header";
 import { PlanQueue } from "./plan-queue";
+import { CodeXml, FileText, ListFilter, Sparkles, ChartCandlestick } from "lucide-react";
+import styles from "./workspace.module.css";
 
 export const metadata: Metadata = { title: "Team workspace demo — Trade Analysis" };
 
@@ -15,18 +17,20 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
   return (
     <>
       <SiteHeader current="/workspace" access={await readAccess()} />
-      <main id="main" className="feed-layout team-workspace">
+      <main id="main" className={`feed-layout team-workspace ${styles.layout}`}>
         <header className="workspace-heading feed-rail">
-          <div className="eyebrow"><span className="short-rule" /> Team workspace demo</div>
+          <div className={styles.label}>Team workspace · Demo</div>
           <h1>Plan reviews</h1>
-          <p className="intro">Try the analyst and reviewer steps with sample plans. Your changes stay in this tab.</p>
+          <p className={styles.hint}>Changes stay in this tab.</p>
           <nav className="page-shortcuts" aria-label="Quick links">
-            <a className="quiet-link" href="#plan-filters">Filter plans</a>
-            <a className="quiet-link" href="#pilot-terms">Pilot terms</a>
-            <Link className="quiet-link" href="/api-tester">API tester</Link>
+            <a href="#plan-filters"><ListFilter/>Filter plans</a>
+            <Link href="/research"><Sparkles/>AI research</Link>
+            <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
+            <Link href="/api-tester"><CodeXml/>API tester</Link>
+            <a href="#pilot-terms"><FileText/>Pilot terms</a>
           </nav>
         </header>
-        <div className="feed-stream">
+        <div className={`feed-stream ${styles.stream}`}>
         <PlanQueue filter={filter} selectedId={typeof plan === "string" ? plan : undefined} />
         <details className="pilot-terms">
           <summary id="pilot-terms">Team pilot terms</summary>

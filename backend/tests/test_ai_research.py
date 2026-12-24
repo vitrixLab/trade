@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import httpx
+from jose import jwt
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from sqlalchemy import create_engine, select
@@ -29,6 +30,36 @@ def _completion(payload, model="vendor/model", usage=None):
 
 
 class OpenRouterClientTests(unittest.TestCase):
+    def setUp(self):
+        limiter = patch.object(openrouter, "_attempt_limit", openrouter.AttemptLimit())
+        limiter.start()
+        self.addCleanup(limiter.stop)
+
+    def test_retry_consumes_budget_before_network(self):
+        calls = []
+
+        def fail(request):
+            calls.append(request)
+            return httpx.Response(503)
+
+        with patch.object(openrouter, "_attempt_limit", openrouter.AttemptLimit(per_user=1)), self._client(fail) as client:
+            with self.assertRaises(AIProviderError) as error:
+                client.complete([{"role": "user", "content": "hi"}], subject="a")
+        self.assertEqual(error.exception.status_code, 429)
+        self.assertEqual(len(calls), 1)
+
+    def test_per_subject_and_worker_limits_expire(self):
+        limit = openrouter.AttemptLimit(per_user=1, total=2)
+        with patch.object(openrouter.time, "monotonic", side_effect=[0, 1, 2, 3, 60]):
+            limit.reserve("a")
+            with self.assertRaises(AIProviderError):
+                limit.reserve("a")
+            limit.reserve("b")
+            with self.assertRaises(AIProviderError):
+                limit.reserve("c")
+            limit.reserve("a")
+
+
     def _client(self, handler, **overrides):
         self.sleeps = []
         options = dict(
@@ -67,7 +98,7 @@ class OpenRouterClientTests(unittest.TestCase):
             })
 
         with self._client(handler) as client:
-            result = client.complete([{"role": "user", "content": "hello"}])
+            result = client.complete([{"role": "user", "content": "hello"}], subject="test")
 
         self.assertEqual(captured["url"], "https://openrouter.test/api/v1/chat/completions")
         self.assertEqual(captured["headers"]["authorization"], "Bearer sk-or-test-key")
@@ -116,7 +147,7 @@ class OpenRouterClientTests(unittest.TestCase):
                     patch.object(settings, "AI_PROVIDER", provider), \
                     patch.object(settings, "OPENROUTER_API_KEY", key):
                 with self.assertRaises(AIProviderError) as ctx:
-                    openrouter.complete_chat([{"role": "user", "content": "hello"}])
+                    openrouter.complete_chat([{"role": "user", "content": "hello"}], subject="test")
                 self.assertEqual(ctx.exception.status_code, 503)
                 self.assertEqual(ctx.exception.detail, "AI provider is not configured.")
 
@@ -133,7 +164,7 @@ class OpenRouterClientTests(unittest.TestCase):
             })
 
         with self._client(handler) as client:
-            result = client.complete([{"role": "user", "content": "hello"}])
+            result = client.complete([{"role": "user", "content": "hello"}], subject="test")
 
         self.assertEqual(result.content, "ok")
         self.assertEqual(len(calls), 2)
@@ -162,7 +193,7 @@ class OpenRouterClientTests(unittest.TestCase):
 
                 with self._client(counting_handler) as client:
                     with self.assertRaises(AIProviderError) as ctx:
-                        client.complete([{"role": "user", "content": "hello"}])
+                        client.complete([{"role": "user", "content": "hello"}], subject="test")
                 self.assertEqual(ctx.exception.status_code, status)
                 self.assertEqual(len(calls), expected_calls)
                 self.assertNotIn("sk-or-test-key", ctx.exception.detail)
@@ -178,7 +209,7 @@ class OpenRouterClientTests(unittest.TestCase):
 
         with self._client(handler, max_input_chars=10) as client:
             with self.assertRaises(AIProviderError) as ctx:
-                client.complete([{"role": "user", "content": "x" * 11}])
+                client.complete([{"role": "user", "content": "x" * 11}], subject="test")
 
         self.assertEqual(ctx.exception.status_code, 413)
         self.assertEqual(calls, [])
@@ -247,6 +278,7 @@ class AIResearchEndpointTests(unittest.TestCase):
             generate.assert_not_called()
             first = client.post(path)
             self.assertEqual(first.status_code, 200, first.text)
+            self.assertEqual(generate.call_args.kwargs["subject"], "researcher-1")
             self.assertFalse(first.json()["cached"])
             sample = first.json()["sample"]
             self.assertIn("SIMULATION", sample["input"]["market_context"])
@@ -400,6 +432,17 @@ class AIResearchEndpointTests(unittest.TestCase):
                 self.assertEqual(response.json()["detail"], "AI provider is not configured.")
         self.assertEqual(self._records("summary"), [])
 
+    def test_chat_rejects_missing_or_blank_subject(self):
+        client = self._client(authenticated=False)
+        with patch.object(openrouter, "complete_chat") as complete:
+            for claims in ({}, {"sub": ""}, {"sub": "  "}):
+                token = jwt.encode({"role": "researcher", **claims}, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+                response = client.post("/api/v1/ai/chat", json={"message": "Hello"},
+                                       headers={"Authorization": "Bearer " + token})
+                self.assertEqual(response.status_code, 401)
+            complete.assert_not_called()
+        self.assertEqual(self._records(), [])
+
     def test_ai_endpoints_require_researcher_authentication(self):
         with patch.object(settings, "DEBUG", False), \
                 patch.object(openrouter, "complete_chat") as complete:
@@ -460,7 +503,8 @@ class AIResearchEndpointTests(unittest.TestCase):
         )
         calls = []
 
-        def fake_complete(messages):
+        def fake_complete(messages, *, subject):
+            self.assertEqual(subject, "researcher-1")
             calls.append(messages)
             return completion
 

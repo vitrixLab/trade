@@ -3,6 +3,8 @@ import {test,expect} from "@playwright/test";
 test("external source opens a separate tab without replacing the current page",async ({page,context})=>{
   await context.route("https://unsplash.com/**",route=>route.fulfill({contentType:"text/html",body:"Photo credit"}));
   await page.goto("/terms");
+  await expect(page.locator("#credits").getByRole("link",{name:"CryptoLogos"})).toBeVisible();
+  await expect(page.getByRole("article").getByText(/BBC Business/)).toBeVisible();
   const original=page.url();
   await expect(page.getByRole("link",{name:"Unsplash",exact:true})).toHaveAccessibleDescription("Opens in a new tab");
   const popup=page.waitForEvent("popup");

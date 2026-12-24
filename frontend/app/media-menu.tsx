@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "./ui-skeleton";
 
 import Link from "next/link";
 import { NewsImage } from "./news-image";
@@ -28,7 +29,13 @@ function FeaturedNews() {
       .catch(()=>{ if (!controller.signal.aborted) setStories([]); });
     return ()=>controller.abort();
   },[]);
-  if (!stories?.length) return <p role="status">{stories ? "Headlines unavailable. Open News to retry." : "Loading headlines…"}</p>;
+  if (!stories) return <div role="status" aria-label="Loading headlines">
+    {[1,2].map(i=><div key={i} className="flex items-center gap-3 py-2">
+      <Skeleton width={84} height={64} variant="block"/>
+      <span className="grid flex-1 gap-2"><Skeleton width="50%"/><Skeleton/></span>
+    </div>)}
+  </div>;
+  if (!stories.length) return <p role="status">Headlines unavailable. Open News to retry.</p>;
   return stories.map(story=><Link key={story.url} href={`/news/${story.id}`} prefetch={false}>
     <Preview photo={story.photoPath} title={story.title} label={story.source}/>
     <ArrowRight size={15} aria-hidden="true"/>

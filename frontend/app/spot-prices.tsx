@@ -91,7 +91,7 @@ function MarketTicker({ title, items, quotes, loading, linkPairs }: TickerData &
                     <span>{linkPairs ? (
                       <Link prefetch={false} tabIndex={copy ? -1 : undefined} className="underline underline-offset-4" href={"/evidence/" + symbol.toLowerCase()}>{label}</Link>
                     ) : label}</span>
-                    <strong>{quote ? quotePrice(quote) : loading && !frozen ? "Loading…" : "Unavailable"}</strong>
+                    <strong>{quote ? quotePrice(quote) : loading && !frozen ? <Skeleton width="6ch"/> : "Unavailable"}</strong>
                     {quote && <small>{quote.source} · <time dateTime={quote.observedAt}>{quoteTime(quote)}</time></small>}
                   </li>
                 );
@@ -107,6 +107,7 @@ function MarketTicker({ title, items, quotes, loading, linkPairs }: TickerData &
 export function SpotPrices() {
   const [snapshot, setSnapshot] = useState<SpotSnapshot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [stale, setStale] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -122,9 +123,9 @@ export function SpotPrices() {
         if (data.currency !== "USD" || !data.quotes.every(q => q.unit.startsWith("USD per "))) {
           throw new Error("Invalid USD quotes");
         }
-        if (!controller.signal.aborted) setSnapshot(data);
+        if (!controller.signal.aborted) { setSnapshot(data); setStale(false); }
       } catch {
-        if (!controller.signal.aborted) setSnapshot(null);
+        if (!controller.signal.aborted) setStale(true);
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -145,7 +146,7 @@ export function SpotPrices() {
   const stockTickerItems = Array.from(equitySymbols, symbol => ({ symbol, label: symbol }));
 
   function priceCell(instrument: SpotInstrument, feed: PriceFeed) {
-    let status = loading ? "Loading…" : "Unavailable";
+    let status = loading && !snapshot ? "Loading…" : "Unavailable";
     if (feed === "lbma" && snapshot?.lbmaConfigured === false) status = "Feed not connected";
     return <PriceCell key={instrument.symbol} instrument={instrument} feed={feed} status={status}
       quote={quotes.get(instrument.symbol)} />;
@@ -161,6 +162,8 @@ export function SpotPrices() {
         </button>
       </header>
       <p role="status" className="text-sm text-[var(--muted)]">
+        {loading && <span className="sr-only">Updating prices</span>}
+        {stale && snapshot && "Update failed. Showing previous prices."}
         {!loading && !snapshot && "Prices unavailable. Refresh to try again."}
       </p>
       <section className="market-section" aria-labelledby="gold-heading">
@@ -175,7 +178,7 @@ export function SpotPrices() {
         <ul className="spot-grid stocks-grid">
           <li className="spot-pair">
             <div className="spot-value"><span>Nasdaq Composite</span>
-              <strong>{snapshot?.nasdaq ? points.format(snapshot.nasdaq.level) + " pts" : loading ? <><span className="skeleton skeleton-value" aria-hidden="true" /><span className="sr-only">Loading Nasdaq price</span></> : "Unavailable"}</strong>
+              <strong>{snapshot?.nasdaq ? points.format(snapshot.nasdaq.level) + " pts" : loading && !snapshot ? <><Skeleton variant="value"/><span className="sr-only">Loading Nasdaq price</span></> : "Unavailable"}</strong>
             </div>
             <div className="spot-time"><SourceLink href={nasdaqSource}>Nasdaq via FRED</SourceLink>
               {snapshot?.nasdaq && <> · Close <time dateTime={snapshot.nasdaq.date}>{dateOnly.format(new Date(snapshot.nasdaq.date))}</time></>}
@@ -183,14 +186,14 @@ export function SpotPrices() {
           </li>
           {usStocks.map(instrument => priceCell(instrument, "stocks"))}
         </ul>
-        <MarketTicker title="Stock ticker" items={stockTickerItems} quotes={quotes} loading={loading} />
+        <MarketTicker title="Stock ticker" items={stockTickerItems} quotes={quotes} loading={loading && !snapshot} />
       </section>
       <section className="market-section" aria-labelledby="crypto-heading">
         <h3 className="market-heading" id="crypto-heading">Crypto <span>Last trades in USD</span></h3>
         <ul className="spot-grid">
           {cryptoPairs.map(instrument => priceCell(instrument, "crypto"))}
         </ul>
-        <MarketTicker linkPairs title="Crypto ticker" items={cryptoTickerPairs} quotes={quotes} loading={loading} />
+        <MarketTicker linkPairs title="Crypto ticker" items={cryptoTickerPairs} quotes={quotes} loading={loading && !snapshot} />
       </section>
     </section>
   );

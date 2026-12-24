@@ -67,7 +67,7 @@ function ProgressivePhoto({path:publisherPath,lead=false,menu=false}:Props) {
       className={`object-cover motion-safe:transition-opacity ${quality === "ready" ? "opacity-100" : "opacity-0"}`}
       src={path ? path+"/"+size+".webp" : imagePath("source-trail",size,"webp")} onLoad={()=>setQuality("ready")} onError={()=>setQuality("failed")}/>}
     {!path && !failed && !menu && <span className="absolute bottom-2 left-2 rounded bg-black/75 px-2 py-1 text-xs text-white">
-      Illustration · Unsplash
+      Illustration
     </span>}
   </span>;
 }

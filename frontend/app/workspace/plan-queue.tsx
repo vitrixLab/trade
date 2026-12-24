@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRight, Check, ChevronRight, Clock3, History, Inbox, RotateCcw } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, Clock3, History, Inbox, RotateCcw, ListChecks, Link2, X } from "lucide-react";
+import styles from "./workspace.module.css";
 import {
   analyst, demoPlans, formatDemoTime, inQueue, planStatus, reviewer, statusLabels,
   type Decision, type DemoPlan, type Progress, type QueueFilter,
@@ -77,7 +78,7 @@ function queueUrl(filter: QueueFilter, plan?: string) {
 
 function HistoryList({ progress }: { progress: PlanProgress }) {
   return (
-    <section className="plan-history" aria-label="Plan history">
+    <section className="plan-history" aria-label="Plan history" id="plan-history" tabIndex={-1}>
       <h3><History size={17} aria-hidden="true" /> Plan history</h3>
       {progress.submittedAt ? <ol>
         <li><strong>Submitted for review</strong><span>{analyst} · Analyst</span>
@@ -145,6 +146,16 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
   const visible = rows.filter(row => inQueue(filter, planStatus(row.progress)));
   const selected = visible.find(row => row.plan.id === selectedId) ?? visible[0];
 
+  async function copyPlan(id: string) {
+    const url = location.origin + queueUrl("all", id) + "#plan-detail";
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Sample link copied. Review notes stay in this tab.");
+    } catch {
+      setNotice(url);
+    }
+  }
+
   function record(event: DemoEvent) {
     if (!selected || event.plan !== selected.plan.id) return;
     const current = readEvents(snapshot());
@@ -173,7 +184,7 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
       <p className="queue-notice" role="status">{notice}</p>
       {selected ? <div className="queue-body">
         <aside aria-label="Plan queue" className="queue-list">
-          <h2>Plan queue</h2>
+          <h2><ListChecks size={19} aria-hidden/>Plan queue</h2>
           <ul>{visible.map(({ plan, progress }) => {
             const status = planStatus(progress);
             return <li key={plan.id}>
@@ -186,16 +197,26 @@ export function PlanQueue({ filter, selectedId }: { filter: QueueFilter; selecte
           })}</ul>
         </aside>
         <article className="plan-detail" id="plan-detail" aria-labelledby="selected-plan" tabIndex={-1}>
+          <div className={styles.post}>
           <div className="plan-detail-head">
-            <div className="eyebrow">{selected.plan.evidence.symbol}</div>
-            <span className="detail-status">
-              {selected.progress.decision ? <Check size={14} aria-hidden="true" /> : <Clock3 size={14} aria-hidden="true" />}
+            <div className={styles.author}>
+              <span aria-hidden="true">MS</span>
+              <div><strong>{analyst}</strong><small>Analyst · {selected.plan.evidence.symbol}</small></div>
+            </div>
+            <span className="detail-status" data-status={planStatus(selected.progress)}>
+              {selected.progress.decision?.outcome === "rejected" ? <X size={15} aria-hidden/> :
+                selected.progress.decision ? <Check size={15} aria-hidden/> : <Clock3 size={15} aria-hidden/>}
               {statusLabels[planStatus(selected.progress)]}
             </span>
           </div>
           <h2 id="selected-plan">{selected.plan.title}</h2>
           <p className="plan-thesis">{selected.plan.thesis}</p>
           <EvidenceCard evidence={selected.plan.evidence} />
+          <div className={styles.actions}>
+            <a href="#plan-history"><History/>History</a>
+            <button type="button" onClick={() => copyPlan(selected.plan.id)}><Link2/>Copy link</button>
+          </div>
+          </div>
           <ActionForm key={selected.plan.id + planStatus(selected.progress)} plan={selected.plan}
             progress={selected.progress} ready={raw !== null} record={record} />
           <HistoryList progress={selected.progress} />

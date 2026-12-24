@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
@@ -22,6 +23,7 @@ export default async function Write() {
             access.needsSetup ? <Link className="inline-block py-3 underline" href="/account">Finish setting up your profile</Link> : <Editor/>}
         </section>
       </div>
+      <RelatedRail topic="research"/>
     </main>
   </>;
 }

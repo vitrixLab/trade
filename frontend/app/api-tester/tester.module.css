@@ -1,0 +1,29 @@
+.stream h1 { font:clamp(38px,5vw,52px)/1.05 var(--display); color:#062f20; }
+.stream :is(button,select,input) { min-height:44px; font:inherit; font-size:15px; }
+.stream button { display:inline-flex; justify-content:center; align-items:center; gap:8px; border-radius:12px; padding:8px 14px; font-weight:600; }
+.stream button:hover { background:#edf5ef; }
+.stream [aria-disabled=true] { opacity:.75; cursor:wait; }
+.presets { display:flex; gap:6px; flex-wrap:wrap; padding-bottom:18px; border-bottom:1px solid var(--line); }
+.presets button[aria-pressed=true] { background:#e1eee6; color:#12482e; }
+.request label,.response h3 { display:block; font-size:14px; font-weight:650; margin:18px 0 6px; }
+.stream :is(input,select) { width:100%; border:1px solid #bdc9c6; border-radius:10px; padding:10px; background:white; font-weight:400; }
+.request label :is(input,select) { margin-top:6px; }
+.endpoint,.response>div { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.endpoint input { min-width:0; flex:1; font:14px monospace; }
+.endpoint b,.response output { background:#e6f5eb; color:#165637; font-weight:650; font-size:14px; padding:8px 10px; border-radius:8px; }
+.stream p:not(:global(.sr-only)),.response span,.guide section>p { font-size:14px; color:#53617b; text-align:left; line-height:1.55; overflow-wrap:anywhere; }
+.stream p:not(:global(.sr-only)) { margin-top:12px; }
+.stream [role=alert]:not(:global(.sr-only)),.response output[data-error=true] { background:#fff1f1; color:#912936; border-radius:8px; padding:10px; }
+.stream .send { background:#244d39; color:white; margin-top:20px; padding-inline:22px; }
+.stream .send:hover { background:#133925; }
+.response h2 { margin-right:auto; font-weight:700; font-size:19px; }
+.response pre { background:#122f28; color:#eaf9f1; padding:16px; border-radius:12px; max-height:340px; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.response summary { padding:14px 0; cursor:pointer; font-weight:600; }
+.response button { margin-top:10px; border:1px solid var(--line); }
+@media(max-width:640px) {
+  .presets button { font-size:14px; padding-inline:9px; }
+  .stream .send { width:100%; }
+  .stream :is(input,select) { font-size:16px; }
+  .request .endpoint { display:grid; grid-template-columns:minmax(0,1fr); justify-items:start; gap:6px; }
+  .request .endpoint input { font-size:13px; }
+}

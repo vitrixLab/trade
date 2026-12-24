@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import { SourceLink } from "@/app/source-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +9,7 @@ import { ForexChart } from "./forex-chart";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
 import { PairQuote } from "./pair-quote";
+import { GoldEvidence } from "./gold-evidence";
 
 
 type Props = { params: Promise<{ symbol: string }> };
@@ -22,6 +24,10 @@ export default async function EvidencePage({ params }: Props) {
   const pair = pairs.find(p => p.symbol.toLowerCase() === symbol);
   if (!plan && !pair) notFound();
   const sample = plan?.evidence;
+  if (plan && sample?.symbol === "USGOLD") return <>
+    <SiteHeader current="/evidence" access={await readAccess()} />
+    <GoldEvidence plan={plan}/>
+  </>;
   return <>
     <SiteHeader current="/evidence" access={await readAccess()} />
     <main id="main" className="feed-layout">
@@ -59,7 +65,6 @@ export default async function EvidencePage({ params }: Props) {
         </details>
         <div className="flex flex-wrap items-center gap-5">
           <Link className="rounded-full bg-[var(--green)] px-5 py-3 text-white" href={"/workspace?status=all&plan="+plan.id+"#plan-detail"}>Review plan</Link>
-          {sample.symbol === "USGOLD" && <Link className="py-3 underline" href="/evidence/xauusd">XAU / USD market chart</Link>}
           <Link className="py-3 underline" href="/api-tester">API tester</Link>
         </div>
       </> : pair && <>
@@ -82,6 +87,7 @@ export default async function EvidencePage({ params }: Props) {
         })}</ul>
       </section>)}
     </div>
+      <RelatedRail topic="charts"/>
     </main>
   </>;
 }

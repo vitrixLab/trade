@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import { ChartNoAxesCombined, LibraryBig, Globe2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -27,6 +28,7 @@ export async function ResearchShell({children,reading=false,globalMarkets=false}
         </nav>
       </aside>
       <div className="feed-stream">{children}</div>
+      <RelatedRail topic="research"/>
     </main>
   </>;
 }

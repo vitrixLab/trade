@@ -16,3 +16,22 @@ test("the overview keeps its landing layout while interior feeds reflow", async 
     }
   }
 });
+test("feed edges follow the homepage and related reading avoids self links", async ({page}) => {
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({width, height:900});
+    await page.goto("/");
+    const home = await page.locator("main.frame").boundingBox();
+    for (const path of ["/workspace", "/research", "/market/collection", "/blog/reading-gold"]) {
+      await page.goto(path);
+      for (const node of [page.locator(".masthead-inner"), page.locator(".feed-layout").first(), page.locator("body > footer .frame")]) {
+        const box = await node.boundingBox();
+        expect(box?.x, path).toBeCloseTo(home!.x);
+        expect(box?.width, path).toBeCloseTo(home!.width);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBe(true);
+    }
+    const related = page.getByRole("complementary", {name:"Related reading"});
+    await expect(related.locator("img")).toHaveCount(3);
+    await expect(related.locator('a[href="/blog/reading-gold"]')).toHaveCount(0);
+  }
+});

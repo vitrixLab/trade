@@ -55,9 +55,9 @@ from app.strategies.cost_model import DEFAULT_COST_MODEL
 router = APIRouter()
 
 
-def _complete(messages):
+def _complete(user, messages):
     try:
-        return openrouter.complete_chat(messages)
+        return openrouter.complete_chat(messages, subject=user["sub"])
     except AIProviderError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
 
@@ -78,11 +78,12 @@ def _conversation_history(db: Session, conversation_id: str, user: dict) -> list
         .where(
             research_records.c.conversation_id == conversation_id,
             research_records.c.kind == "chat_turn",
-            research_records.c.submitted_by == user.get("sub", "unknown"),
+            research_records.c.submitted_by == user["sub"],
         )
         .order_by(research_records.c.created_at.desc(), research_records.c.record_id.desc())
         .limit(CHAT_HISTORY_TURNS)
     ).scalars().all()
+    # End the history SELECT transaction before save_record opens db.begin().
     db.rollback()
     history: list[dict[str, str]] = []
     for payload in reversed(rows):
@@ -109,7 +110,7 @@ def generate_research_memo(
 ):
     """Draft a research memo using AI. Output is a hypothesis, not a trade signal."""
     memo_id = f"MEMO-{uuid.uuid4().hex.upper()}"
-    completion = _complete(build_memo_messages(request))
+    completion = _complete(user, build_memo_messages(request))
     output = _validated_output(completion, MemoOutput)
     now = datetime.now(timezone.utc)
     memo = ResearchMemoResponse(
@@ -176,7 +177,7 @@ def run_mock_trade(
             raise HTTPException(404, "No matching sample.")
 
     # Release the read transaction before waiting for the provider.
-    completion = _complete(messages)
+    completion = _complete(user, messages)
     memo = _validated_output(completion, MemoOutput)
     sample_id = "PAPER-" + uuid.uuid4().hex
     sample = {
@@ -300,7 +301,7 @@ def summarize_texts(
 ):
     """Summarize source texts into key research points."""
     summary_id = f"SUM-{uuid.uuid4().hex.upper()}"
-    completion = _complete(build_summarize_messages(request))
+    completion = _complete(user, build_summarize_messages(request))
     output = _validated_output(completion, SummaryOutput)
     now = datetime.now(timezone.utc)
     summary = SummarizeResponse(
@@ -338,7 +339,7 @@ def ai_chat(
         if request.conversation_id
         else []
     )
-    completion = _complete(build_chat_messages(request, history))
+    completion = _complete(user, build_chat_messages(request, history))
     output = _validated_output(completion, ChatOutput)
     response = ChatResponse(
         response=with_disclaimer(output.response),

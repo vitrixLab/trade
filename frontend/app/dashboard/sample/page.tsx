@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import { SourceLink } from "@/app/source-link";
 import Link from "next/link";
 import { dashboardSample as sample } from "@/lib/dashboard-sample";
@@ -34,6 +35,7 @@ export default async function SamplePortfolioPage() {
       <p>No dated price is available for DEMO, so the total portfolio value is unknown. {sample.nextStep}</p>
       <SourceLink className="inline-block py-3 underline" href={sample.source.href}>View source JSON on GitHub</SourceLink>
     </div>
+      <RelatedRail topic="portfolio"/>
     </main>
   </>;
 }

@@ -2,11 +2,14 @@
 
 import { ArrowUpRight } from "lucide-react";
 import { NewsImage } from "../../news-image";
-import { Actions, useNews } from "../../news-feed";
+import { Actions, NewsPlaceholder, useNews } from "../../news-feed";
 
 export function Story({id}:{id:string}) {
   const {data,reload} = useNews();
-  if (data === undefined) return <p role="status">Loading news summary…</p>;
+  if (data === undefined) return <div>
+    <span className="sr-only" role="status">Loading news summary…</span>
+    <div aria-busy="true"><NewsPlaceholder detail/></div>
+  </div>;
   const story = data?.stories.find(item=>item.id===id);
   if (!story) return <section className="feed-card">
     <h1 className="text-2xl font-semibold">Summary unavailable</h1>

@@ -1,4 +1,4 @@
-import { SourceLink } from "@/app/source-link";
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { EditorialImage } from "@/app/editorial-image";
 import { readAccess } from "@/lib/server-access";
@@ -26,7 +26,6 @@ export default async function Blog({searchParams}:{searchParams:Promise<{page?:s
           <Link href={"/blog/"+post.slug} aria-label={"Read "+post.title} className="block overflow-hidden rounded-xl">
             <EditorialImage id={post.slug} size="card" alt={post.image.alt} className="aspect-video w-full object-cover"/>
           </Link>
-          <p className="text-xs text-[var(--muted)]">Photo via <SourceLink href="https://unsplash.com/" className="underline">Unsplash</SourceLink></p>
           <h2 className="text-2xl font-semibold"><Link className="hover:underline" href={"/blog/"+post.slug}>{post.title}</Link></h2>
           <p>{post.paragraphs[0]}</p>
           <Link className="inline-block py-3 underline" href={"/blog/"+post.slug} aria-label={"Read article — "+post.title}>Read article →</Link>
@@ -34,6 +33,7 @@ export default async function Blog({searchParams}:{searchParams:Promise<{page?:s
         </article>)}
         <Pagination path="/blog" current={current} pages={pages}/>
       </div>
+      <RelatedRail topic="research" exclude={entries.map(entry => entry.slug)}/>
     </main>
   </>;
 }

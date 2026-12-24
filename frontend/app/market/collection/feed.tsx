@@ -1,51 +1,32 @@
 "use client";
 
-import { SourceLink } from "@/app/source-link";
+import { RelatedRail } from "@/app/related-rail";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { paginate } from "../../pagination";
 import Link from "next/link";
-import Image from "next/image";
+import { PairLogo, Quote, movementFor } from "./quote";
+import { Skeleton } from "../../ui-skeleton";
 import { Flame } from "lucide-react";
 import { names, useActivity, rankPairs, sorts, views, type Activity } from "./activity";
 import { ArrowLeft, Bookmark, Download, FileText, Link2, Newspaper, RefreshCw } from "lucide-react";
-import { minuteChange, MinuteChange, collectionUrl, useCollection } from "../../market-collection";
+import { collectionUrl, useCollection } from "../../market-collection";
 import { displayTime, sourcePath, type Series } from "@/lib/collection";
 import { chartPairs } from "@/lib/chart-data";
-import { CollectionPlaceholders } from "./placeholders";
+import { CollectionPlaceholders, pageSize } from "./placeholders";
 import styles from "./feed.module.css";
 
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", maximumFractionDigits: 8,
-});
-const pnlUsd = new Intl.NumberFormat("en-US", {
-  style: "currency", currency: "USD", maximumFractionDigits: 8, signDisplay: "exceptZero",
-});
 const storageKey = "trade:collection:bookmarks";
-const icons: Record<string, string> = { XAUUSD: "Au", BTCUSD: "₿", ETHUSD: "Ξ", EURUSD: "€" };
-
 const compactUsd = new Intl.NumberFormat("en-US", {
   style:"currency", currency:"USD", notation:"compact", maximumFractionDigits:2,
 });
 
-function PairLogo({symbol}: {symbol:Series["symbol"]}) {
-  const [failed,setFailed] = useState(false);
-  const base = symbol.slice(0,-3);
-  if (failed || symbol === "XAUUSD" || symbol === "EURUSD") {
-    return <span aria-hidden="true" className={styles.avatar} data-symbol={symbol}>{icons[symbol] ?? base}</span>;
-  }
-  return <Image src={`/coins/${base.toLowerCase()}.png`} width={46} height={46} alt=""
-    className={styles.logo} onError={()=>setFailed(true)}/>;
-}
-
-function Post({ row, saved, toggle, activity, hot }: {
+function Post({ row, saved, toggle, activity, hot, activityPending }: {
+  activityPending:boolean;
   row: Series; saved: boolean; toggle: () => void; activity?:Activity; hot:boolean;
 }) {
-  const { symbol, observation, lastAttempt, provider, unit, kind } = row;
-  const percent = minuteChange(row);
-  const change = percent ?? 0;
-  const delta = percent === null ? null : Number(observation?.value) - Number(row.minuteBaseline);
-  const movement = change > 0 ? "gain" : change < 0 ? "loss" : undefined;
+  const { symbol, observation, lastAttempt, provider, kind } = row;
+  const movement = movementFor(row);
   const [copy, setCopy] = useState("");
   const warning = lastAttempt?.status === "error" || lastAttempt?.status === "empty";
   async function share() {
@@ -61,7 +42,7 @@ function Post({ row, saved, toggle, activity, hot }: {
   }
 
   return <article id={symbol} aria-labelledby={symbol + "-title"} data-movement={movement}
-    className={movement ? `${styles.card} trade-scallops` : styles.card}>
+    className={`${styles.card} trade-scallops`}>
     <div className={styles.byline}>
       <PairLogo symbol={symbol}/>
       <div>
@@ -70,21 +51,14 @@ function Post({ row, saved, toggle, activity, hot }: {
       </div>
       {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/evidence/"+symbol.toLowerCase()} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
     </div>
-    <div className={styles.quote}>
-      <div className="text-sm">{observation ? "Last saved value" : "No saved value"}</div>
-      <div className={styles.price}>
-        <p>{observation ? usd.format(Number(observation.value)) : "Unavailable"}</p>
-        {delta !== null && <div className={styles.pnl}>
-          <span><small>1m P&amp;L / unit</small> {pnlUsd.format(delta)}</span>
-          <MinuteChange row={row} plain/>
-        </div>}
-      </div>
-      <div className="text-sm">{unit}</div>
-    </div>
+    <Quote row={row}/>
     {warning && <p className={styles.warning}>
       Latest retrieval {lastAttempt.status === "error" ? "failed" : "returned no data"}.{observation && " Showing the last saved value."}
     </p>}
     <div className={styles.times}>
+      {activityPending && !["XAUUSD","EURUSD"].includes(symbol) && <p aria-busy="true" className={styles.activity}>
+        <Skeleton width="44%" height="1.5em"/><Skeleton width="38%"/>
+      </p>}
       {activity && <p className={styles.activity}>
         <span>24h volume <strong>{compactUsd.format(activity.volume)}</strong></span>
         <span>24h change <strong data-sign={Math.sign(activity.change)}>
@@ -124,7 +98,7 @@ export function CollectionFeed() {
   });
   const query = useSearchParams();
   const onlySaved = query.has("saved");
-  const {tickers,retry} = useActivity();
+  const {tickers,retry,stale} = useActivity();
   const view = query.get("view") ?? "all";
   const sort = query.get("sort") ?? "newest";
   const [search,setSearch] = useState(() => query.get("q") ?? "");
@@ -182,7 +156,7 @@ export function CollectionFeed() {
   const ranked = rankPairs(series ?? [],tickers ?? {},view,sort,search);
   const posts = ranked.posts.filter(row=>!onlySaved || saved.includes(row.symbol));
   const filtered = search || view !== "all" || sort !== "newest";
-  const size = 4;
+  const size = pageSize;
   const index = posts.findIndex(row => row.symbol === target);
   const requested = index < 0 ? query.get("page") ?? "1" : String(1 + Math.floor(index / size));
   const {entries,current,pages} = paginate(posts,requested,size);
@@ -200,7 +174,6 @@ export function CollectionFeed() {
         <button ref={savedFilter} aria-pressed={onlySaved} onClick={() => navigate(1,true)}><Bookmark />Saved</button>
         <button type="button" onClick={downloadCollection}><Download />Raw JSON</button>
       </div>
-      <SourceLink className="underline" href="https://cryptologos.cc/logos/">Logos by CryptoLogos</SourceLink>
       <p>Bookmarks follow instruments {temporary ? "for this visit only" : "on this browser"}.</p>
     </div>
     <section aria-label="Market updates" className="min-w-0 space-y-4">
@@ -228,20 +201,21 @@ export function CollectionFeed() {
           </button>)}
         </div>
         <div className={styles.hint}>
-          <span>{unavailable ? "24h activity unavailable. Retry with Refresh." :
+          <span>{stale ? "24h activity update failed. Showing previous values." : unavailable ? "24h activity unavailable. Retry with Refresh." :
             !tickers ? "Loading 24h activity…" : view==="up" || view==="down" ?
             "Binance.US · 24h change. Cards show 1m P&L." :
             "Hot · Top 5 crypto pairs by Binance.US 24h USD volume"}</span>
           {filtered && <button onClick={()=>filter({q:"",view:"",sort:""})}>Reset</button>}
         </div>
       </div>
-      {loading && series === null && <CollectionPlaceholders />}
+      {((loading && series === null) || (ready && view!=="all" && !tickers)) &&
+        <div className="space-y-4" aria-busy="true"><CollectionPlaceholders /></div>}
       {ready && !posts.length && (view==="all" || tickers) && <p aria-live="polite" className="rounded-xl bg-white p-5">
         {onlySaved && !saved.length ? "Choose Save on a feed post to follow that instrument here." :
           "No matching pairs. Try another filter or search."}
       </p>}
       {entries.map(row => <Post key={row.symbol} row={row} saved={saved.includes(row.symbol)}
-        activity={tickers?.[row.symbol]} hot={ranked.hot.includes(row.symbol)} toggle={() => toggle(row.symbol)} />)}
+        activityPending={!tickers} activity={tickers?.[row.symbol]} hot={ranked.hot.includes(row.symbol)} toggle={() => toggle(row.symbol)} />)}
       {pages > 1 && <nav aria-label="Pagination" className={styles.pages}>
         <button disabled={current === 1} onClick={() => navigate(current-1)}>Previous</button>
         {Array.from({length:pages},(_,i) => <button key={i} aria-label={`Page ${i+1}`}
@@ -249,5 +223,6 @@ export function CollectionFeed() {
         <button disabled={current === pages} onClick={() => navigate(current+1)}>Next</button>
       </nav>}
     </section>
+    <RelatedRail topic="markets"/>
   </div>;
 }

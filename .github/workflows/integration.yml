@@ -73,6 +73,7 @@ jobs:
           cache-dependency-path: backend/requirements-pythonanywhere.txt
       - run: python -m pip install -r ../backend/requirements-pythonanywhere.txt
       - run: npm ci
+      - run: node --test backend-origin.test.mjs
       - run: npm run lint
       - run: npm run build
       - run: npx --no-install playwright install --with-deps chromium

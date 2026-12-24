@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "../ui-skeleton";
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -6,6 +7,7 @@ import { ArrowRight, Braces, ChartPie, ClipboardList, FlaskConical, LayoutGrid, 
 import { GoogleSignIn } from "./google-sign-in";
 import { withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
+import styles from "./profile.module.css";
 
 const shortcuts = [
   { href: "/dashboard", label: "Portfolio", icon: ChartPie },
@@ -18,7 +20,7 @@ const shortcuts = [
 
 type Workspace = { workspace_id: string; name: string; role: string };
 type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
-type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean }
+type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
 export function AccountPanel({ page, next }: { page: "login" | "account"; next: string }) {
@@ -44,7 +46,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           if (!methods.ok && methods.status !== 404) throw new Error();
           const options = methods.ok ? await methods.json() : { google: true };
           if (!controller.signal.aborted) setView({ kind: "guest", google: options.google === true,
-            testAdmin: options.test_admin === true });
+            testAdmin: options.test_admin === true, beta: options.beta === true });
           return;
         }
         if (!response.ok) throw new Error();
@@ -107,17 +109,45 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
   const account = view.kind === "member" ? view.account : null;
   const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
-    <div className="feed-rail">
-    <div className="eyebrow"><span className="short-rule" /> Your account</div>
-    <h1>{account ? account.display_name ? "Your workspace" : "Set up your workspace" : "Sign in to Trade Analysis"}</h1>
+    <div className={`feed-rail ${styles.rail}`}>
+      {account?.display_name ? <nav aria-label="Quick links">
+        {shortcuts.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href}><Icon size={18} aria-hidden/>{label}</Link>
+        ))}
+      </nav> : <>
+        <div className="eyebrow">Your account</div>
+        <h1>{account ? "Set up your workspace" : page === "login" ? "Sign in to Trade Analysis" : "Account"}</h1>
+      </>}
     </div>
-      <div className="feed-stream">
-    {view.kind === "loading" && <p role="status">Checking your session…</p>}
+      <div className={`feed-stream ${styles.profile}`}>
+    {view.kind === "loading" && <div className="feed-card" aria-busy="true">
+      <p role="status">Checking your session…</p>
+      <div className="mt-4 flex items-center gap-3">
+        {page==="account" && <Skeleton variant="avatar" height={62} width={62}/>}
+        <div className="grid flex-1 gap-3"><Skeleton width="52%" height={20}/><Skeleton width="72%"/></div>
+      </div>
+    </div>}
     {view.kind === "unavailable" && <div className="account-feedback">
       <p role="alert">The account service is unavailable. Please try again.</p>
       <button className="quiet-link" onClick={() => window.location.reload()}>Retry</button>
     </div>}
     {view.kind === "guest" && <>
+      {(view.google || view.beta) && <section className={`account-card ${styles.signIn}`} aria-label="Sign-in options">
+        {view.google && <section aria-label="Google sign-in">
+          <h2>Continue with Google</h2>
+          <GoogleSignIn key={attempt} onCredential={signIn} />
+        </section>}
+        {view.google && view.beta && <div className={styles.divider}>or</div>}
+        {view.beta && <form className="account-form" aria-label="Closed beta" onSubmit={event => {
+          event.preventDefault();
+          void submit("beta", { code: new FormData(event.currentTarget).get("code") });
+        }}>
+          <h2>Closed beta (CBT)</h2>
+          <label htmlFor="beta-code">Invite code</label>
+          <input id="beta-code" name="code" type="password" autoComplete="off" disabled={busy} required />
+          <button className="primary-action" disabled={busy}>Open test workspace</button>
+        </form>}
+      </section>}
       {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
         <h2>Local test account</h2>
         <label htmlFor="test-username">Username</label>
@@ -126,52 +156,34 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         <input id="test-password" name="password" type="password" autoComplete="current-password" disabled={busy} required />
         <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
       </form>}
-      {view.google && <><p className="intro">Use your Gmail or Google Workspace account to create a research workspace or return to one you own.</p>
-      <section className="account-card" aria-label="Google sign-in">
-        <h2>Continue with Google</h2>
-        <p>Choose your Google account. On your first visit, you’ll name your workspace.</p>
-        <GoogleSignIn key={attempt} onCredential={signIn} />
-      </section></>}
-      {!view.google && !view.testAdmin && <p className="intro">Sign-in is not configured for this site yet.</p>}
+      {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
       {busy && <p role="status">Signing you in…</p>}
     </>}
     {account && <>
-      <p className="intro">Signed in as <strong>{account.email}</strong></p>
+      <header className={`feed-card ${styles.identity}`}>
+        <span aria-hidden>{Array.from(account.display_name || account.email)[0]?.toUpperCase()}</span>
+        <div>{account.display_name && <h2>Welcome, {account.display_name}</h2>}
+          <p>Signed in as <strong>{account.email}</strong></p>
+        </div>
+        {account.display_name && signOut}
+      </header>
       {account.display_name === null ? <form className="account-card account-form" onSubmit={complete}>
         <label htmlFor="display-name">Your name</label>
         <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <label htmlFor="workspace-name">Workspace name</label>
         <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
-      </form> : <div className="account-sections">
-        <nav className="account-card account-shortcuts" aria-labelledby="quick-links-title">
-          <h2 id="quick-links-title">Quick links</h2>
-          <ul>
-            {shortcuts.map(({ href, label, icon: Icon }) => (
-              <li key={href}>
-                <Link href={href}>
-                  <Icon size={19} aria-hidden="true" />
-                  {label}
-                  <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="account-card">
-          <h2>Welcome, {account.display_name}</h2>
-          {account.workspaces.map(w => <div key={w.workspace_id}>
-            <div className="account-membership">
-            <LockKeyhole size={18} aria-hidden="true" /><strong>{w.name}</strong><span>{w.role}</span>
-            </div>
-            <Link className="quiet-link inline-flex min-h-11 items-center" prefetch={false}
+      </form> : <section className={styles.memberships}>
+          <h1>Your workspace{account.workspaces.length > 1 ? "s" : ""}</h1>
+          {account.workspaces.map(w => <div key={w.workspace_id} className={styles.membership}>
+            <span><LockKeyhole size={20} aria-hidden="true" /></span>
+            <div><strong>{w.name}</strong><small>{w.role}</small></div>
+            <Link prefetch={false}
               href={"/workspaces/" + encodeURIComponent(w.workspace_id) + "/reviews"}
-              aria-label={"Review plans for " + w.name}>Review plans</Link>
+              aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>
           </div>)}
           {account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
-          {signOut}
-        </div>
-      </div>}
+      </section>}
       {account.display_name === null && signOut}
       {busy && <p role="status">Updating your account…</p>}
     </>}

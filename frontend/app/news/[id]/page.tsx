@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { readAccess } from "@/lib/server-access";
@@ -17,6 +18,7 @@ export default async function NewsArticle({params}:{params:Promise<{id:string}>}
         <p className="eyebrow">Finance news</p>
       </div>
       <div className="feed-stream"><Story key={id} id={id}/></div>
+      <RelatedRail topic="news"/>
     </main>
   </>;
 }

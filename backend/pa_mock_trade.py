@@ -27,7 +27,7 @@ def generate(config):
     request = paper_request()
     with OpenRouterClient(api_key=key, model=model, base_url="https://openrouter.ai/api/v1",
                           max_retries=0, max_tokens=1024, timeout=60) as client:
-        result = client.complete(build_memo_messages(request))
+        result = client.complete(build_memo_messages(request), subject="openrouter-smoke")
     memo = MemoOutput.model_validate(parse_json_object(result.content))
     return result.model, memo
 

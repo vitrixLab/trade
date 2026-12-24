@@ -1,3 +1,4 @@
+import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -224,6 +225,7 @@ export default async function ReviewsPage({
           </ul>
         )}
       </section>
+      <RelatedRail topic="portfolio"/>
     </main>
     </>
   );

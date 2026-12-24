@@ -1,4 +1,5 @@
 "use client";
+import { Skeleton } from "../../ui-skeleton";
 
 import { useEffect, useState } from "react";
 import { formatDemoTime } from "@/lib/demo-plans";
@@ -25,7 +26,12 @@ export function PairQuote({ symbol }: { symbol: string }) {
         <p>{quote.source} · {quote.kind}</p>
         <p className="text-2xl">{quote.price} <span className="text-base">{quote.unit}</span></p>
         <time dateTime={quote.observedAt}>{formatDemoTime(quote.observedAt)}</time>
-      </> : quote === null ? "Quote unavailable for this pair." : "Loading quote…"}
+      </> : quote === null ? "Quote unavailable for this pair." : <>
+        <span className="sr-only">Loading quote…</span>
+        <div aria-busy="true" className="grid gap-2">
+          <Skeleton width="46%" height={20}/><Skeleton width="70%" height={32}/><Skeleton width="54%" height={20}/>
+        </div>
+      </>}
     </div>
     <p>Provider prices may be delayed.</p>
     {quote?.symbol === symbol && <details className="mt-4 rounded-xl border border-[var(--line)] bg-white p-4">

@@ -47,6 +47,13 @@ async def get_current_user(
 
 def require_researcher(user: dict = Depends(get_current_user)):
     """Ensure the caller has researcher-level access."""
+    subject = user.get("sub")
+    if not isinstance(subject, str) or not subject.strip():
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Missing researcher identity",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     if user.get("role") not in ("researcher", "admin", "dev-user"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
