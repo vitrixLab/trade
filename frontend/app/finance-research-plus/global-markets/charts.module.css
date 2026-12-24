@@ -1,0 +1,35 @@
+.views { margin-block:16px; min-width:0; }
+.head,.toolbar,.choices { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.head { justify-content:space-between; margin-bottom:10px; }
+.toolbar { gap:3px; }
+.views button,.choices button {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  padding:8px 11px; min-height:44px; font-size:13px; font-weight:650;
+  border-radius:11px; background:white; color:#245443; border:1px solid #bccfc7;
+}
+.views button:hover,.choices button:hover { background:#edf5ef; }
+.views button[aria-pressed=true],.choices button[aria-pressed=true] { background:#164f41; color:white; border-color:#164f41; }
+.choices button:disabled { opacity:.65; cursor:not-allowed; }
+.choices { margin:8px 0; }
+.dialog { position:fixed; inset:0; width:min(96vw,1060px); max-height:94dvh; padding:clamp(12px,3vw,32px); border:0; margin:auto; border-radius:20px; color:#173a31; background:white; }
+.dialog::backdrop { background:#0a251ec2; }
+.figure { margin:14px 0 0; background:white; border:1px solid #d7e4de; border-radius:15px; padding:14px; min-width:0; }
+.figure figcaption { color:#143f32; font-size:17px; font-weight:700; }
+.figure i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:3px; }
+.canvas,.data { overflow:auto; max-width:100%; margin-top:10px; }
+.canvas svg { width:100%; display:block; font-size:14px; font-variant-numeric:tabular-nums; }
+.data table { width:100%; text-align:right; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+.data th,.data td { padding:9px 6px; border-bottom:1px solid #dde8e0; white-space:nowrap; }
+.data th:first-child { text-align:left; }
+.data thead { background:#f0f5f3; }
+.data tbody tr:hover { background:#f4f8f7; }
+.donut { width:min(100%,230px); display:block; margin:16px auto; }
+@media(max-width:520px) {
+  .figure { padding:9px; }
+  .toolbar { display:grid; width:100%; grid-template-columns:repeat(auto-fit,minmax(86px,1fr)); }
+  .views button { padding:6px; font-size:12px; }
+}
+@media(forced-colors:active) {
+  .views button[aria-pressed=true],.choices button[aria-pressed=true] { border:3px solid Highlight; }
+  .canvas svg,.donut { forced-color-adjust:none; background:white; }
+}

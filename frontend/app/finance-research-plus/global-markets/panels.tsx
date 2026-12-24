@@ -2,6 +2,10 @@
 
 import { SourceLink } from "@/app/source-link";
 import {useState} from "react";
+import {useSearchParams} from "next/navigation";
+import {Views,Plot,setQuery} from "./charts";
+import {basket,examples,calculate,BasketChart} from "./basket";
+import chart from "./charts.module.css";
 import {ArrowUpRight} from "lucide-react";
 import {paginate} from "../../pagination";
 import snapshot from "./gdp.json";
@@ -25,10 +29,20 @@ function Pages({current,pages,go}:{current:number;pages:number;go:(n:number)=>vo
 }
 
 export function Economies() {
-  const [year,setYear] = useState<Year>("2025");
-  const [sort,setSort] = useState("largest");
-  const [term,setTerm] = useState("");
-  const [page,go] = useState(1);
+  const [comparing,setComparing]=useState(false);
+  const params=useSearchParams();
+  const requested=params.get("year");
+  const year:Year=requested==="2023" || requested==="2024" ? requested : "2025";
+  const sort=["name","smallest"].find(s=>s===params.get("sort")) ?? "largest";
+  const term=params.get("q")?.slice(0,80) ?? "";
+  const page=params.get("page") ?? "1";
+  const go=(n:number)=>setQuery({page:String(n)});
+  const codes=Array.from(new Set((params.get("compare")??"").split(",")))
+    .filter(code=>snapshot.economies.some(r=>r.code===code)).slice(0,5);
+  const selected=codes.map(code=>snapshot.economies.find(r=>r.code===code)!);
+  function toggle(code:string) {
+    setQuery({compare:(codes.includes(code)?codes.filter(c=>c!==code):[...codes,code]).join(",")});
+  }
   const ranked = [...snapshot.economies].sort((a,b)=>b.usd[year]-a.usd[year]);
   const rows = ranked.map((r,i)=>({...r,rank:i+1})).filter(r=>
     (r.name+" "+r.code).toLowerCase().includes(term.trim().toLowerCase()));
@@ -41,11 +55,11 @@ export function Economies() {
       <h2>GDP by economy</h2>
       <p>Compare 40 selected economies. Ranks refer to this selection. Exchange rates and inflation affect these nominal values.</p>
       <div className={styles.controls}>
-        <label>Economy<input type="search" placeholder="Name or code" value={term} onChange={e=>{setTerm(e.target.value);go(1);}}/></label>
-        <label>Year<select value={year} onChange={e=>{setYear(e.target.value as Year);go(1);}}>
+        <label>Economy<input type="search" placeholder="Name or code" value={term} onChange={e=>{setQuery({q:e.target.value.slice(0,80),page:""},true);}}/></label>
+        <label>Year<select value={year} onChange={e=>{setQuery({year:e.target.value,page:""});}}>
           <option>2025</option><option>2024</option><option>2023</option>
         </select></label>
-        <label>Sort by<select value={sort} onChange={e=>{setSort(e.target.value);go(1);}}>
+        <label>Sort by<select value={sort} onChange={e=>{setQuery({sort:e.target.value,page:""});}}>
           <option value="largest">Highest GDP</option><option value="smallest">Lowest GDP</option><option value="name">Name A–Z</option>
         </select></label>
       </div>
@@ -53,15 +67,34 @@ export function Economies() {
     <section className={`trade-scallops ${styles.metric}`}>
       <h2 id="results" tabIndex={-1} role="status">{year} · {rows.length} {rows.length===1?"economy":"economies"}</h2>
       {!rows.length && <p>No match. Try a country name or three-letter code.</p>}
-      {entries.map(r=><details key={r.code} className={styles.row}>
+      {(entries.length>0 || selected.length>0) && <>
+        <button className={styles.reset} aria-expanded={comparing} onClick={()=>setComparing(!comparing)}>Compare economies ({codes.length}/5)</button>
+        {comparing && <div>
+          <small>Select up to five across pages. Trends show selected economies or the first five results.</small>
+          <div className={chart.choices}>{[...new Set([...codes,...entries.map(r=>r.code)])].map(code=>
+            <button type="button" key={code} aria-pressed={codes.includes(code)}
+              disabled={codes.length>=5 && !codes.includes(code)} onClick={()=>toggle(code)}>
+              {snapshot.economies.find(r=>r.code===code)?.name}
+            </button>)}</div>
+        </div>}
+        <Views name="GDP" param="chart" modes={["Bars","Columns","Trends","Treemap","Table"]}>{mode=>{
+          const trend=mode==="Trends";
+          const years:Year[]=trend || mode==="Table"?["2023","2024","2025"]:[year];
+          const list=selected.length?selected:trend?entries.slice(0,5):entries;
+          if(mode!=="Bars") return <Plot mode={mode} title={years.length>1?"Nominal GDP, 2023 to 2025":"Nominal GDP, "+year}
+            labels={years} rows={list.map(r=>({name:r.name,code:r.code,values:years.map(y=>r.usd[y])}))}/>;
+          return <>{(selected.length?selected.map(r=>({...r,rank:ranked.indexOf(r)+1})):entries).map(r=><details key={r.code} className={styles.row}>
         <summary><span>{r.rank}</span><span>{r.name}</span><strong>{dollars.format(r.usd[year])}</strong>
           <span aria-hidden="true" className={styles.bar}><span style={{width:100*r.usd[year]/ranked[0].usd[year]+"%"}}/></span>
         </summary>
         <dl>{(["2025","2024","2023"] as const).map(y=><div key={y}><dt>{y}</dt><dd>{precise.format(r.usd[y])}</dd></div>)}</dl>
         <SourceLink href={"https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations="+r.iso2}>World Bank series ↗</SourceLink>
       </details>)}
+          <small>Bars are relative to the largest economy in {year}.</small></>;
+        }}</Views>
+      </>}
       <Pages current={current} pages={pages} go={go}/>
-      <small>World Development Indicators · Source updated {snapshot.updated}. Values rounded for display. Bars are relative to the largest economy in the selected year.</small>
+      <small>World Development Indicators · Source updated {snapshot.updated}. Values rounded for display.</small>
       <SourceLink href={snapshot.source}>Source data ↗</SourceLink> · <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>
     </section>
   </>;
@@ -85,15 +118,17 @@ const exchanges = [["New York Stock Exchange","New York","USD","www.nyse.com"],
   ["Australian Securities Exchange","Sydney","AUD","www.asx.com.au"]];
 
 export function Exchanges() {
-  const [term,setTerm] = useState("");
-  const [page,go] = useState(1);
+  const params=useSearchParams();
+  const term=params.get("venue")?.slice(0,80) ?? "";
+  const page=params.get("directory") ?? "1";
+  const go=(n:number)=>setQuery({directory:String(n)});
   const matches = exchanges.filter(([name,city,currency])=>[name,city,currency].join(" ").toLowerCase().includes(term.trim().toLowerCase()));
   const {entries,current,pages} = paginate(matches,String(page),8);
   return <section className="feed-card">
     <h2>Stock exchange directory</h2>
     <p>Selected trading venues and local currencies. Visit each exchange for current listings, trading hours and holidays.</p>
     <div className={styles.controls}><label>Find an exchange<input type="search" value={term}
-      placeholder="Exchange, city or currency" onChange={e=>{setTerm(e.target.value);go(1);}}/></label></div>
+      placeholder="Exchange, city or currency" onChange={e=>{setQuery({venue:e.target.value.slice(0,80),directory:""},true);}}/></label></div>
     <small id="results" role="status" tabIndex={-1}>{matches.length} of {exchanges.length} exchanges</small>
     {entries.map(([name,city,currency,url])=><SourceLink key={name} className={styles.venue} href={"https://"+url}>
       <span>{name}<small>{city} · {currency}</small></span><ArrowUpRight aria-hidden="true" size={18}/>
@@ -102,16 +137,10 @@ export function Exchanges() {
   </section>;
 }
 
-const basket = [
-  ["EUR/USD",-0.576,"1.10"],["USD/JPY",0.136,"150"],["GBP/USD",-0.119,"1.28"],
-  ["USD/CAD",0.091,"1.36"],["USD/SEK",0.042,"10.50"],["USD/CHF",0.036,"0.90"],
-] as const;
-const examples = basket.map(([, ,rate])=>String(rate));
-
 export function DollarIndex() {
   const [rates,setRates] = useState(examples);
   const valid = rates.every(r=>Number.isFinite(Number(r)) && Number(r)>0);
-  const index = basket.reduce((total,[,power],i)=>total * Math.pow(Number(rates[i]),power),50.14348112);
+  const index = calculate(rates);
   return <>
     <section className={`trade-scallops ${styles.metric}`}>
       <small>ICE US Dollar Index · DXY</small>
@@ -123,6 +152,7 @@ export function DollarIndex() {
           value={rates[i]} onChange={e=>setRates(rates.map((r,j)=>j===i ? e.target.value : r))}/>
       </label>)}</div>
       <button className={styles.reset} onClick={()=>setRates(examples)}>Reset example rates</button>
+      {valid && Number.isFinite(index) && index>0 && <BasketChart rates={rates}/>}
     </section>
     <section className="feed-card">
       <h2>How the basket works</h2>
