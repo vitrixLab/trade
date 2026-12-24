@@ -32,7 +32,7 @@ export default function Page() {
       </section>
       <section id="institutional-credits"><h2>Financial publications and institutional marks</h2>
         <p>Finance Research+ uses names and initials to identify publishers. We created the initials badges for this site. The institutions do not sponsor or endorse our summaries or analysis.</p>
-        <p>Original publications, logos, seals and trademarks belong to their respective rights holders. These terms grant no permission to reproduce them. Check the publisher's usage policy before reusing material.</p>
+        <p>Original publications, logos, seals and trademarks belong to their respective rights holders. These terms grant no permission to reproduce them. Check the publisher&apos;s usage policy before reusing material.</p>
         <ul className="list-disc space-y-2 pl-5">
           {[...new Set(articles.map(item => item.institution))].sort().map(name => {
             const publisher = publishers[name];
