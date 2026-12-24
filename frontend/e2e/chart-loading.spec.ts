@@ -48,3 +48,18 @@ test("fast charts reveal once and respect reduced motion",async ({page})=>{
   await expect(badge).toBeHidden();
   await expect(page.locator("figure tbody tr")).toHaveCount(6);
 });
+
+test("GDP labels and tables stay outside the chart reveal",async ({page})=>{
+  test.skip(process.env.FINANCE_RESEARCH_PILOT!=="1","Local pilot only");
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.goto("/finance-research-plus/global-markets");
+  await expect(page.locator("main summary strong").first()).toBeVisible();
+  await expect(page.getByText("Drawing chart")).toHaveCount(0);
+  await page.getByRole("button",{name:"Table",exact:true}).click();
+  await expect(page.locator("figure tbody tr")).toHaveCount(8);
+  await expect(page.getByText("Drawing chart")).toHaveCount(0);
+  await page.getByRole("button",{name:"Columns",exact:true}).click();
+  await expect(page.getByText("Drawing chart")).toBeVisible();
+  await expect(page.locator("figure tbody tr")).toHaveCount(8);
+  await expect(page.locator("figure figcaption")).toBeVisible();
+});

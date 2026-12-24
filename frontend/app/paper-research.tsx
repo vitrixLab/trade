@@ -1,5 +1,4 @@
 "use client";
-import motion from "@/app/chart-loading.module.css";
 import {Activity} from "./chart-loading";
 import { Skeleton } from "./ui-skeleton";
 
@@ -62,7 +61,7 @@ export function PaperResearch({ enabled, signedIn }: { enabled: boolean; signedI
     <h2 id="journal-title">Paper Trade Journal</h2>
     <div className={`${styles.preview} trade-scallops`}>
       <div>Simulated exit<strong>$45,100</strong><small>+$0.10 net after fees</small></div>
-      <svg className={motion.draw} viewBox="0 0 240 80" role="img" aria-label="Simulated closes in USD: 44,980, 45,000, 45,180, 45,200, 45,100">
+      <svg viewBox="0 0 240 80" role="img" aria-label="Simulated closes in USD: 44,980, 45,000, 45,180, 45,200, 45,100">
         <defs><linearGradient id="paper-area" x2="0" y2="1"><stop stopColor="#1a995b" stopOpacity=".25"/><stop offset="1" stopColor="#1a995b" stopOpacity="0"/></linearGradient></defs>
         <path d="M4 69 62 63 120 12 178 6 236 35V80H4Z" fill="url(#paper-area)"/>
         <path d="M4 69 62 63 120 12 178 6 236 35" fill="none" stroke="#137347" strokeWidth="2.5"/>

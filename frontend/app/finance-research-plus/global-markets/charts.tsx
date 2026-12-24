@@ -1,9 +1,9 @@
 "use client";
 
-import {lazy,Suspense,useRef,useState,type ReactNode} from "react";
+import {useRef,useState,type ReactNode} from "react";
 import {useSearchParams} from "next/navigation";
 import {ChartBar,ChartColumn,ChartLine,ChartPie,ChartScatter,LayoutDashboard,Maximize2,Table2,X} from "lucide-react";
-import {ChartLoading,ChartReveal} from "@/app/chart-loading";
+export {default as Plot} from "./plot";
 import s from "./charts.module.css";
 
 export function setQuery(values:Record<string,string>,replace=false) {
@@ -34,8 +34,7 @@ export function Views({name,param,modes,children}:{name:string;param:string;mode
       </button>;
     })}
   </div>;
-  const body=children(mode);
-  const content=mode==="Bars" ? <ChartReveal shape="table">{body}</ChartReveal> : body;
+  const content=children(mode);
   return <div className={s.views}>
     <div className={s.head}>{controls}
       <button type="button" aria-label={"Expand "+name} title="Expand chart" onClick={()=>{setOpen(true);dialog.current?.showModal();}}><Maximize2 size={17} aria-hidden/></button>
@@ -50,12 +49,3 @@ export function Views({name,param,modes,children}:{name:string;param:string;mode
 }
 
 export type Row={name:string;code:string;values:(number|null)[]};
-
-const ChartBody=lazy(()=>import("./plot"));
-
-export function Plot(props:{rows:Row[];mode:Mode;labels:string[];title:string}) {
-  const table=props.mode==="Table";
-  return <Suspense fallback={<ChartLoading shape={table?"table":props.mode==="Trends"?"line":"bars"}/>}>
-    <ChartBody {...props}/>
-  </Suspense>;
-}

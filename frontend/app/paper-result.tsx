@@ -1,5 +1,4 @@
 import {ChartReveal} from "./chart-loading";
-import motion from "@/app/chart-loading.module.css";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -112,7 +111,7 @@ export function PaperResult({ sample, close, demo, runs, select }: {
               <details key={i}>
                 <summary><span><i style={{background:colors[i]}}/>{["Bull","Base","Bear"][i]} scenario</span>
                   {trade && <><b>{money(trade.levels[i])}</b><small>{["Reclaim","Exit","Stop"][i]} level</small>
-                  <svg className={motion.draw} aria-hidden viewBox="0 0 100 58">
+                  <svg aria-hidden viewBox="0 0 100 58">
                     <defs><linearGradient id={"shade"+i} x2="0" y2="1"><stop stopColor={colors[i]} stopOpacity=".24"/><stop offset="1" stopColor={colors[i]} stopOpacity="0"/></linearGradient></defs>
                     <path d={`M1 39 L16 36 32 12 48 9 64 23 98 ${[16,23,54][i]} V58 H1Z`} fill={`url(#shade${i})`}/>
                     <path d={`M1 39 L16 36 32 12 48 9 64 23 98 ${[16,23,54][i]}`} fill="none" stroke={colors[i]} strokeWidth="2"/>

@@ -5,6 +5,7 @@ import {useState} from "react";
 import {useSearchParams} from "next/navigation";
 import {Views,Plot,setQuery} from "./charts";
 import {basket,examples,calculate,BasketChart} from "./basket";
+import motion from "@/app/chart-loading.module.css";
 import chart from "./charts.module.css";
 import {ArrowUpRight} from "lucide-react";
 import {paginate} from "../../pagination";
@@ -85,7 +86,7 @@ export function Economies() {
             labels={years} rows={list.map(r=>({name:r.name,code:r.code,values:years.map(y=>r.usd[y])}))}/>;
           return <>{(selected.length?selected.map(r=>({...r,rank:ranked.indexOf(r)+1})):entries).map(r=><details key={r.code} className={styles.row}>
         <summary><span>{r.rank}</span><span>{r.name}</span><strong>{dollars.format(r.usd[year])}</strong>
-          <span aria-hidden="true" className={styles.bar}><span style={{width:100*r.usd[year]/ranked[0].usd[year]+"%"}}/></span>
+          <span aria-hidden="true" className={styles.bar}><span className={motion.draw} style={{width:100*r.usd[year]/ranked[0].usd[year]+"%"}}/></span>
         </summary>
         <dl>{(["2025","2024","2023"] as const).map(y=><div key={y}><dt>{y}</dt><dd>{precise.format(r.usd[y])}</dd></div>)}</dl>
         <SourceLink href={"https://data.worldbank.org/indicator/NY.GDP.MKTP.CD?locations="+r.iso2}>World Bank series ↗</SourceLink>
