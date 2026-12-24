@@ -89,7 +89,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
         })}</ul>
       </section>)}
     </div>
-      {pair ? <PaperPanel symbol={pair.symbol}/> : <RelatedRail topic="charts"/>}
+      {pair ? <PaperPanel symbol={pair.symbol}><RelatedRail topic="charts"/></PaperPanel> : <RelatedRail topic="charts"/>}
     </main>
   </>;
 }

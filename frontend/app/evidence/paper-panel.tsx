@@ -1,11 +1,10 @@
 import Link from "next/link";
 import {readAccess} from "@/lib/server-access";
 import {withDestination} from "@/lib/access";
-import {RelatedRail} from "../related-rail";
 import {Ticket} from "./ticket";
 import s from "./paper.module.css";
 
-export async function PaperPanel({symbol}:{symbol:string}) {
+export async function PaperPanel({symbol,children}:{symbol:string;children:React.ReactNode}) {
   const access=await readAccess();
   const workspaces=access.needsSetup ? [] : access.workspaceIds ?? [];
   const next="/evidence?pair="+symbol;
@@ -24,6 +23,6 @@ export async function PaperPanel({symbol}:{symbol:string}) {
       </>}
       <footer><Link href="/terms#paper-trading">Paper rules</Link><Link href="/terms#market-data">Data credits</Link></footer>
     </section>
-    <RelatedRail topic="charts"/>
+    {children}
   </aside>;
 }
