@@ -59,3 +59,29 @@ test("dollar contributions reconcile without exposing rate inputs",async ({page}
   await rate.fill("");
   await expect(page.locator("main figure")).toHaveCount(0);
 });
+
+test("market activity follows pending requests and respects reduced motion",async ({page})=>{
+  await page.emulateMedia({reducedMotion:"reduce"});
+  let prices!:()=>void, indexes!:()=>void;
+  const waitPrices=new Promise<void>(resolve=>{prices=resolve;});
+  const waitIndexes=new Promise<void>(resolve=>{indexes=resolve;});
+  await page.route("**/api/market/prices",async route=>{
+    await waitPrices;
+    await route.fulfill({json:{quotes:[]}});
+  });
+  await page.route("**/api/market/indexes",async route=>{
+    await waitIndexes;
+    await route.fulfill({status:503,json:{}});
+  });
+  await page.goto(path+"?view=exchanges");
+  const activity=page.getByText("Fetching market data");
+  await expect(activity).toBeVisible();
+  await expect(activity.locator("i").first()).toHaveCSS("animation-name","none");
+  prices();
+  await expect(page.getByText("Fetching index closes")).toBeVisible();
+  await expect(page.getByText("Fetching prices")).toHaveCount(0);
+  indexes();
+  await expect(page.getByText(/Index update failed/)).toBeVisible();
+  await expect(page.getByText(/^Fetching/)).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Refresh"})).toBeEnabled();
+});

@@ -1,6 +1,6 @@
 "use client";
 import {useSearchParams} from "next/navigation";
-import {Views,Plot,setQuery} from "./charts";
+import {Activity,Views,Plot,setQuery} from "./charts";
 import { Skeleton } from "@/app/ui-skeleton";
 
 import { SourceLink } from "@/app/source-link";
@@ -56,6 +56,9 @@ export function Stocks() {
   },[revision]);
 
 
+  const pending = indexStatus==="loading"
+    ? status==="loading" ? "Fetching market data" : "Fetching index closes"
+    : status==="loading" ? "Fetching prices" : null;
   const stocks = usStocks.map(stock=>({...stock,quote:snapshot?.quotes.find(q=>
     q.symbol===stock.symbol && q.unit==="USD per share")}));
   return <>
@@ -67,9 +70,11 @@ export function Stocks() {
       </div>
       <small>Daily closing levels in index points · FRED data cached for up to one hour</small>
       <div role="status">
-        {(status==="loading" || indexStatus==="loading") && <span className="sr-only">Updating market data</span>}
+        {pending && <Activity label={pending}/>}
         {indexStatus==="failed" && <p>Index update failed. {extra ? "Showing previous closes." : "Try refreshing."}</p>}
         {status==="failed" && <p>Stock price request failed. {snapshot ? "Showing the last snapshot." : "Try refreshing."}</p>}
+      </div>
+      <div>
         {benchmarks.map(([id,name])=>{
           const composite = id==="NASDAQCOM";
           const close = composite ? snapshot?.nasdaq : extra?.[id];
@@ -89,6 +94,7 @@ export function Stocks() {
     <section className={`trade-scallops ${styles.metric}`}>
       <h2>US equities</h2>
       <small>USD per share · Delayed quotes and dated fund holdings. These are not live prices.</small>
+      {status==="loading" && <Activity label="Fetching prices"/>}
       {stocks.map(({symbol,label,quote})=>{
         const provider = Object.values(quoteSources).find(s=>s.name===quote?.source);
         return <div className={styles.stock} key={symbol}>
