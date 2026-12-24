@@ -29,7 +29,7 @@ export const dashboardSample = {
   nextStep: "Reconcile the quantity and cost against a dated broker statement before using the holding in portfolio analysis.",
   source: {
     name: "Sample portfolio snapshot",
-    href: "https://github.com/vitrixLab/trade/blob/ab6fc141d3601d1a24ccf1fce9ae1098d32da0f5/examples/portfolio-snapshot.sample.json",
+    href: "/dashboard/sample/source",
   },
 } as const;
 

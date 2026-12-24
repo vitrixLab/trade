@@ -1,8 +1,6 @@
 import "server-only";
 import { dashboardSample } from "./dashboard-sample";
 
-const repository = "https://github.com/vitrixLab/trade/blob/main";
-
 export const reviewRecords = [
   {
     section: "AI research",
@@ -34,7 +32,7 @@ export const reviewRecords = [
     nextStep: "Check broker commissions, exchange fees and taxes separately before comparing net returns.",
     source: {
       name: "How the estimate works",
-      href: repository + "/docs/audit/usd-currency.md",
+      href: "/approvals/estimate",
     },
   },
   {

@@ -1,0 +1,23 @@
+{
+  "closed_at": "2025-12-02T15:01:00Z",
+  "bars": [
+    {
+      "symbol": "MGC",
+      "contract": "MGCG26",
+      "source": "synthetic-example",
+      "open": 2000,
+      "high": 2002,
+      "low": 1998,
+      "close": 2001,
+      "volume": 100,
+      "assessment": {
+        "model": "fixture",
+        "available_at": "2025-12-02T15:01:00Z",
+        "valid_until": "2025-12-02T15:01:00Z",
+        "regime": "ranging",
+        "bias": "neutral",
+        "risk_level": "low"
+      }
+    }
+  ]
+}

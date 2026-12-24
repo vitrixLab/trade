@@ -33,7 +33,7 @@ export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; wo
 
 export function returnPath(value: unknown) {
   if (typeof value === "string" && (queuePath.test(value) ||
-    ["/dashboard/sample", "/blog/write", "/research#journal-title"].includes(value))) return value;
+    ["/approvals/estimate", "/dashboard/sample/source", "/dashboard/sample", "/blog/write", "/research#journal-title"].includes(value))) return value;
   return siteLinks.find(link => link.path === value && link.access === "user")?.path ?? "/account";
 }
 

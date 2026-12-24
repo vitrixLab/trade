@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_id": "USD_DEMO_2026-11-19",
+  "as_of": "2026-11-19T15:30:00-05:00",
+  "base_currency": "USD",
+  "cash_balance": "15000.00",
+  "positions": [
+    {
+      "instrument_id": "INSTR-US-DEMO-001",
+      "symbol": "DEMO",
+      "quantity": "100",
+      "average_cost": "100.00",
+      "market_price": null,
+      "market_value": null,
+      "unrealized_pnl": null,
+      "verification_status": "user_reported"
+    }
+  ],
+  "open_orders": [],
+  "data_status": "user_reported",
+  "notes": "Illustrative fixture only. Cash and positions are user-reported; not independently broker-verified. Reconcile against broker contract notes before use."
+}

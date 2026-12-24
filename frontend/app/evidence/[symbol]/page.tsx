@@ -1,5 +1,4 @@
 import { RelatedRail } from "@/app/related-rail";
-import { SourceLink } from "@/app/source-link";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { demoPlans, formatDemoTime } from "@/lib/demo-plans";
@@ -63,7 +62,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
         <details className="my-4 rounded-xl border border-[var(--line)] bg-white p-4">
           <summary className="cursor-pointer font-semibold">Inspect sample JSON</summary>
           <pre className="mt-3 overflow-auto text-sm" tabIndex={0}>{JSON.stringify(sample.record, null, 2)}</pre>
-          <SourceLink className="inline-block py-3 underline" href={sample.fixture}>View original fixture on GitHub</SourceLink>
+          <Link className="inline-block py-3 underline" href={sample.fixture}>View full sample record</Link>
         </details>
         <div className="flex flex-wrap items-center gap-5">
           <Link className="rounded-full bg-[var(--green)] px-5 py-3 text-white" href={"/workspace?status=all&plan="+plan.id+"#plan-detail"}>Review plan</Link>

@@ -1,9 +1,8 @@
 "use client";
 
 import { RelatedRail } from "@/app/related-rail";
-import { SourceLink } from "@/app/source-link";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, FileText } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, FileText } from "lucide-react";
 import { setReviewed, useReviewMarker, useReviews } from "@/lib/review-markers";
 import type { ReviewRecord } from "@/lib/review-records";
 import { demoPlans } from "@/lib/demo-plans";
@@ -40,9 +39,9 @@ function EvidenceNote({ record }: { record: ReviewRecord }) {
             <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
           ))}
         </dl>
-        <SourceLink className="source-link" href={record.source.href}>
-          {record.source.name} <ArrowUpRight size={15} aria-hidden="true" />
-        </SourceLink>
+        <Link className="source-link" href={record.source.href}>
+          {record.source.name} <ArrowRight size={15} aria-hidden="true" />
+        </Link>
       </div>
     </aside>
   );
@@ -191,7 +190,7 @@ export function ReviewDetail({ record, paperPilot, signedIn }: {
           <h2>{record.evidenceTitle}</h2>
           <dl>{record.facts.map(([name,value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
         </aside>
-        <SourceLink href={record.source.href}>{record.source.name}<ArrowUpRight/></SourceLink>
+        <Link href={record.source.href}>{record.source.name}<ArrowRight/></Link>
       </div>
       <section>
         <h2>Personal review</h2>

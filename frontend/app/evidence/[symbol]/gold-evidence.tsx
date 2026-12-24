@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ChartCandlestick, ClipboardCheck, CodeXml, Layers, Scale, Sparkles, TrendingUp } from "lucide-react";
-import { SourceLink } from "@/app/source-link";
 import { PostActions } from "@/app/post-actions";
 import { chartPairs } from "@/lib/chart-data";
 import { type DemoPlan, demoPlans, formatDemoTime } from "@/lib/demo-plans";
@@ -52,7 +51,7 @@ export function GoldEvidence({ plan }: { plan: DemoPlan }) {
       <details className={s.raw}>
         <summary>Inspect sample JSON</summary>
         <pre tabIndex={0}>{JSON.stringify(sample.record, null, 2)}</pre>
-        <SourceLink href={sample.fixture}>View original fixture on GitHub <ArrowUpRight size={16}/></SourceLink>
+        <Link href={sample.fixture}>View full sample record</Link>
       </details>
     </div>
     <aside className={`${feed.side} ${s.side}`} aria-label="Replay details">
