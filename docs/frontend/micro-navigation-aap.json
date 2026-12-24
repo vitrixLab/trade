@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.2.2",
+  "namespace": "vitrixLab/trade",
+  "id": "NAV-AUDIT-124",
+  "title": "Guest and member navigation audit",
+  "description": "Local observations NAV-01 through NAV-06 at the specified application revision. Recommendations are planned work in GitHub issue #124.",
+  "type": "audit",
+  "lifecycle_status": "ACTIVE",
+  "claim_status": "UNVERIFIED",
+  "revision": "3ac3df28082e0f9a47c8514f67b1ec2dea4dea38",
+  "conformance_level": "L2",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/tree/3ac3df28082e0f9a47c8514f67b1ec2dea4dea38/frontend",
+    "authority": "ORIGINATING",
+    "revision": "3ac3df28082e0f9a47c8514f67b1ec2dea4dea38",
+    "persistence_class": "P2"
+  },
+  "owner": {
+    "actor_id": "ROLE-FRONTEND-MAINTAINERS",
+    "role": "Frontend maintainers"
+  },
+  "relationships": [
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/124"
+    },
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/121"
+    },
+    {
+      "type": "derives_from",
+      "target_id": "https://github.com/vitrixLab/trade/blob/86a060b486d9012ae32858c14d2dd008e836cb32/docs/frontend/flow-audit.md"
+    }
+  ],
+  "evidence": [
+    {
+      "evidence_id": "NAV-E01",
+      "reference": "https://github.com/vitrixLab/trade/blob/5f8c6e40d7639cca0bc48d4003654ce661ef6bb3/docs/frontend/micro-navigation-counts.csv",
+      "persistence_class": "P2",
+      "artifact_ref": "NAV-AUDIT-124",
+      "applicable_revision": "3ac3df28082e0f9a47c8514f67b1ec2dea4dea38",
+      "origin": "Local QA v2 at 127.0.0.1:3000",
+      "collected_at": "2026-12-24T09:55:51+00:00",
+      "method": "Chrome and axe-core 4.14.1 at 360x780. Only aggregate fields per state retained.",
+      "actor": "OpenAI Codex / GPT-6 / codex-cli 0.172.0",
+      "verification_status": "UNVERIFIED",
+      "limitations": "Local observations, awaiting independent reproduction. No private team submissions or assistive technology results."
+    },
+    {
+      "evidence_id": "NAV-E02",
+      "reference": "https://github.com/vitrixLab/trade/blob/5f8c6e40d7639cca0bc48d4003654ce661ef6bb3/docs/frontend/micro-navigation-audit.md",
+      "persistence_class": "P2",
+      "artifact_ref": "NAV-AUDIT-124",
+      "applicable_revision": "3ac3df28082e0f9a47c8514f67b1ec2dea4dea38",
+      "origin": "Local QA v2 at 127.0.0.1:3000",
+      "collected_at": "2026-12-24T18:06:07+08:00",
+      "method": "Playwright interaction probes and code inspection. Timestamp is capture of the written report in Git.",
+      "actor": "OpenAI Codex / GPT-6 / codex-cli 0.172.0",
+      "verification_status": "UNVERIFIED",
+      "limitations": "Local observations, awaiting independent reproduction. No private team submissions or assistive technology results."
+    },
+    {
+      "evidence_id": "NAV-E03",
+      "reference": "https://github.com/vitrixLab/trade/blob/5f8c6e40d7639cca0bc48d4003654ce661ef6bb3/docs/frontend/micro-navigation-inventory.md",
+      "persistence_class": "P2",
+      "artifact_ref": "NAV-AUDIT-124",
+      "applicable_revision": "3ac3df28082e0f9a47c8514f67b1ec2dea4dea38",
+      "origin": "Local QA v2 at 127.0.0.1:3000",
+      "collected_at": "2026-12-24T18:06:07+08:00",
+      "method": "Map local page observations to proposed acceptance checks. Timestamp is capture of the inventory in Git.",
+      "actor": "OpenAI Codex / GPT-6 / codex-cli 0.172.0",
+      "verification_status": "UNVERIFIED",
+      "limitations": "Local observations, awaiting independent reproduction. No private team submissions or assistive technology results."
+    }
+  ],
+  "updated_at": "2026-12-24T10:06:33+00:00",
+  "approver": null
+}
