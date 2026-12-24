@@ -28,6 +28,9 @@ for (const {symbol} of chartPairs) {
       }
       if(symbol==="EURUSD" || symbol==="XAUUSD"){
         await expect(chart.locator("iframe")).toBeVisible();
+        await expect(chart.getByText("Chart provided by TradingView.",{exact:true})).toBeVisible();
+        await expect(chart.locator('a[href*="tradingview.com"]')).toHaveCount(0);
+        await expect(chart.locator("iframe")).not.toHaveAttribute("sandbox",/allow-popups/);
         await expect(chart.getByText(/Loading TradingView chart|Drawing chart/)).toBeVisible();
       } else {
         await expect(chart.getByText("Drawing chart")).toBeVisible();

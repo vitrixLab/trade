@@ -1,5 +1,4 @@
 import {ChartFrame} from "./chart-frame";
-import { SourceLink } from "@/app/source-link";
 import { PaperCheck } from "./paper-check";
 import styles from "./chart.module.css";
 
@@ -8,7 +7,6 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
     symbol:"OANDA:"+symbol, interval:"60", timezone:"Etc/UTC", theme:"light",
     style:"1", width:"100%", height:"100%", autosize:true, allow_symbol_change:false, hide_side_toolbar:false,
   };
-  const source = "https://www.tradingview.com/chart/?symbol=OANDA%3A"+symbol;
   return <section className={styles.panel} aria-label={symbol+" chart"}>
     <h2 className="font-semibold">{symbol} · OANDA</h2>
     <PaperCheck symbol={symbol}>
@@ -19,6 +17,6 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
     <a className="inline-flex min-h-11 items-center text-sm" href="#after-chart">Skip interactive chart</a>
     <ChartFrame key={symbol} title={symbol+" interactive candlestick chart"}
       src={"https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#"+encodeURIComponent(JSON.stringify(config))} />
-    <SourceLink id="after-chart" className={styles.note} href={source}>View {symbol} chart on TradingView</SourceLink>
+    <p id="after-chart" tabIndex={-1} className={styles.note}>Chart provided by TradingView.</p>
   </section>;
 }

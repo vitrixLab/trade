@@ -44,7 +44,7 @@ test("comparison and export use matching completed bars in forced colors with en
   expect(payload.comparison.alignedClosedBars).toHaveLength(1);
 });
 
-test("keyboard can bypass the embedded chart and reach its following link",async ({page})=>{
+test("keyboard can bypass the embedded chart and reach the attribution",async ({page})=>{
   await page.route("https://www.tradingview-widget.com/**",route=>route.fulfill({contentType:"text/html",body:"<button>Chart control</button>"}));
   await page.goto("/evidence?pair=EURUSD");
   const skip=page.getByRole("link",{name:"Skip interactive chart"});
@@ -52,8 +52,9 @@ test("keyboard can bypass the embedded chart and reach its following link",async
   await page.keyboard.press("Tab");
   await expect(page.frameLocator("iframe").getByRole("button")).toBeFocused();
   await page.keyboard.press("Tab");
-  const after=page.getByRole("link",{name:/View EURUSD chart/});
-  await expect(after).toBeFocused();
+  await expect(page.frameLocator("iframe").getByRole("button")).not.toBeFocused();
+  const after=page.getByText("Chart provided by TradingView.",{exact:true});
+  await expect(after).toBeVisible();
   await skip.press("Enter");
   await expect(after).toBeFocused();
 });
