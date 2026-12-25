@@ -29,7 +29,7 @@
 @container (max-width: 310px) {
   .actions { grid-template-columns: 1fr; }
 }
-.actions button:first-child, .panel button:hover { background: var(--green); color: white; }
+.actions button:first-child:not([aria-pressed]), .actions button[aria-pressed=true], .panel button:hover { background: var(--green); color: white; }
 .panel button:disabled { background: #f4f5f3; color: #525d54; border-color: #ced5cf; cursor: not-allowed; }
 .panel .run { width:100%; justify-content:space-between; text-align:left; padding:16px 8px; border:0; border-top:1px solid var(--line); border-radius:0; }
 .panel .run:hover { background:#edf5ee; color:var(--green); }

@@ -6,6 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "qa:v2:build": "node qa-v2.mjs build",
+    "qa:v2:start": "node qa-v2.mjs start",
+    "qa:v2": "npm run qa:v2:build && npm run qa:v2:start",
+    "test:qa-v2": "playwright test --config playwright.qa-v2.config.ts",
     "lint": "eslint .",
     "test:integration": "playwright test"
   },
