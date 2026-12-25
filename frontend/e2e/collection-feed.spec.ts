@@ -22,6 +22,42 @@ test("the collection feed sorts by observation, remembers bookmarks and copies l
   await expect(page.getByText(/Choose Save/)).toBeVisible();
 });
 
+test("scallops remain visible for flat, gain, loss and unavailable-baseline quotes", async ({ page }) => {
+  const series = [
+    {symbol:"BTCUSD", provider:"Example", kind:"last trade", unit:"USD per BTC", minuteBaseline:"100",
+      observation:{value:"100",observedAt:"2026-01-01T00:00:00Z"}, lastAttempt:{status:"saved",retrievedAt:"2026-01-01T00:00:00Z"}},
+    {symbol:"ETHUSD", provider:"Example", kind:"last trade", unit:"USD per ETH", minuteBaseline:"100",
+      observation:{value:"101",observedAt:"2026-01-01T00:00:00Z"}, lastAttempt:{status:"saved",retrievedAt:"2026-01-01T00:00:00Z"}},
+    {symbol:"SOLUSD", provider:"Example", kind:"last trade", unit:"USD per SOL", minuteBaseline:"100",
+      observation:{value:"99",observedAt:"2026-01-01T00:00:00Z"}, lastAttempt:{status:"saved",retrievedAt:"2026-01-01T00:00:00Z"}},
+    {symbol:"XRPUSD", provider:"Example", kind:"last trade", unit:"USD per XRP",
+      observation:{value:"100",observedAt:"2026-01-01T00:00:00Z"}, lastAttempt:{status:"saved",retrievedAt:"2026-01-01T00:00:00Z"}},
+  ];
+  await page.route("**/api/market/collection", route => route.fulfill({json:{currency:"USD",series}}));
+  await page.goto("/market/collection");
+
+  await expect(page.locator("#BTCUSD")).toHaveClass(/trade-scallops/);
+  await expect(page.locator("#BTCUSD")).not.toHaveAttribute("data-movement");
+  expect(await page.locator("#BTCUSD").evaluate(element => getComputedStyle(element).backgroundImage)).toContain("radial-gradient");
+  await expect(page.locator("#ETHUSD")).toHaveClass(/trade-scallops/);
+  await expect(page.locator("#ETHUSD")).toHaveAttribute("data-movement","gain");
+  expect(await page.locator("#ETHUSD").evaluate(element => getComputedStyle(element).backgroundImage)).toContain("radial-gradient");
+  await expect(page.locator("#SOLUSD")).toHaveClass(/trade-scallops/);
+  await expect(page.locator("#SOLUSD")).toHaveAttribute("data-movement","loss");
+  expect(await page.locator("#SOLUSD").evaluate(element => getComputedStyle(element).backgroundImage)).toContain("radial-gradient");
+  await expect(page.locator("#XRPUSD")).toHaveClass(/trade-scallops/);
+  await expect(page.locator("#XRPUSD")).not.toHaveAttribute("data-movement");
+  expect(await page.locator("#XRPUSD").evaluate(element => getComputedStyle(element).backgroundImage)).toContain("radial-gradient");
+  for (const pair of ["BTCUSD","XRPUSD"]) {
+    await expect(page.locator("#"+pair)).toHaveCSS("background-color","rgb(248, 250, 252)");
+  }
+  await expect(page.locator("#XRPUSD")).not.toContainText("1m P&L");
+  await page.emulateMedia({forcedColors:"active"});
+  for (const card of await page.locator("article.trade-scallops").all()) {
+    await expect(card).toHaveCSS("background-image","none");
+  }
+});
+
 test("a slow collection keeps static cards after the shimmer and respects reduced motion", async ({ page }) => {
   let release!: () => void;
   const delayed = new Promise<void>(resolve => { release = resolve; });
