@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+import { scenario, money, type PaperPair } from "@/lib/paper-scenario";
 import { JumpLink } from "@/app/skip-link";
 import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
@@ -131,6 +133,8 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
 export function ReviewDetail({ record, paperPilot, signedIn }: {
   record: ReviewRecord; paperPilot?: boolean; signedIn?: boolean;
 }) {
+  const [pair, setPair] = useState<PaperPair>("BTCUSD");
+  const simulation = scenario(pair);
   const marker = useReviewMarker(record.edition);
   const reviewed = marker?.reviewed ?? false;
   const controls = <>
@@ -148,21 +152,21 @@ export function ReviewDetail({ record, paperPilot, signedIn }: {
         <Link href="/"><ArrowLeft/>Overview</Link>
         <Link href="/research" aria-current="page"><Sparkles/>AI research</Link>
         <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
-        <Link href="/evidence/btcusd"><TrendingUp/>BTC/USD chart</Link>
+        <Link href={"/evidence/" + pair.toLowerCase()}><TrendingUp/>{simulation.label} chart</Link>
       </nav>
       <div className={`feed-stream ${research.stream}`}>
         <h1 className="sr-only">AI research</h1>
-        <PaperResearch enabled={!!paperPilot} signedIn={!!signedIn} />
+        <PaperResearch simulation={simulation} onPair={setPair} enabled={!!paperPilot} signedIn={!!signedIn} />
         <MarketCollection dashboard/>
       </div>
       <aside className={research.side} aria-label="Research details">
         <section>
           <h2><SlidersHorizontal/>Simulation inputs</h2>
           <dl>
-            <div><dt>Position</dt><dd>Long · 0.01 BTC</dd></div>
-            <div><dt>Entry price</dt><dd>$45,000</dd></div>
-            <div><dt>Resistance</dt><dd>$45,150</dd></div>
-            <div><dt>Stop</dt><dd>$44,500</dd></div>
+            <div><dt>Position</dt><dd>Long · {simulation.size} {simulation.asset}</dd></div>
+            <div><dt>Entry price</dt><dd>{money(simulation.closes[1])}</dd></div>
+            <div><dt>Resistance</dt><dd>{money(simulation.levels[0])}</dd></div>
+            <div><dt>Stop</dt><dd>{money(simulation.levels[2])}</dd></div>
             <div><dt>Fee per fill</dt><dd>0.10%</dd></div>
           </dl>
         </section>

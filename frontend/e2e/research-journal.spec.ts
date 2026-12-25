@@ -30,3 +30,83 @@ test("local paper runs and comments stay in the tab and separate from the paid A
   await expect(result.getByText("Check fee assumptions")).toHaveCount(0);
   expect(calls).toEqual([]);
 });
+
+test("switching pairs keeps journal examples separate and updates chart links", async ({ page }) => {
+  await page.goto("/research");
+  const journal = page.getByRole("region", { name: "Paper Trade Journal" });
+  await expect(journal.getByText("Local demo")).toBeVisible();
+  const picker = journal.getByLabel("Trading pair");
+  await expect(picker.locator("option")).toHaveCount(16);
+  for (const symbol of ["EURUSD", "HBARUSD", "EURUSD"]) {
+    await picker.selectOption(symbol);
+    await journal.getByRole("button", { name: "Run or reuse" }).click();
+    const result = page.getByRole("dialog");
+    await expect(result).toContainText(symbol.slice(0, -3) + "/USD");
+    await expect(result.locator("a").filter({ hasText: "chart" }).first()).toHaveAttribute("href", "/evidence/" + symbol.toLowerCase());
+    await page.keyboard.press("Escape");
+    await expect(result).toBeHidden();
+  }
+});
+
+test("the research line follows incoming trades, supports inspection and isolates pairs", async ({ page }) => {
+  const requests: string[] = [];
+  let tick = 0;
+  const now = Date.now();
+  await page.route("**/api/pair-analysis?*", route => {
+    const symbol = new URL(route.request().url()).searchParams.get("symbol");
+    requests.push(route.request().method() + " " + symbol);
+    const price = symbol === "BTCUSD" ? (tick++ ? 95 : 105) : 21;
+    return route.fulfill({ json: { symbol, price, source: "Fixture", observedAt: new Date(now + tick * 10000).toISOString(),
+      history: [{ time: now - 7200000, price: 100 }, { time: now - 120000, price: 102 }] } });
+  });
+  await page.goto("/research");
+  const chart = page.getByRole("region", { name: "BTC/USD market chart" });
+  await expect(chart).toHaveAttribute("data-direction", "up");
+  const slider = chart.getByRole("slider");
+  const line = slider.locator('path[data-motion=""]');
+  const initial = await line.getAttribute("d");
+  await slider.press("Home");
+  await expect(slider).toHaveAttribute("aria-valuetext", /\$100 at/);
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveAttribute("aria-valuetext", /\$102 at/);
+  await chart.getByRole("button", { name: "Check BTC/USD quote" }).click();
+  await expect(chart).toHaveAttribute("data-direction", "down");
+  await expect(line).not.toHaveAttribute("d", initial!);
+  await chart.getByRole("button", { name: "1H", exact: true }).click();
+  await expect(slider).toHaveAttribute("aria-valuemax", "2");
+  await page.getByLabel("Trading pair").selectOption("SOLUSD");
+  await expect(chart).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "SOL/USD market chart" }).getByText("$21", { exact: true })).toBeVisible();
+  expect(requests).toContain("GET SOLUSD");
+  expect(requests.every(r => r.startsWith("GET "))).toBe(true);
+});
+
+test("loading reserves the chart and a failed refresh preserves the last quote", async ({ page }) => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let attempts = 0;
+  await page.route("**/api/pair-analysis?*", async route => {
+    attempts++;
+    if (attempts === 2) return route.fulfill({ status: 503, json: { error: "quote" } });
+    await gate;
+    const now = Date.now();
+    return route.fulfill({ json: { symbol: "BTCUSD", price: 123, source: "Fixture",
+      observedAt: new Date(now).toISOString(), history: [{ time: now - 60000, price: 110 }] } });
+  });
+  await page.goto("/research", { waitUntil: "domcontentloaded" });
+  const chart = page.getByRole("region", { name: "BTC/USD market chart" });
+  const refresh = chart.getByRole("button", { name: "Check BTC/USD quote" });
+  await expect(chart.getByText(/Loading BTC/)).toBeVisible();
+  await expect(refresh).toBeDisabled();
+  await expect(chart.getByText(/Still waiting for BTC/)).toBeVisible({ timeout: 8000 });
+  const height = (await chart.boundingBox())!.height;
+  release();
+  await expect(chart.getByRole("slider")).toBeVisible();
+  expect(Math.abs((await chart.boundingBox())!.height - height)).toBeLessThan(28);
+  await refresh.click();
+  await expect(chart.getByText(/Update failed/)).toBeVisible();
+  await expect(chart.getByRole("slider")).toBeVisible();
+  await expect(chart.getByText("$123", { exact: true })).toBeVisible();
+  await refresh.click();
+  await expect(chart.getByText(/Update failed/)).toHaveCount(0);
+});

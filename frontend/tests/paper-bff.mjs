@@ -41,6 +41,11 @@ try {
   assert.equal((await fetch(url, { headers: { cookie: cookie.replace(/a+$/, "b".repeat(43)) } })).status, 403);
   const headers = { cookie, origin, "x-paper-action": "generate" };
   assert.equal((await fetch(url, { method: "POST", headers: { ...headers, origin: "https://other.test" } })).status, 403);
+  const analysis = origin + "/api/pair-analysis?symbol=";
+  assert.equal((await fetch(analysis + "BAD", { method: "POST", headers })).status, 400);
+  assert.equal((await fetch(analysis + "SOLUSD", { method: "POST", headers: { origin, "x-paper-action": "generate" } })).status, 401);
+  assert.equal((await fetch(analysis + "SOLUSD", { method: "POST", headers: { ...headers, origin: "https://other.test" } })).status, 403);
+  assert.equal(calls.length, 0);
   const history = await fetch(url + "?offset=5", { headers });
   assert.equal(history.status, 200);
   assert.match(history.headers.get("cache-control"), /no-store/);
@@ -53,10 +58,10 @@ try {
   assert.deepEqual(calls, ["GET /api/v1/ai/mock-trades?limit=5&offset=5",
     "POST /api/v1/ai/mock-trades", "POST /api/v1/ai/mock-trades?refresh=true"]);
   const html = await (await fetch(origin + "/research", { headers: { cookie } })).text();
-  assert.ok(html.includes("Paper Trade Journal") && html.includes("New runs use OpenRouter credits") && !html.includes(token));
+  assert.ok(html.includes("Paper Trade Journal") && html.includes("New analyses use OpenRouter credits") && !html.includes(token));
   const guest = await (await fetch(origin + "/research")).text();
   assert.ok(guest.includes("Paper Trade Journal") && guest.includes("with the pilot account"));
-  assert.ok(!guest.includes("New runs use OpenRouter credits") && !guest.includes(token));
+  assert.ok(!guest.includes("New analyses use OpenRouter credits") && !guest.includes(token));
   console.log("Paper BFF checks passed");
 } finally {
   if (next.exitCode === null) { next.kill(); await once(next, "exit"); }

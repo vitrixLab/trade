@@ -38,7 +38,14 @@ Never put credentials in chat, build logs, Git or NEXT_PUBLIC variables.
 - PAPER_RESEARCH_TOKEN = contents of ~/trade-data/paper-pilot.token
 
 Keep BACKEND_ORIGIN pointed at the account service. Redeploy the frontend.
-Open /research with a completed pilot profile and select Saved runs.
+Open /research with a completed pilot profile and choose a trading pair.
+Market analysis uses a fresh provider observation and the research memo API.
+Check quote is free. Run or reuse reopens the latest memo for that pair in
+this browser tab. Generate fresh requests a new memo after confirmation.
+Saved runs lists the tab's market memos by pair. Close the tab after use.
+The AI backend also stores generated memos under the pilot researcher.
+
+For the original BTC/USD paper example, choose Simulation and Saved runs.
 Check the original sample ID under Original input and run details.
 Run or reuse generates on cache miss. Generate fresh always requests a new run.
 Remove the pilot settings and redeploy to disable the journal. Renew the
