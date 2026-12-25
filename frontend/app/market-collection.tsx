@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { displayTime, sourcePath, type Series } from "@/lib/collection";
+import { chartPairs } from "@/lib/chart-data";
 import { isUsdCollection } from "@/lib/usd-collection";
 import { ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react";
 import Image from "next/image";
@@ -72,11 +73,20 @@ export function MinuteChange({row, plain = false}: {row: Series; plain?: boolean
 
 export function MarketCollection({ dashboard = false }: { dashboard?: boolean }) {
   const { series, failed, refresh, loading } = useCollection();
+  const [filter, setFilter] = useState("");
+  const visible = series?.filter(row => dashboard
+    ? (!filter || filter === row.symbol)
+    : ["XAUUSD","EURUSD","BTCUSD","ETHUSD"].includes(row.symbol));
 
   return (
     <aside className={dashboard ? styles.market : "note-mat"} aria-label="Saved market observations">
       <div className={dashboard ? styles.grid : "source-note collection"}>
         <h2>{dashboard ? <><ChartNoAxesColumnIncreasing/>Saved market quotes</> : "Market data collection"}</h2>
+        {dashboard && <select aria-label="Filter saved market quotes" className="col-span-full min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+          value={filter} onChange={event => setFilter(event.target.value)}>
+          <option value="">All pairs</option>
+          {chartPairs.map(pair => <option key={pair.symbol} value={pair.symbol}>{pair.label}</option>)}
+        </select>}
         {failed && <div>
           <p role="status">{loading ? "Retrying collection…" : "Collection storage is unavailable."}
             {series?.length ? " Showing the last saved observations." : ""}</p>
@@ -92,11 +102,11 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
             <Skeleton className="mt-3" width="55%"/>
           </div>)}
         </>}
-        {series?.length === 0 && <p>No observations collected yet.</p>}
-        {series?.filter(row => ["XAUUSD","EURUSD","BTCUSD","ETHUSD"].includes(row.symbol)).map(row => {
+        {visible?.length === 0 && <p>No observations collected yet.</p>}
+        {visible?.map(row => {
           const quote = row.observation;
           const amount = quote && new Intl.NumberFormat("en-US", {
-            style: "currency", currency: "USD", maximumFractionDigits: row.symbol === "EURUSD" ? 6 : 2,
+            style: "currency", currency: "USD", maximumFractionDigits: Number(quote.value) < 10 ? 8 : 2,
           }).format(Number(quote.value));
           if (dashboard) {
             const change = minuteChange(row);

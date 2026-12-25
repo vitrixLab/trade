@@ -5,13 +5,18 @@ import { Skeleton } from "./ui-skeleton";
 import { useState, useSyncExternalStore } from "react";
 import { withDestination } from "@/lib/access";
 import Link from "next/link";
-import Image from "next/image";
+import { LivePair, PairFeed } from "./live-pair";
+import { MarketAnalysis } from "./market-analysis";
+import type { MarketSnapshot } from "@/lib/analysis-market";
+import { chartPairs } from "@/lib/chart-data";
+import { money, type PaperPair, type Scenario } from "@/lib/paper-scenario";
 import { History, Play, Plus } from "lucide-react";
 import styles from "./paper-research.module.css";
 
-import { PaperResult } from "./paper-result";
+import { PairIcon, PaperResult } from "./paper-result";
 
 export type Sample = {
+  snapshot?: MarketSnapshot;
   id: string; generated_at: string;
   input: { market_context: string; research_question: string };
   output: { title: string; executive_summary: string; bull_case: string; base_case: string;
@@ -20,8 +25,10 @@ export type Sample = {
 };
 
 const subscribe = () => () => {};
-function previewRun(action: "history" | "reuse" | "refresh", offset: number) {
-  const key = "trade:paper-preview:v1";
+function previewRun(sim: Scenario, action: "history" | "reuse" | "refresh", offset: number) {
+  const { symbol, label, asset, size, closes, levels } = sim;
+  const key = "trade:paper-preview:v1" + (symbol === "BTCUSD" ? "" : ":" + symbol);
+  const resistance = money(levels[0]);
   const saved: Sample[] = JSON.parse(sessionStorage.getItem(key) ?? "[]");
   const cached = saved.length > 0 && action !== "refresh";
   if (!cached) {
@@ -29,17 +36,17 @@ function previewRun(action: "history" | "reuse" | "refresh", offset: number) {
     saved.unshift({
       id: "DEMO-" + crypto.randomUUID(), generated_at: new Date().toISOString(),
       input: {
-        market_context: "Paper long · 0.01 BTC at $45,000. One-minute closes: $44,980 → $45,000 → $45,180 → $45,200 → $45,100. Fees: 0.10% per fill.",
-        research_question: "What changed after price moved below $45,150? How do fees affect P&L?",
+        market_context: `Paper long · ${size} ${asset} at ${money(closes[1])}. One-minute closes: ${closes.map(money).join(' -> ')}. Fees: 0.10% per fill.`,
+        research_question: `What changed after price moved below ${resistance}? How do fees affect P&L?`,
       },
       output: {
-        title: alternate ? "Why a $1 gain leaves about $0.10" : "BTC/USD closes below $45,150",
+        title: alternate ? "Why a $1 gain leaves about $0.10" : `${label} closes below ${resistance}`,
         executive_summary: alternate ? "The two simulated fills cost $0.901 in fees on a $1 gross gain." :
-          "Two closes above resistance were followed by a close $50 below it. The short series cannot confirm a trend.",
-        bull_case: "A close back above $45,150 would support a reclaim.",
-        base_case: "At $45,100 the simulated exit nets about $0.10 after fees.",
-        bear_case: "An exact fill at the $44,500 stop would lose $5.90 after fees.",
-        confidence: "Unrated demo", invalidation_conditions: ["A sustained move above $45,150 would challenge the failed breakout interpretation."],
+          `Two closes above resistance were followed by a close ${money(levels[0]-closes[4])} below it. The short series cannot confirm a trend.`,
+        bull_case: `A close back above ${resistance} would support a reclaim.`,
+        base_case: `At ${money(closes[4])} the simulated exit nets about $0.10 after fees.`,
+        bear_case: `An exact fill at the ${money(levels[2])} stop would lose $5.90 after fees.`,
+        confidence: "Unrated demo", invalidation_conditions: [`A sustained move above ${resistance} would challenge the failed breakout interpretation.`],
       },
       generation: { model: "Local example", prompt_version: "demo-v1", usage: { total_tokens: 0, cost: 0 } },
     });
@@ -49,26 +56,37 @@ function previewRun(action: "history" | "reuse" | "refresh", offset: number) {
     next_offset: saved.length > offset + 5 ? offset + 5 : null } : { sample: saved[0], cached };
 }
 
-export function PaperResearch({ enabled, signedIn }: { enabled: boolean; signedIn: boolean }) {
+export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simulation: Scenario; onPair: (pair: PaperPair) => void; enabled: boolean; signedIn: boolean }) {
+  const { symbol, label, closes } = simulation;
+  const [market, setMarket] = useState(enabled);
+  const demo = !enabled || symbol !== "BTCUSD";
   const local = useSyncExternalStore(subscribe,
     () => ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname), () => false);
   return <section className={`feed-card ${styles.panel}`} aria-labelledby="journal-title">
     <div className={styles.caption}>
-      <Image src="/coins/btc.png" width={44} height={44} alt=""/>
-      <div>Trade Analysis<small>BTC/USD · 1 min · Simulation</small></div>
-      <span>{local && !enabled ? "Local demo" : "Private"}</span>
+      <PairIcon asset={simulation.asset}/>
+      <div>Trade Analysis<small>{label} · {market ? "Market analysis" : "1 min simulation"}</small></div>
+      <span>{market ? (enabled ? "AI pilot" : "Market data") : demo && (local || enabled) ? "Local demo" : "Private"}</span>
     </div>
     <h2 id="journal-title">Paper Trade Journal</h2>
-    <div className={`${styles.preview} trade-scallops`}>
-      <div>Simulated exit<strong>$45,100</strong><small>+$0.10 net after fees</small></div>
-      <svg viewBox="0 0 240 80" role="img" aria-label="Simulated closes in USD: 44,980, 45,000, 45,180, 45,200, 45,100">
-        <defs><linearGradient id="paper-area" x2="0" y2="1"><stop stopColor="#1a995b" stopOpacity=".25"/><stop offset="1" stopColor="#1a995b" stopOpacity="0"/></linearGradient></defs>
-        <path d="M4 69 62 63 120 12 178 6 236 35V80H4Z" fill="url(#paper-area)"/>
-        <path d="M4 69 62 63 120 12 178 6 236 35" fill="none" stroke="#137347" strokeWidth="2.5"/>
-        {[[4,69],[62,63],[120,12],[178,6],[236,35]].map(([x,y])=><circle key={x} cx={x} cy={y} r="3.5" fill="#137347"/>)}
-      </svg>
+    <label className="mb-4 flex items-center justify-between gap-3 text-sm font-semibold">
+      Trading pair
+      <select className="min-h-11 rounded-lg border border-slate-300 bg-white px-3" value={symbol}
+        onChange={event => onPair(event.target.value as PaperPair)}>
+        {chartPairs.map(pair => <option key={pair.symbol} value={pair.symbol}>{pair.label}</option>)}
+      </select>
+    </label>
+    <PairFeed key={symbol} symbol={symbol}>
+    <LivePair/>
+    <div className={styles.actions} role="group" aria-label="Analysis mode">
+      <button aria-pressed={market} onClick={() => setMarket(true)}>Market analysis</button>
+      <button aria-pressed={!market} onClick={() => setMarket(false)}>Simulation</button>
     </div>
-    {enabled || local ? <JournalRuns key={enabled ? "live" : "demo"} demo={!enabled} /> : <>
+    {market ? <MarketAnalysis key={symbol} simulation={simulation} enabled={enabled}/> : <>
+    <div className={`${styles.preview} trade-scallops`}>
+      <div>Simulated exit<strong>{money(closes[4])}</strong><small>+$0.10 net after fees</small></div>
+    </div>
+    {enabled || local ? <JournalRuns key={demo ? symbol : "live"} simulation={simulation} demo={demo} /> : <>
       <p>{signedIn ? "Pilot access required." :
         <><Link className="underline" href={withDestination("/login", "/research#journal-title")}>Sign in</Link> with the pilot account.</>}</p>
       <div className={styles.actions}>
@@ -77,10 +95,12 @@ export function PaperResearch({ enabled, signedIn }: { enabled: boolean; signedI
         <button disabled>Generate fresh</button>
       </div>
     </>}
+    </>}
+    </PairFeed>
   </section>;
 }
 
-function JournalRuns({ demo }: { demo: boolean }) {
+function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario }) {
   const [selected, select] = useState<Sample | null>(null);
   const [runs, setRuns] = useState<Sample[]>([]);
   const [next, setNext] = useState<number | null>(null);
@@ -95,7 +115,7 @@ function JournalRuns({ demo }: { demo: boolean }) {
     setStatus(demo ? "Loading examples…" : history ? "Loading saved runs…" : "Checking the research API…");
     try {
       if (demo) {
-        const result = previewRun(action, offset);
+        const result = previewRun(simulation, action, offset);
         const examples = result.samples ?? [result.sample!];
         setRuns(old => offset ? [...old, ...examples] : examples);
         if (!history) select(examples[0]);
@@ -140,7 +160,7 @@ function JournalRuns({ demo }: { demo: boolean }) {
       <span>{sample.output.title}<time dateTime={sample.generated_at}>{new Date(sample.generated_at).toLocaleString()} · {sample.generation.model}</time></span>
       <span aria-hidden>→</span>
     </button>)}
-    {selected && <PaperResult sample={selected} runs={runs} select={select} demo={demo} close={() => select(null)} />}
+    {selected && <PaperResult simulation={simulation} sample={selected} runs={runs} select={select} demo={demo} close={() => select(null)} />}
     {next != null && <button disabled={busy} onClick={() => load("history", next)}>Load older runs</button>}
   </>;
 }
