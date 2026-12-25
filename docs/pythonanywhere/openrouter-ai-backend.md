@@ -27,9 +27,24 @@ Provider billing and tenancy metadata (legal account owner, data-centre region, 
 
 The commands below use `~/trade-ai` for the checkout. The launcher stores private state in `~/trade-data` on the selected account's home directory.
 
+The table records the deployment reported on 19 December 2026 in [the second-server deployment issue](https://github.com/vitrixLab/trade/issues/112). Verify the active checkout and account dashboard before an update.
+
+| Item | Value |
+| --- | --- |
+| Account and hostname | `vitrixlab2` / `vitrixlab2.pythonanywhere.com` |
+| Git checkout | `/home/vitrixlab2/trade-ai` |
+| Last reported Git origin and branch | `https://github.com/vitrixLab/trade.git` / `qa/fe-localhost-eye-test` |
+| Last reported deployment | [OpenRouter implementation](https://github.com/vitrixLab/trade/commit/385391a062632c11c7bcf7520884671020263b63) (2026-12-19) |
+| Private state | `/home/vitrixlab2/trade-data` |
+| ASGI serve wrapper | `/home/vitrixlab2/trade-ai-serve.sh` |
+
+> **Redeployment pending before broad exposure.** The last reported deployment predates the OpenRouter attempt limiter and mandatory JWT `sub` check. The [QA v2 merge](https://github.com/vitrixLab/trade/commit/e1cc9e91774120c138e28d0e14d0186761bbf857) includes both controls. It does not establish which revision the PythonAnywhere worker runs.
+
+Redeploy the second host to an approved release SHA containing that merge using [updates and rollback](#8-updates-and-rollback). Confirm the host checkout matches the approved SHA after reload. Run the [deployment checks](#7-verify-the-deployment) and verify health, an authenticated AI smoke request and continued isolation of the primary backend. Keep broad access disabled until all checks pass. Record the running SHA, verification date and sanitized results in [the deployment issue](https://github.com/vitrixLab/trade/issues/112). Keep billing, tenancy and renewal information in the private provider inventory.
+
 ## 1. Verify egress and create the checkout
 
-The [reported second host](https://github.com/vitrixLab/trade/issues/112), `vitrixlab2.pythonanywhere.com`, used `qa/fe-localhost-eye-test`. For a new checkout, select `qa/fe-localhost-eye-test-v2` only after the [reconciled implementation](https://github.com/vitrixLab/trade/commit/f23e50d18cfa0f6a981b06b21bfce72b4f9f7b0b) and [runbook follow-up](https://github.com/vitrixLab/trade/pull/115) have landed there. Use `main` only after a separate promotion. Verify the approved release SHA on the selected branch. Neither review branch is a deployment target.
+The [reported second host](https://github.com/vitrixLab/trade/issues/112) used `qa/fe-localhost-eye-test`. For a new checkout, select `qa/fe-localhost-eye-test-v2` only after the [runbook follow-up](https://github.com/vitrixLab/trade/pull/115) lands there. Verify the approved release includes the [QA v2 merge](https://github.com/vitrixLab/trade/commit/e1cc9e91774120c138e28d0e14d0186761bbf857). Use `main` only after separate promotion. Neither review branch is a deployment target.
 
 In Bash, set `trade_domain` from the verified dashboard and `reviewed_branch` and `approved_sha` from the approved release record. Repeat this after opening a new console. These commands target only the recorded second account and hostname. Stop on any failed block. Report a non-200 egress result before proceeding.
 
@@ -39,7 +54,7 @@ set -euo pipefail
 test "$(id -un)" = vitrixlab2
 test "$trade_domain" = vitrixlab2.pythonanywhere.com
 case "$reviewed_branch" in
-  qa/fe-localhost-eye-test|qa/fe-localhost-eye-test-v2|main) ;;
+  qa/fe-localhost-eye-test-v2|main) ;;
   *) exit 1 ;;
 esac
 [[ "$approved_sha" =~ ^[0-9a-f]{40}$ ]]
@@ -53,6 +68,7 @@ test "$(git remote get-url origin)" = https://github.com/vitrixLab/trade.git
 changes=$(git status --porcelain)
 test -z "$changes"
 test "$(git rev-parse HEAD)" = "$approved_sha"
+git merge-base --is-ancestor e1cc9e91774120c138e28d0e14d0186761bbf857 "$approved_sha" || exit 1
 )
 ```
 
@@ -229,7 +245,7 @@ set -euo pipefail
 test "$(id -un)" = vitrixlab2
 test "$trade_domain" = vitrixlab2.pythonanywhere.com
 case "$reviewed_branch" in
-  qa/fe-localhost-eye-test|qa/fe-localhost-eye-test-v2|main) ;;
+  qa/fe-localhost-eye-test-v2|main) ;;
   *) exit 1 ;;
 esac
 [[ "$approved_sha" =~ ^[0-9a-f]{40}$ ]]
@@ -240,6 +256,7 @@ changes=$(git status --porcelain)
 test -z "$changes"
 git fetch origin "refs/heads/$reviewed_branch:refs/remotes/origin/$reviewed_branch" || exit 1
 test "$(git rev-parse "origin/$reviewed_branch")" = "$approved_sha" || exit 1
+git merge-base --is-ancestor e1cc9e91774120c138e28d0e14d0186761bbf857 "$approved_sha" || exit 1
 git merge-base --is-ancestor HEAD "$approved_sha" || exit 1
 data="$HOME/trade-data"
 test -z "${DATABASE_URL+x}"
@@ -317,4 +334,4 @@ Keep DEBUG disabled and the database outside the checkout.
 - Research inputs are sent to OpenRouter to produce a response. Do not send secrets, credentials or personal data to the AI endpoints.
 - The [canonical linking and indexing protocol](https://github.com/vitrixLab/trade/issues/29#issuecomment-7771058121) and [Git deployment](https://github.com/vitrixLab/trade/issues/108) and [ZIP removal](https://github.com/vitrixLab/trade/issues/111) govern deployment maintenance and removal of obsolete ZIP instructions.
 
-_AI disclosure · OpenAI Codex · GPT-6 · Implementation review remediation and local QA · 2026-12-20 · No live host verification or deployment._
+_AI disclosure · OpenAI Codex · GPT-6 · Deployment review remediation and local QA · 2026-12-20 · No live host verification or deployment._
