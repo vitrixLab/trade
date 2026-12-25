@@ -110,3 +110,34 @@ test("loading reserves the chart and a failed refresh preserves the last quote",
   await refresh.click();
   await expect(chart.getByText(/Update failed/)).toHaveCount(0);
 });
+
+test("journal charts share updated quotes without changing saved performance", async ({ page }) => {
+  let count = 0;
+  const now = Date.now();
+  await page.route("**/api/pair-analysis?*", route => {
+    const price = ++count === 1 ? 105 : 95;
+    return route.fulfill({ json: { symbol: "BTCUSD", source: "Fixture", price,
+      observedAt: new Date(now + count * 1000).toISOString(),
+      history: [{ time: now - 600000, price: 100 }, { time: now - 300000, price: 101 }] } });
+  });
+  await page.goto("/research");
+  await expect(page.getByRole("slider", { name: /BTC/ })).toBeVisible();
+  await page.getByRole("button", { name: "Run or reuse" }).click();
+  const result = page.getByRole("dialog");
+  const chart = result.getByRole("region", { name: "BTC/USD market chart" });
+  await expect(chart).toHaveAttribute("data-direction", "up");
+  const paths = result.locator("summary svg path:first-child");
+  await expect(paths).toHaveCount(3);
+  const initial = await paths.evaluateAll(items => items.map(item => item.getAttribute("d")));
+  const levels = result.locator("summary b");
+  await expect(levels.nth(1)).toHaveText("$105");
+  expect(count).toBe(1);
+  await chart.getByRole("button", { name: "Check BTC/USD quote" }).click();
+  await expect(chart).toHaveAttribute("data-direction", "down");
+  await expect(levels.nth(1)).toHaveText("$95");
+  for (const [i, path] of initial.entries()) await expect(paths.nth(i)).not.toHaveAttribute("d", path!);
+  await expect(result.getByText("+$0.099", { exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("region", { name: "BTC/USD market chart" })).toHaveAttribute("data-direction", "down");
+  expect(count).toBe(2);
+});

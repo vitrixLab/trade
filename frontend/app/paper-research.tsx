@@ -5,7 +5,7 @@ import { Skeleton } from "./ui-skeleton";
 import { useState, useSyncExternalStore } from "react";
 import { withDestination } from "@/lib/access";
 import Link from "next/link";
-import { LivePair } from "./live-pair";
+import { LivePair, PairFeed } from "./live-pair";
 import { MarketAnalysis } from "./market-analysis";
 import type { MarketSnapshot } from "@/lib/analysis-market";
 import { chartPairs } from "@/lib/chart-data";
@@ -76,7 +76,8 @@ export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simul
         {chartPairs.map(pair => <option key={pair.symbol} value={pair.symbol}>{pair.label}</option>)}
       </select>
     </label>
-    <LivePair key={symbol} symbol={symbol}/>
+    <PairFeed key={symbol} symbol={symbol}>
+    <LivePair/>
     <div className={styles.actions} role="group" aria-label="Analysis mode">
       <button aria-pressed={market} onClick={() => setMarket(true)}>Market analysis</button>
       <button aria-pressed={!market} onClick={() => setMarket(false)}>Simulation</button>
@@ -95,6 +96,7 @@ export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simul
       </div>
     </>}
     </>}
+    </PairFeed>
   </section>;
 }
 

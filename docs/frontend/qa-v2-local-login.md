@@ -8,6 +8,8 @@ From the repository root, run `python frontend/e2e/serve_local_qa.py` with the b
 
 From `frontend`, run `npm run qa:v2` to build and start the loopback site. After a successful QA build, use `npm run qa:v2:start` to restart it. Both steps load [the QA defaults](../../frontend/qa-v2.mjs). The launcher binds to 127.0.0.1 and uses port 3000 unless PORT is set. Keep credentials out of that file.
 
+The QA launcher reads market observations from the separate collector at `http://127.0.0.1:18491`. Set `MARKET_BACKEND_ORIGIN` to use another market API. Verify `/api/market/collection` has observations for all 16 pairs. One-minute comparisons require two observations. Keep the [market and account services separate](../closed-beta.md) because the account fixture supplies only a synthetic gold quote.
+
 Open [Research](http://127.0.0.1:3000/research) and follow Finance Research+ to Macroeconomics Research, Financial Articles and Global Markets. Run `npm run test:qa-v2` after building to verify navigation on port 13001. Ordinary startup keeps the [Finance Research+ pilot](finance-research-pilot.md) disabled unless explicitly enabled. Keep the QA commands local.
 
 ### Local account fixture

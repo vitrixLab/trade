@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChartLoading } from "./chart-loading";
 import { Skeleton } from "./ui-skeleton";
 import { RefreshCw } from "lucide-react";
@@ -56,7 +56,7 @@ function useLineMotion(points: Point[], line: string, windowSize: number) {
   return plot;
 }
 
-export function LivePair({ symbol }: { symbol: PaperPair }) {
+function useSeries(symbol: PaperPair) {
   const daily = symbol === "EURUSD";
   const gold = symbol === "XAUUSD";
   const windows = daily ? [7, 14, 30] : gold ? [5, 15, 60] : [1, 6, 24];
@@ -68,7 +68,6 @@ export function LivePair({ symbol }: { symbol: PaperPair }) {
   const [error, setError] = useState(false);
   const [manual, setManual] = useState(false);
   const [slow, setSlow] = useState(false);
-  const [cursor, setCursor] = useState<number>();
   const [revision, refresh] = useState(0);
   const label = symbol.slice(0, -3) + "/USD";
 
@@ -129,6 +128,28 @@ export function LivePair({ symbol }: { symbol: PaperPair }) {
   const all = feed?.points ?? [];
   const last = all.at(-1);
   const points = last ? all.filter(p => p.time >= last.time - windowSize * unit) : [];
+  return { daily, gold, windows, suffix, windowSize, setWindowSize, feed, error, manual, setManual,
+    slow, refresh, label, setError, last, points };
+}
+
+const SeriesContext = createContext<ReturnType<typeof useSeries> | null>(null);
+
+export function PairFeed({ symbol, children }: { symbol: PaperPair; children: React.ReactNode }) {
+  const series = useSeries(symbol);
+  return <SeriesContext.Provider value={series}>{children}</SeriesContext.Provider>;
+}
+
+export function usePairFeed() {
+  const series = useContext(SeriesContext);
+  if (!series) throw new Error("PairFeed is required");
+  return series;
+}
+
+export function LivePair() {
+  const { daily, gold, windows, suffix, windowSize, setWindowSize, feed, error, manual, setManual,
+    slow, refresh, label, setError, last, points } = usePairFeed();
+  const gradient = useId();
+  const [cursor, setCursor] = useState<number>();
   const first = points[0];
   const prices = points.map(p => p.price);
   const min = Math.min(...prices), max = Math.max(...prices);
@@ -202,12 +223,12 @@ export function LivePair({ symbol }: { symbol: PaperPair }) {
               setCursor(points[Math.max(0, Math.min(points.length - 1, targets[event.key]))].time);
             }
           }}>
-          <defs><linearGradient id="pair-wash" x2="0" y2="1">
+          <defs><linearGradient id={gradient} x2="0" y2="1">
             <stop stopColor="currentColor" stopOpacity=".22"/><stop offset="1" stopColor="currentColor" stopOpacity="0"/>
           </linearGradient></defs>
           {[18, 88, 158].map(h => <path key={h} d={`M8 ${h}H592`} stroke="currentColor" opacity=".15" strokeDasharray="4 5"/>)}
           <g key={windowSize} className={styles.reveal}>
-            <path data-motion="V176H8Z" d={line + "V176H8Z"} fill="url(#pair-wash)"/>
+            <path data-motion="V176H8Z" d={line + "V176H8Z"} fill={`url(#${gradient})`}/>
             <path data-motion="" d={line} vectorEffect="non-scaling-stroke"
               stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round" fill="none"/>
             <circle key={last.price} cx={x(last)} cy={y(last)} r="6" fill="currentColor" className={styles.tick}/>

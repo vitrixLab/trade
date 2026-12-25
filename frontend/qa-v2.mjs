@@ -9,6 +9,8 @@ const result = spawnSync(process.execPath, ["node_modules/next/dist/bin/next", .
   env: {
     ...process.env,
     BACKEND_ORIGIN: "http://127.0.0.1:18529",
+    // The account fixture only publishes a synthetic gold record.
+    MARKET_BACKEND_ORIGIN: process.env.MARKET_BACKEND_ORIGIN || "http://127.0.0.1:18491",
     FINANCE_RESEARCH_PILOT: "1",
   },
 });
