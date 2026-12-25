@@ -34,8 +34,8 @@ test("scallops remain visible for flat, gain, loss and unavailable-baseline quot
       observation:{value:"100",observedAt:"2026-01-01T00:00:00Z"}, lastAttempt:{status:"saved",retrievedAt:"2026-01-01T00:00:00Z"}},
   ];
   await page.route("**/api/market/collection", route => route.fulfill({json:{currency:"USD",series}}));
-  await page.goto("/market/collection");
-
+  await page.goto("/market/collection#BTCUSD");
+  await expect(page.locator("#BTCUSD")).toBeFocused();
   await expect(page.locator("#BTCUSD")).toHaveClass(/trade-scallops/);
   await expect(page.locator("#BTCUSD")).not.toHaveAttribute("data-movement");
   expect(await page.locator("#BTCUSD").evaluate(element => getComputedStyle(element).backgroundImage)).toContain("radial-gradient");
