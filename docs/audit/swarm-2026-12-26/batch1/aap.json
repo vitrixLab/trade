@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.2.2",
+  "namespace": "vitrixLab/trade",
+  "id": "QA-TRACE-B1-20261226",
+  "title": "Batch 1 working report",
+  "description": "Cross-check of three audit assignments with proposed follow-up decisions.",
+  "type": "audit",
+  "lifecycle_status": "DRAFT",
+  "claim_status": "INFERRED",
+  "revision": "adfe5c0af0ff5db3b47fc423949fabd29d197f8b",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/issues/135",
+    "persistence_class": "P3",
+    "authority": "ORIGINATING",
+    "revision": "adfe5c0af0ff5db3b47fc423949fabd29d197f8b"
+  },
+  "relationships": [
+    {
+      "type": "derives_from",
+      "target_id": "QA-TRACE-SWARM-20261226"
+    },
+    {
+      "type": "references",
+      "target_id": "QA-TRACE-20261226"
+    }
+  ],
+  "updated_at": "2026-12-26T05:45:55Z",
+  "conformance_level": "L1"
+}

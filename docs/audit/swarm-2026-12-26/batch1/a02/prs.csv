@@ -1,0 +1,90 @@
+﻿pr,state,assignee,head,target,source_count,checked,unchecked,unresolved,failing_contexts,url
+3,MERGED,Missing,26534246f631e994e13e5c6761c9589bd9f89042,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/3
+4,MERGED,Missing,52ecef10a894025bf23f1f824a98acbee4d5e8ea,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/4
+5,MERGED,Missing,728f1e4cefa807f6f716df2a8e36b0438f8e4bb1,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/5
+6,MERGED,Missing,6fa81bfc08dde4cdcf7bac02bb4e9a7decd24f71,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/6
+7,MERGED,Missing,4fa90e9f3c7520db75c4199ca88eb81c66ab1cb0,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/7
+8,MERGED,Missing,d298a17c4b6365c33feec4bb49651e7b3efdef30,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/8
+9,MERGED,Missing,6a0aecba2cd44ea48ee889ec46ded5642ee8654d,main,1,0,0,0,,https://github.com/vitrixLab/trade/pull/9
+10,MERGED,Missing,121763dc7269943c02c7739be677ebae793d713e,main,2,0,0,0,,https://github.com/vitrixLab/trade/pull/10
+11,MERGED,Missing,8580a992248be69cf6c5203bb3025344ecc3ff96,main,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/11
+12,MERGED,Missing,bb8f295fcd02682e4079f51ad954a82235f2a779,main,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/12
+13,MERGED,Missing,26584b8f99b06ea07cf04535ef7745831e71b897,main,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium | Vercel,https://github.com/vitrixLab/trade/pull/13
+14,MERGED,Missing,a73ef59f579781be4224eb0a619fa040a53d6bc6,main,2,0,0,0,,https://github.com/vitrixLab/trade/pull/14
+15,MERGED,Missing,771a652580f04f98ad0613cb2c466d615df46362,main,2,0,0,0,,https://github.com/vitrixLab/trade/pull/15
+16,CLOSED,Missing,3c81f6a08e9abe7ab0a0185d3eb6ce7f264aeec9,main,2,0,0,0,Vercel,https://github.com/vitrixLab/trade/pull/16
+17,MERGED,Missing,02bc81b4256bdc671cccb4098c529c34d09c338e,main,2,0,0,0,,https://github.com/vitrixLab/trade/pull/17
+18,MERGED,Missing,cb5777a2638ef976ed47289e16e1322d15e87fd4,main,2,0,0,0,,https://github.com/vitrixLab/trade/pull/18
+19,MERGED,Missing,b9ebf47c2feb1059470caca2999d6160ccca5c16,main,5,0,0,0,,https://github.com/vitrixLab/trade/pull/19
+20,MERGED,Missing,a66abffa2844482f3e5fc77604ccae7b09a84184,main,4,0,0,0,,https://github.com/vitrixLab/trade/pull/20
+21,MERGED,Missing,7d78d441ffd2b7806e5740d6f90d965b6b14c743,main,4,0,0,0,,https://github.com/vitrixLab/trade/pull/21
+22,MERGED,Missing,26faa04e38de64510133999d9ed7bb07ea0fde69,main,4,0,0,0,,https://github.com/vitrixLab/trade/pull/22
+23,MERGED,Missing,c2b6349e9d6fb4e85ee6e16f29506750c96157ec,main,4,0,0,0,,https://github.com/vitrixLab/trade/pull/23
+24,OPEN,vitrixLab,ee04d9f5f2bfdaf8a0510683c7f8d15858fc7994,qa/fe-localhost-eye-test,24,2,27,0,,https://github.com/vitrixLab/trade/pull/24
+26,MERGED,Missing,511c1a2e2e6aaa232d0dbc01c98da695fa700bca,fix/research-contracts-and-auth-matrix,4,0,0,0,Vercel,https://github.com/vitrixLab/trade/pull/26
+27,MERGED,Missing,f04cf45a68c8be987248ec0bc0723c1aaafffc63,fix/research-contracts-and-auth-matrix,4,0,0,0,Vercel,https://github.com/vitrixLab/trade/pull/27
+28,OPEN,vitrixLab,f94600b2c55aef99263640f41f4848c4856f6469,main,15,7,4,1,,https://github.com/vitrixLab/trade/pull/28
+30,OPEN,vitrixLab,4e84aa051510d9a167b9164288ebe3a602590dde,main,8,2,2,0,,https://github.com/vitrixLab/trade/pull/30
+31,OPEN,vitrixLab,6265e782a7f2af6bfc9def4dc6173d8a04a4b916,fix/research-contracts-and-auth-matrix,11,2,2,0,,https://github.com/vitrixLab/trade/pull/31
+32,MERGED,Missing,a4e02a8ba3798c468bb2dcd7994f6b74de12a403,main,6,0,0,0,,https://github.com/vitrixLab/trade/pull/32
+34,MERGED,Missing,390420b60e53390096ab6e5350f26647c1efafc5,main,4,0,0,0,,https://github.com/vitrixLab/trade/pull/34
+35,OPEN,vitrixLab,d794ddf5e072542556b07e84a89b5da24452da9e,main,13,2,2,1,,https://github.com/vitrixLab/trade/pull/35
+36,OPEN,vitrixLab,eb261a2df599c85c7105bee828b36f64079ed2f1,main,8,2,2,0,,https://github.com/vitrixLab/trade/pull/36
+37,OPEN,vitrixLab,504553e28143fdc68c153ed4ef75190f47e583e9,main,8,2,2,0,,https://github.com/vitrixLab/trade/pull/37
+38,OPEN,vitrixLab,b83d4cce014e22ac2555e353dc59f1d85743e659,fix/baseline-order-costs,8,2,2,0,,https://github.com/vitrixLab/trade/pull/38
+39,OPEN,vitrixLab,3436fa58393f1673e9c2da64b0586712a2859c59,research/experiment-manifest,15,2,2,0,,https://github.com/vitrixLab/trade/pull/39
+40,OPEN,vitrixLab,92a2afc632dd6ae9c4c3508f85d4d15afb334cab,main,8,2,2,0,,https://github.com/vitrixLab/trade/pull/40
+41,OPEN,vitrixLab,3ba97898c2665ef540529a76900ed0b65a6a64ca,main,7,2,2,0,,https://github.com/vitrixLab/trade/pull/41
+45,OPEN,vitrixLab,bfa769d47b6577e90f4188a573a62ec4e016ea28,main,7,2,2,0,,https://github.com/vitrixLab/trade/pull/45
+46,OPEN,vitrixLab,96bafc12724a0820dddd36aeedf0a6014d1e23ba,main,7,2,2,0,,https://github.com/vitrixLab/trade/pull/46
+47,OPEN,vitrixLab,b3ba303b276bc96dc00313e706b27b175fe70436,main,7,2,2,0,,https://github.com/vitrixLab/trade/pull/47
+48,OPEN,vitrixLab,9483c3a7e2a12af7eaea1d55efd4549706692153,main,12,2,2,0,,https://github.com/vitrixLab/trade/pull/48
+49,OPEN,vitrixLab,2c8afad662a01622ad579d0eb92fd338ddc34f7c,main,16,2,2,0,,https://github.com/vitrixLab/trade/pull/49
+50,OPEN,vitrixLab,27cb5ee229fcd9dd0108c6d2933c37cc3cee726c,main,23,2,2,0,,https://github.com/vitrixLab/trade/pull/50
+52,OPEN,vitrixLab,e36cf7208b961ab0aab4218fbbe7a35ca672fd6c,feat/week2-worker-runs,35,2,2,0,,https://github.com/vitrixLab/trade/pull/52
+56,OPEN,vitrixLab,e7e43ff62b5fb640ee581e92c1ab8f1356118ede,feat/108-pythonanywhere-console-git-sync,17,2,2,0,,https://github.com/vitrixLab/trade/pull/56
+59,OPEN,vitrixLab,a570ff0a5aa5062d9fb2345234e91c83ae7ce5f5,feat/week2-worker-runs,12,2,2,1,,https://github.com/vitrixLab/trade/pull/59
+62,OPEN,vitrixLab,e5510e9a342ace942cd488664d3a65d40cefa931,agent1/51-p0-workflow,39,2,2,0,,https://github.com/vitrixLab/trade/pull/62
+65,OPEN,vitrixLab,f04cf45a68c8be987248ec0bc0723c1aaafffc63,main,5,2,2,0,Vercel,https://github.com/vitrixLab/trade/pull/65
+66,OPEN,vitrixLab,779cef07257cdfad4e6fa6f24ee34010cf25ddf6,main,6,0,0,0,,https://github.com/vitrixLab/trade/pull/66
+67,OPEN,vitrixLab,75bd6a9d3cc6ef626825cdb34d17baac724ad8b6,feat/week2-worker-runs,9,0,0,0,,https://github.com/vitrixLab/trade/pull/67
+70,OPEN,vitrixLab,06e1e302ebfa715033eb9dcfe4aa0a99574f27e7,feat/google-callback-login,5,0,0,0,,https://github.com/vitrixLab/trade/pull/70
+72,OPEN,vitrixLab,4e8d295e07c865b0babfac4be93dd39a113ad670,main,5,2,2,0,,https://github.com/vitrixLab/trade/pull/72
+73,OPEN,vitrixLab,1d46307d5aab8335e2bf7d8fdd94c08f012c2d03,main,11,2,2,0,,https://github.com/vitrixLab/trade/pull/73
+75,OPEN,vitrixLab,b361c044bb884b0dce9dd323ac5d088d4e632331,main,5,2,2,0,,https://github.com/vitrixLab/trade/pull/75
+76,OPEN,vitrixLab,553b5af83c8e61c103f80132fc51bb4e71f284f1,main,23,10,5,0,,https://github.com/vitrixLab/trade/pull/76
+78,CLOSED,vitrixLab,817cbc4d99292709e33e06b975c854ed7dd8e38f,main,7,2,2,2,,https://github.com/vitrixLab/trade/pull/78
+81,CLOSED,Missing,a175960155c535b5c306fdf7842e5df4d430f074,main,2,5,2,0,,https://github.com/vitrixLab/trade/pull/81
+82,CLOSED,Missing,cc2296189f3f95bee0e407a4c009b56d448ded80,main,2,5,2,0,,https://github.com/vitrixLab/trade/pull/82
+83,CLOSED,vitrixLab,a175960155c535b5c306fdf7842e5df4d430f074,dev,6,5,2,0,,https://github.com/vitrixLab/trade/pull/83
+84,OPEN,vitrixLab,606e0eb18dd54987d64bbe243249ef5b50d4c124,dev,7,5,21,0,,https://github.com/vitrixLab/trade/pull/84
+85,OPEN,vitrixLab,65808b784ede8fcf1a3b1127e0a096e1e5336431,dev,16,13,17,0,,https://github.com/vitrixLab/trade/pull/85
+87,OPEN,vitrixLab,8bc560acf07b0ac91001c1123a5e84d6ffadec45,dev,47,4,1,1,,https://github.com/vitrixLab/trade/pull/87
+88,OPEN,vitrixLab,1df499f15623bf7a26c00d9bbcf053cf817f9bbc,dev,34,9,4,2,,https://github.com/vitrixLab/trade/pull/88
+90,MERGED,vitrixLab,9c8a8352c4c765dcc9be5353fc3ea8933a543b32,qa/fe-localhost-eye-test,12,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium | Vercel,https://github.com/vitrixLab/trade/pull/90
+91,MERGED,vitrixLab,2adaf77701103889fe909eb6570c7a15805a7540,qa/fe-localhost-eye-test,29,15,7,0,,https://github.com/vitrixLab/trade/pull/91
+95,MERGED,Missing,e15adaf9fae2a4b3e9eb8541757ae8e048b13b14,qa/fe-localhost-eye-test,3,0,0,0,TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/95
+96,MERGED,vitrixLab,98c687bfb2ff2200516fe62b32e0bbb0663ab19d,qa/fe-localhost-eye-test,3,0,0,0,Header rules - trade-analysis-dev | Pages changed - trade-analysis-dev | Redirect rules - trade-analysis-dev | netlify/trade-analysis-dev/deploy-preview,https://github.com/vitrixLab/trade/pull/96
+97,MERGED,vitrixLab,1b1b2a874f67b2c5c07660698763bbed66dc7b11,qa/fe-localhost-eye-test,3,0,0,0,,https://github.com/vitrixLab/trade/pull/97
+98,MERGED,vitrixLab,4fa61f7a83cb19c81ced34b3eaa65de27992622e,qa/fe-localhost-eye-test,2,0,0,0,,https://github.com/vitrixLab/trade/pull/98
+99,MERGED,vitrixLab,2128d103b4266101f0540e6d4e8e5e9712b491f5,qa/fe-localhost-eye-test,2,0,0,0,,https://github.com/vitrixLab/trade/pull/99
+103,MERGED,vitrixLab,b675efecbc89fdbe0fb94a5fcafe8d79905414c2,qa/fe-localhost-eye-test,13,9,7,0,,https://github.com/vitrixLab/trade/pull/103
+106,MERGED,vitrixLab,0eb0e2115dd7c361efe3b1e73ee6fdff7f7c3030,qa/fe-localhost-eye-test,7,0,0,0,,https://github.com/vitrixLab/trade/pull/106
+107,MERGED,Missing,8fe46d1522b349018aa9f905d0304c55e782ce20,qa/fe-localhost-eye-test,3,0,0,0,C++ engine and Python replay | C++ engine and Python replay,https://github.com/vitrixLab/trade/pull/107
+109,OPEN,vitrixLab,2dcbb7fc010d3af1848052c0fe88d1ed9cb55100,dev,3,0,0,0,Header rules - trade-analysis-dev | Pages changed - trade-analysis-dev | Redirect rules - trade-analysis-dev | netlify/trade-analysis-dev/deploy-preview,https://github.com/vitrixLab/trade/pull/109
+113,MERGED,vitrixLab,abc5f210909aed02e0fd83c60a973012d65a6a38,qa/fe-localhost-eye-test-v2,3,4,1,0,,https://github.com/vitrixLab/trade/pull/113
+115,MERGED,vitrixLab,3cddfa94b82ea46b8605363a80a0e561cd8faff1,qa/fe-localhost-eye-test-v2,47,4,1,0,,https://github.com/vitrixLab/trade/pull/115
+116,MERGED,vitrixLab,b6bfd5bdb3343f20bfd78f639d99ac9dbaf5acc0,qa/fe-localhost-eye-test-v2,24,9,4,0,,https://github.com/vitrixLab/trade/pull/116
+118,OPEN,lexusvp,0e51dd32a5fa92956ef43d251dd35b87c6594b7b,qa/fe-localhost-eye-test,4,0,0,0,Vercel,https://github.com/vitrixLab/trade/pull/118
+119,MERGED,lexusvp,0e51dd32a5fa92956ef43d251dd35b87c6594b7b,qa/fe-localhost-eye-test-v2,4,5,1,0,Vercel,https://github.com/vitrixLab/trade/pull/119
+120,MERGED,Missing,9f381879a912c2db2c08f34a1976d095412e3dac,qa/fe-localhost-eye-test-v2,2,0,0,0,,https://github.com/vitrixLab/trade/pull/120
+122,MERGED,Missing,86a060b486d9012ae32858c14d2dd008e836cb32,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/122
+123,MERGED,Missing,ca050736174d4ce42d9eb2bbb5a91533aa19ed14,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/123
+125,MERGED,vitrixLab,01094a4d1e95b82df8bb6feaf147b6dd23c5746d,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/125
+126,MERGED,Missing,eec0596a8b96a0bd682774f4d08bddde475720de,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/126
+128,MERGED,Missing,a4e3b2480a023760b4157d217f3393ebca239cb6,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/128
+130,MERGED,Missing,6641aa6a060460ef97fed28810371bafc8fc40af,qa/fe-localhost-eye-test-v2,2,0,0,0,TypeScript frontend and FastAPI in Chromium | TypeScript frontend and FastAPI in Chromium,https://github.com/vitrixLab/trade/pull/130
+131,MERGED,vitrixLab,8c857862bdf15062096edc4000d79fbca6350f69,qa/fe-localhost-eye-test-v2,2,0,0,0,,https://github.com/vitrixLab/trade/pull/131
+133,OPEN,vitrixLab,6cb42096b0ea8e4a667f7dc553d4d40ec09bd36a,qa/fe-localhost-eye-test-v2,8,1,8,1,,https://github.com/vitrixLab/trade/pull/133
+134,MERGED,vitrixLab,a1232f28e1d20d19feb52d4367011f235f564125,qa/fe-localhost-eye-test-v2,7,0,0,0,,https://github.com/vitrixLab/trade/pull/134
+136,OPEN,vitrixLab,adfe5c0af0ff5db3b47fc423949fabd29d197f8b,qa/fe-localhost-eye-test-v2,6,0,0,1,,https://github.com/vitrixLab/trade/pull/136

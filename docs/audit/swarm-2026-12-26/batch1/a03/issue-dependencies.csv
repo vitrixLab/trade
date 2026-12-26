@@ -1,0 +1,40 @@
+﻿issue,url,state,parent,children,linked_branches,closing_prs,matching_pr_branches,next_action
+1,https://github.com/vitrixLab/trade/issues/1,OPEN,,,,,,Confirm purpose or exemption
+2,https://github.com/vitrixLab/trade/issues/2,OPEN,,,development,,,Check scope
+25,https://github.com/vitrixLab/trade/issues/25,OPEN,,,,,,Confirm purpose or exemption
+29,https://github.com/vitrixLab/trade/issues/29,OPEN,,,,#109,,Check scope
+33,https://github.com/vitrixLab/trade/issues/33,OPEN,,,,,,Confirm purpose or exemption
+42,https://github.com/vitrixLab/trade/issues/42,CLOSED,,,,,,Check scope
+43,https://github.com/vitrixLab/trade/issues/43,CLOSED,,,,,,Check scope
+44,https://github.com/vitrixLab/trade/issues/44,OPEN,,,,,,Confirm purpose or exemption
+51,https://github.com/vitrixLab/trade/issues/51,OPEN,,#58 #60 #61 #135,,,,Confirm purpose or exemption
+53,https://github.com/vitrixLab/trade/issues/53,OPEN,,#55 #74 #101 #102 #105,,#50,,Check scope
+54,https://github.com/vitrixLab/trade/issues/54,OPEN,,#89 #94 #104,,#85 #88,,Check scope
+55,https://github.com/vitrixLab/trade/issues/55,OPEN,53,#108,,#24 #56,,Check scope
+57,https://github.com/vitrixLab/trade/issues/57,OPEN,,,,,,Confirm purpose or exemption
+58,https://github.com/vitrixLab/trade/issues/58,OPEN,51,,,,,Confirm purpose or exemption
+60,https://github.com/vitrixLab/trade/issues/60,OPEN,51,,,,,Confirm purpose or exemption
+61,https://github.com/vitrixLab/trade/issues/61,OPEN,51,,,,,Confirm purpose or exemption
+63,https://github.com/vitrixLab/trade/issues/63,OPEN,,,,,,Confirm purpose or exemption
+64,https://github.com/vitrixLab/trade/issues/64,OPEN,86,,,,,Confirm purpose or exemption
+74,https://github.com/vitrixLab/trade/issues/74,OPEN,53,#79 #80,,#76 #83 #84,,Check scope
+77,https://github.com/vitrixLab/trade/issues/77,OPEN,,,77-portfolio-monte-carlo-simulation,#85,#85,Check scope
+79,https://github.com/vitrixLab/trade/issues/79,OPEN,74,,79-l2-dashboard-implementation-record,,#83,Check scope
+80,https://github.com/vitrixLab/trade/issues/80,OPEN,74,,80-l3-independent-verification-plan,,#84,Check scope
+86,https://github.com/vitrixLab/trade/issues/86,OPEN,,#64,dev,#87,,Check scope
+89,https://github.com/vitrixLab/trade/issues/89,OPEN,54,,,#88,,Check scope
+92,https://github.com/vitrixLab/trade/issues/92,OPEN,,,,#88 #91,,Check scope
+94,https://github.com/vitrixLab/trade/issues/94,OPEN,54,,,,,Confirm purpose or exemption
+101,https://github.com/vitrixLab/trade/issues/101,OPEN,53,,feat/101-bff-image-optimization,,#103,Check scope
+102,https://github.com/vitrixLab/trade/issues/102,OPEN,53,,feat/102-neon-workspace-isolation,,,Check scope
+104,https://github.com/vitrixLab/trade/issues/104,OPEN,54,,,,,Confirm purpose or exemption
+105,https://github.com/vitrixLab/trade/issues/105,OPEN,53,,feat/105-finance-research-plus,#90 #91 #95 #96 #97 #98 #99 #103 #106,#106,Check scope
+108,https://github.com/vitrixLab/trade/issues/108,OPEN,55,,feat/108-pythonanywhere-console-git-sync,#24 #56 #116,,Check scope
+111,https://github.com/vitrixLab/trade/issues/111,OPEN,,,,#31 #116,,Check scope
+112,https://github.com/vitrixLab/trade/issues/112,OPEN,,,,#113 #115 #116,,Check scope
+121,https://github.com/vitrixLab/trade/issues/121,OPEN,,#124 #127 #129,,,,Confirm purpose or exemption
+124,https://github.com/vitrixLab/trade/issues/124,OPEN,121,,,,,Confirm purpose or exemption
+127,https://github.com/vitrixLab/trade/issues/127,OPEN,121,,feat/127-global-markets-charts,,#128,Check scope
+129,https://github.com/vitrixLab/trade/issues/129,OPEN,121,,,,,Confirm purpose or exemption
+132,https://github.com/vitrixLab/trade/issues/132,OPEN,135,,fix/qa-v2-legacy-pr-resolution,,#133,Check scope
+135,https://github.com/vitrixLab/trade/issues/135,OPEN,51,#132,docs/135-aap-repository-traceability,,#136,Check scope
