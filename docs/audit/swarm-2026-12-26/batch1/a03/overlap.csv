@@ -1,0 +1,6 @@
+﻿pr,url,contained_in_open_prs,non_qa_commits,next_action
+24,https://github.com/vitrixLab/trade/pull/24,#31,52,Compare inherited work once. Verify behavior separately.
+28,https://github.com/vitrixLab/trade/pull/28,#109,11,Compare inherited work once. Verify behavior separately.
+37,https://github.com/vitrixLab/trade/pull/37,#39,2,Compare inherited work once. Verify behavior separately.
+47,https://github.com/vitrixLab/trade/pull/47,#49,1,Compare inherited work once. Verify behavior separately.
+65,https://github.com/vitrixLab/trade/pull/65,#24 #28 #31 #109,2,Compare inherited work once. Verify behavior separately.

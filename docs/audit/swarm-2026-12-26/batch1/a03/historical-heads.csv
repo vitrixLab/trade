@@ -1,0 +1,10 @@
+﻿pr,url,state,branch,pr_head,branch_tip,relation,later_commits,matching_latest_pr
+3,https://github.com/vitrixLab/trade/pull/3,MERGED,directive-001/multi-asset-ai-engine,26534246f631e994e13e5c6761c9589bd9f89042,52ecef10a894025bf23f1f824a98acbee4d5e8ea,historical ancestor,4,#4
+95,https://github.com/vitrixLab/trade/pull/95,MERGED,feat/finance-news-cards,e15adaf9fae2a4b3e9eb8541757ae8e048b13b14,1b1b2a874f67b2c5c07660698763bbed66dc7b11,historical ancestor,3,#97
+8,https://github.com/vitrixLab/trade/pull/8,MERGED,feat/futures-replay-paper-trading,d298a17c4b6365c33feec4bb49651e7b3efdef30,cd0c91889cf33990065f05180bd7259b194fac38,historical ancestor,1,
+7,https://github.com/vitrixLab/trade/pull/7,MERGED,feat/market-dashboard-pythonanywhere,4fa90e9f3c7520db75c4199ca88eb81c66ab1cb0,d502f0e8367d065934205a51f68e0322f3d200c0,historical ancestor,3,
+9,https://github.com/vitrixLab/trade/pull/9,MERGED,feat/vercel-pythonanywhere-routing,6a0aecba2cd44ea48ee889ec46ded5642ee8654d,a73ef59f579781be4224eb0a619fa040a53d6bc6,historical ancestor,10,#14
+12,https://github.com/vitrixLab/trade/pull/12,MERGED,feat/vercel-pythonanywhere-routing,bb8f295fcd02682e4079f51ad954a82235f2a779,a73ef59f579781be4224eb0a619fa040a53d6bc6,historical ancestor,3,#14
+13,https://github.com/vitrixLab/trade/pull/13,MERGED,feat/vercel-pythonanywhere-routing,26584b8f99b06ea07cf04535ef7745831e71b897,a73ef59f579781be4224eb0a619fa040a53d6bc6,historical ancestor,1,#14
+6,https://github.com/vitrixLab/trade/pull/6,MERGED,fix/vercel-vps-deployment,6fa81bfc08dde4cdcf7bac02bb4e9a7decd24f71,0459e85f2c4c056cdf8f16d8841436679a6b0634,historical ancestor,2,
+107,https://github.com/vitrixLab/trade/pull/107,MERGED,qa/fe-localhost-eye-test-v2,8fe46d1522b349018aa9f905d0304c55e782ce20,6308ab21a3982bd859aa91b75ea820c349a5f285,historical ancestor,82,

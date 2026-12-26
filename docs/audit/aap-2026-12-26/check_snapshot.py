@@ -3,6 +3,7 @@
 import csv
 import hashlib
 import json
+import re
 from collections import Counter
 from operator import itemgetter
 from pathlib import Path
@@ -12,6 +13,9 @@ ROOT = Path(__file__).resolve().parent
 REVISION = "6308ab21a3982bd859aa91b75ea820c349a5f285"
 COUNTS = {"records": 126, "tasks": 1038, "sources": 1053, "relations": 487,
           "threads": 8, "branches": 86}
+# GitHub isCrossRepository at capture. records.csv lacks the head repository,
+# so a fork's branch name alone must never create a local development link.
+FORK_PRS = {"5", "16", "26", "27", "65", "118", "119"}
 
 
 def require(condition, message):
@@ -30,6 +34,31 @@ def load(name, *keys):
     require(len(index) == len(rows) == COUNTS[name],
             f"{name}: duplicate identifier or unexpected row count")
     return index
+
+
+def check_branch_links(branches, records):
+    for field, kind, reverse in (
+        ("linked_issues", "issue", "development_branches"),
+        ("pr_heads", "PR", "head"),
+    ):
+        expected = {(name, number) for number, record in records.items()
+                    if record["kind"] == kind and number not in FORK_PRS
+                    for name in record[reverse].split()}
+        seen = set()
+        for name, row in branches.items():
+            prefix = f"{name} {field}: "
+            for tag in row[field].split():
+                require(re.fullmatch(r"#[1-9][0-9]*", tag), prefix + f"malformed {tag}")
+                number = tag[1:]
+                require((name, number) not in seen, prefix + f"duplicate {tag}")
+                require(number in records, prefix + f"unknown record {tag}")
+                require(records[number]["kind"] == kind, prefix + f"wrong kind {tag}")
+                require(number not in FORK_PRS, prefix + f"fork {tag}")
+                # A branch can advance after merge. Compare names, not tip SHAs.
+                require((name, number) in expected, prefix + f"wrong branch {tag}")
+                seen.add((name, number))
+        for name, number in sorted(expected - seen):
+            raise ValueError(f"{name} {field}: missing reference #{number}")
 
 
 def main():
@@ -53,6 +82,7 @@ def main():
     require(branches["qa/fe-localhost-eye-test-v2"]["tip"] == REVISION, "QA tip mismatch")
     require(Counter(r["kind"] for r in records.values()) == {"issue": 38, "PR": 88},
             "Artifact counts disagree")
+    check_branch_links(branches, records)
     for url, source in sources.items():
         record = records[source["artifact"]]
         require(url.split("#")[0] == record["url"], f"Mislinked source {url}")

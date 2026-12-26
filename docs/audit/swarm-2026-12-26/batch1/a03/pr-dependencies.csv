@@ -1,0 +1,38 @@
+﻿pr,url,source_owner,target_branch,target_is_open_pr_head,target_issue_branch,matched_development_issue,closing_issues,head_in_qa,also_contained_in,next_action
+24,https://github.com/vitrixLab/trade/pull/24,vitrixLab,qa/fe-localhost-eye-test,#88,,,#55 #108,False,#31,Verify scope
+28,https://github.com/vitrixLab/trade/pull/28,vitrixLab,main,,,,,False,#109,Confirm owning issue or document exception
+30,https://github.com/vitrixLab/trade/pull/30,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+31,https://github.com/vitrixLab/trade/pull/31,vitrixLab,fix/research-contracts-and-auth-matrix,#24,,,#111,False,,Verify scope
+35,https://github.com/vitrixLab/trade/pull/35,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+36,https://github.com/vitrixLab/trade/pull/36,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+37,https://github.com/vitrixLab/trade/pull/37,vitrixLab,main,,,,,False,#39,Confirm owning issue or document exception
+38,https://github.com/vitrixLab/trade/pull/38,vitrixLab,fix/baseline-order-costs,#36,,,,False,,Confirm owning issue or document exception
+39,https://github.com/vitrixLab/trade/pull/39,vitrixLab,research/experiment-manifest,#37,,,,False,,Confirm owning issue or document exception
+40,https://github.com/vitrixLab/trade/pull/40,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+41,https://github.com/vitrixLab/trade/pull/41,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+45,https://github.com/vitrixLab/trade/pull/45,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+46,https://github.com/vitrixLab/trade/pull/46,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+47,https://github.com/vitrixLab/trade/pull/47,vitrixLab,main,,,,,False,#49,Confirm owning issue or document exception
+48,https://github.com/vitrixLab/trade/pull/48,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+49,https://github.com/vitrixLab/trade/pull/49,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+50,https://github.com/vitrixLab/trade/pull/50,vitrixLab,main,,,,#53,False,,Verify scope
+52,https://github.com/vitrixLab/trade/pull/52,vitrixLab,feat/week2-worker-runs,#50,,,,False,,Confirm owning issue or document exception
+56,https://github.com/vitrixLab/trade/pull/56,vitrixLab,feat/108-pythonanywhere-console-git-sync,,#108,,#55 #108,False,,Verify scope
+59,https://github.com/vitrixLab/trade/pull/59,vitrixLab,feat/week2-worker-runs,#50,,,,False,,Confirm owning issue or document exception
+62,https://github.com/vitrixLab/trade/pull/62,vitrixLab,agent1/51-p0-workflow,#59,,,,False,,Confirm owning issue or document exception
+65,https://github.com/vitrixLab/trade/pull/65,Hopkins-Talent-Group,main,,,,,False,#24 #28 #31 #109,Confirm owning issue or document exception
+66,https://github.com/vitrixLab/trade/pull/66,vitrixLab,main,,,,,False,,Confirm owning issue or document exception
+67,https://github.com/vitrixLab/trade/pull/67,vitrixLab,feat/week2-worker-runs,#50,,,,False,,Confirm owning issue or document exception
+70,https://github.com/vitrixLab/trade/pull/70,vitrixLab,feat/google-callback-login,#30,,,,False,,Confirm owning issue or document exception
+72,https://github.com/vitrixLab/trade/pull/72,vitrixLab,main,,,,,True,,Confirm owning issue or document exception
+73,https://github.com/vitrixLab/trade/pull/73,vitrixLab,main,,,,,True,,Confirm owning issue or document exception
+75,https://github.com/vitrixLab/trade/pull/75,vitrixLab,main,,,,,True,,Confirm owning issue or document exception
+76,https://github.com/vitrixLab/trade/pull/76,vitrixLab,main,,,,#74,True,,Verify scope
+84,https://github.com/vitrixLab/trade/pull/84,vitrixLab,dev,,#86,#80,#74,True,,Verify scope
+85,https://github.com/vitrixLab/trade/pull/85,vitrixLab,dev,,#86,#77,#54 #77,False,,Verify scope
+87,https://github.com/vitrixLab/trade/pull/87,vitrixLab,dev,,#86,,#86,False,,Verify scope
+88,https://github.com/vitrixLab/trade/pull/88,vitrixLab,dev,,#86,,#54 #89 #92,True,,Verify scope
+109,https://github.com/vitrixLab/trade/pull/109,vitrixLab,dev,,#86,,#29,False,,Verify scope
+118,https://github.com/vitrixLab/trade/pull/118,lexusvp,qa/fe-localhost-eye-test,#88,,,,True,,Confirm owning issue or document exception
+133,https://github.com/vitrixLab/trade/pull/133,vitrixLab,qa/fe-localhost-eye-test-v2,,,#132,,False,,Verify scope
+136,https://github.com/vitrixLab/trade/pull/136,vitrixLab,qa/fe-localhost-eye-test-v2,,,#135,,False,,Verify scope

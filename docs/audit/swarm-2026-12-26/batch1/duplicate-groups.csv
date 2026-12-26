@@ -1,0 +1,58 @@
+﻿group,count,statuses,records,observation_ids,decision
+bf7591664546c15b,2,checked,"132,133","OBS-dcee82cedb31afb0,OBS-cfb226b42b6a83e9",Mirrored checklist
+8a15066b46639b76,2,unchecked,"132,133","OBS-45139f12d9071f88,OBS-1e2b63cc7ec69e44",Mirrored checklist
+6f5fc7d9ec1ac642,2,unchecked,"132,133","OBS-55cd4b0d7707b49b,OBS-4b541f0f69a8b795",Mirrored checklist
+04e70d7494378368,2,unchecked,"132,133","OBS-69d516f0f2e88e0f,OBS-5a662cf5c69cfd64",Mirrored checklist
+970e8f2f46261607,2,unchecked,"132,133","OBS-840ca23f6c82031e,OBS-6ae3581c5b7fd5b5",Mirrored checklist
+386ae9b84b9ec350,2,unchecked,"132,133","OBS-cf8eb006dc90992b,OBS-e34dbbb794d3e6c7",Mirrored checklist
+7fdadc5472088358,2,unchecked,"132,133","OBS-0e68937530212e19,OBS-9c283e6db554cda4",Mirrored checklist
+2fe17cd28474ff11,2,unchecked,"132,133","OBS-3fff10580aa633a3,OBS-eab8972becf07b95",Mirrored checklist
+fa0b0928e949ea26,2,unchecked,"132,133","OBS-02cbc42d2b4b767a,OBS-76653c72f9372784",Mirrored checklist
+83598d19b5a18f6e,2,checked,"60,80","OBS-d57fd6667cf1f23f,OBS-20702129ca93b5b6",Compare release and acceptance criteria
+a4dc7158a292eee7,3,unchecked,"60,80,82","OBS-1d0c2afddab30292,OBS-426914557e4d2996,OBS-9d4d4b9c4d34f5e9",Compare release and acceptance criteria
+ae29bd5678733a23,3,unchecked,"60,80,82","OBS-a3f83a939192dd9b,OBS-2f23ca12228b31c9,OBS-ad75af66f40ebf94",Compare release and acceptance criteria
+08dc084096cdc812,10,checked,"53,73,74,75,76,79,81,83","OBS-af261bef78f8862f,OBS-f71f2cf3a675cdc2,OBS-ad8fa34fe5b5a0ae,OBS-f69d497a9aa3ec23,OBS-43f0a797b87e3c3a,OBS-3fde88b11aa99334,OBS-29336e18546339f7,OBS-db86ea78f3702784,OBS-f8612f588a211978,OBS-203435b94716d6f6",Compare release and acceptance criteria
+f96d55bfc588a839,8,unchecked,"53,73,74,75,76,79","OBS-a6724f3e69ad7095,OBS-083b6ba0d9fc2fb0,OBS-41d35c316fd90f50,OBS-c6f39795004f392a,OBS-62b2a937d35e1921,OBS-f9e889fd1a6fb551,OBS-8e7820f39a95d04c,OBS-49aa54a4a6a9fc5b",Compare release and acceptance criteria
+2e0231ef3d82f5ac,10,unchecked,"53,73,74,75,76,79,81,83","OBS-3b8a8ac07a1dc629,OBS-be25e676f99f59ec,OBS-bbdcc6e6282b20bc,OBS-779e946a29639a3a,OBS-ac254c747878a0d7,OBS-7444c35dd1c8fb28,OBS-8a8a6bf2f76817fa,OBS-00fa13d388d4e6e7,OBS-b8d245148c9a78b4,OBS-f531d39ce94db8da",Compare release and acceptance criteria
+ecd5e420bdd01b3d,2,checked,"64,77","OBS-4fe68ff580ca4188,OBS-540d2616596f2162",Compare release and acceptance criteria
+ed2de2264d7a28c9,4,"checked,unchecked","64,77,78,85","OBS-657f137fe96f7e1e,OBS-9f9d87026f87f8b1,OBS-6e50bffa733cbc19,OBS-33e0cc27bd911e4e",Review conflicting scope
+6bcd744cd5d5e6bd,4,unchecked,"64,77,78,85","OBS-a281c296595f00a7,OBS-0ac19e504a2ce275,OBS-6806c9cb4760d242,OBS-ab4e2e94f48cd12a",Compare release and acceptance criteria
+0d301c42755dc59c,3,checked,"24,46,57","OBS-ce57d9293a5d60bc,OBS-8e2742326080e7bb,OBS-5a15ee18ac3b5ba8",Compare release and acceptance criteria
+d76a9b5f259f066a,3,unchecked,"24,46,57","OBS-ca71b69849dd8675,OBS-27820845afe37d76,OBS-82eff35b65924277",Compare release and acceptance criteria
+5789c82a2466fb4a,3,unchecked,"24,46,57","OBS-da9e7275db0fec85,OBS-7b0c467604ad5adf,OBS-5e78bb411f59b475",Compare release and acceptance criteria
+a97d57a4a5d7f540,6,checked,"25,30,31,55,56,65","OBS-2d594354d10e322a,OBS-398ed2d89fd992e6,OBS-83139ab63054a104,OBS-0683d46c01075be7,OBS-e660fed2fc622317,OBS-9a3d3e3871654a4f",Compare release and acceptance criteria
+4f9b2e9dab89af5c,5,unchecked,"25,30,31,55,56","OBS-fd60c4d037c1f5d4,OBS-33de45d6caec6b17,OBS-44122d4e6219f814,OBS-6d4eaeca035d1cec,OBS-1aa935993842b6d1",Compare release and acceptance criteria
+0179e5490dd68997,6,unchecked,"25,30,31,55,56,65","OBS-710ea5a7c0cb4fce,OBS-3de09183b3c405b4,OBS-ffe07938b826a4dd,OBS-a3c75054f7e5d0b5,OBS-313fbe4627d6e041,OBS-1bfde375882c230e",Compare release and acceptance criteria
+7fded74d80beef9f,3,checked,"33,48,54","OBS-6a382f462b4f78a3,OBS-fb6d9189e5bd0dab,OBS-6b10ec26f63c93b7",Compare release and acceptance criteria
+93a95d314d22b2ab,3,unchecked,"33,48,54","OBS-7231d2407c1487d3,OBS-53e70a36bc70e63d,OBS-0cf2383ab94101c6",Compare release and acceptance criteria
+49aae64dd428ab98,3,unchecked,"33,48,54","OBS-fbee6c124aa96c8c,OBS-c950906a5ab67256,OBS-acc31ecd50acc41b",Compare release and acceptance criteria
+70b57e4a3df3380c,2,checked,51,"OBS-81d0791e0c8b314f,OBS-8a5ab39c4c163c9c",Compare release and acceptance criteria
+0bf076cc04da0cf3,2,unchecked,51,"OBS-7d1f3bb664bbf7ba,OBS-6cf9cf171e2dd405",Compare release and acceptance criteria
+b7660ea5d6349508,2,checked,51,"OBS-397c2e181fcaac04,OBS-fb7d115dc74c6d8a",Compare release and acceptance criteria
+cd35d98bcacc0f2c,2,unchecked,51,"OBS-876d42e131fe2b83,OBS-244e8f8d9e3e9eb6",Compare release and acceptance criteria
+1ce171c73ef97401,2,checked,51,"OBS-0d1e0af7490a5a40,OBS-e6b5bfd79a94a819",Compare release and acceptance criteria
+13c47d84699739d0,2,unchecked,51,"OBS-c58f3ef0f34ae2e9,OBS-78b49db11aa903b7",Compare release and acceptance criteria
+b935b17823bb1f92,6,checked,"36,38,44,45,52,61","OBS-67a996ec4ba57270,OBS-e1b5a4ce57cc6acf,OBS-dcf3964e62a64963,OBS-fd4f17854017fcf2,OBS-e0946f9ed14c51ee,OBS-5707764274747eae",Compare release and acceptance criteria
+72b1eef42c1e7eb8,6,unchecked,"36,38,44,45,52,61","OBS-d215331a12e3a3c8,OBS-2e81e6412ca92c83,OBS-9a53e5e941b19863,OBS-54b0c8b3c5bbc52a,OBS-4ecb746314c8aff9,OBS-a6f7f6dabaabd683",Compare release and acceptance criteria
+fb6af785aedc1524,6,unchecked,"36,38,44,45,52,61","OBS-1bfdaebffe625bab,OBS-a7ffd23f87d425f0,OBS-d96f38b8cfdd2747,OBS-c6c9088d7eb8cce9,OBS-220ebc93052f8825,OBS-dfb2bf89f6ec6653",Compare release and acceptance criteria
+b0707b37ce615534,2,checked,"28,29","OBS-5aea1d6b9a94a9c4,OBS-33e299f2623f33e4",Compare release and acceptance criteria
+ac7dbc85c36def6a,2,unchecked,"28,29","OBS-1846f427331874eb,OBS-e34ede8000053884",Compare release and acceptance criteria
+c9718cd36682a4a2,2,unchecked,"28,29","OBS-1d33a414ba1dd31e,OBS-6a22cae4a6c47dd8",Compare release and acceptance criteria
+c58da2992c82211e,2,checked,"1,49","OBS-fae9f8f4bcecf238,OBS-b5e6ce46015fc8eb",Compare release and acceptance criteria
+7a7d8e7523682639,2,unchecked,"1,49","OBS-a16c5d4dfc8a1208,OBS-0124fe7abc40c62c",Compare release and acceptance criteria
+eda18e5dd8842a17,2,unchecked,"1,49","OBS-7c8701efca905249,OBS-e30b043ab1496329",Compare release and acceptance criteria
+7759a99566a5df7f,2,checked,"81,83","OBS-d8de3efa6e022af7,OBS-c1367a73fe86c855",Compare release and acceptance criteria
+9b4a2ae38ba94729,2,checked,"81,83","OBS-8254a5300ae88bea,OBS-9543a16eb558af9e",Compare release and acceptance criteria
+23633f17e9a52ff4,3,checked,"81,82,83","OBS-ee6b66dbdb3b0355,OBS-a94d8762d176179a,OBS-f07cfe997d5fce8b",Compare release and acceptance criteria
+181e42e0f0f77477,3,checked,"58,59,62","OBS-0cb3e7a04f9c3c97,OBS-a5174670fab42ef5,OBS-f7d474e3006d56f8",Compare release and acceptance criteria
+a94a0203d64ea72a,3,unchecked,"58,59,62","OBS-4363da0fc27a0234,OBS-01c5bceea3d58c81,OBS-14ab1bc41482e064",Compare release and acceptance criteria
+e05d05160b52f376,3,unchecked,"58,59,62","OBS-f84c8eefe03c5c79,OBS-be21c8b1c525f189,OBS-f76156be4a78a912",Compare release and acceptance criteria
+c4b2f546d05facab,2,checked,"47,50","OBS-90a6abc705144e11,OBS-8c7f55d733cf92ad",Compare release and acceptance criteria
+3c7727c11fc77c1a,2,unchecked,"47,50","OBS-d683b27c939d53ee,OBS-e3fa943b31ef78d3",Compare release and acceptance criteria
+0660a797b024b45c,2,unchecked,"47,50","OBS-71dc5d7cfedbc528,OBS-0fb09f76cf969397",Compare release and acceptance criteria
+0f66ca2cedc410c3,4,checked,"37,39,40,41","OBS-09b768243968bb88,OBS-bcb86470a60653f4,OBS-71a275674e241db2,OBS-a958d538935d22d5",Compare release and acceptance criteria
+7e65f81c3806dd13,4,unchecked,"37,39,40,41","OBS-71f14f477f2887fe,OBS-a7c6c9087872c9d0,OBS-0558d9f3dadbea00,OBS-f3a19d1f419d42d5",Compare release and acceptance criteria
+811b9a12c6b82318,4,unchecked,"37,39,40,41","OBS-fc07b56d73ca4f88,OBS-c03bac329be3de19,OBS-231d1a25496ded21,OBS-449cd49549a6614d",Compare release and acceptance criteria
+f18692215f37d23b,3,checked,42,"OBS-6c5d1b9000d5fd15,OBS-095fdc1708a46537,OBS-b86898b48b215a8a",Compare release and acceptance criteria
+65a38cdeb6e991b8,2,checked,42,"OBS-7de6755c85819f0b,OBS-2f73a9e44d31a6b0",Compare release and acceptance criteria
+23814a60b8d4eb42,3,checked,103,"OBS-aa96b3af187a0cc7,OBS-ba352840ae905ae9,OBS-34237007c9a4fa14",Compare release and acceptance criteria

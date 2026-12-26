@@ -2,6 +2,8 @@
 
 [Six-batch agent audit plan](../swarm-audit-plan.md) · Proposed assignments, evidence requirements and handoff criteria for #135.
 
+[Batch 1 reconciliation](../swarm-2026-12-26/batch1/README.md) records the refreshed scope and the branch validation findings separately from this snapshot.
+
 **Track progress in [#135](https://github.com/vitrixLab/trade/issues/135), under [#51](https://github.com/vitrixLab/trade/issues/51).** Start with [records.csv](records.csv), filter by `triage` and follow the source URL. Keep QA recovery in [#132](https://github.com/vitrixLab/trade/issues/132) and [#133](https://github.com/vitrixLab/trade/pull/133). Keep product decisions with their original issues.
 
 The six registers capture the repository before #135 and its development branch and PR existed. Include these new records in the next pass. The AAP record identifies the rollout plan at L1. The earlier records [QA-V2-CONSOLIDATION-20261225](https://github.com/vitrixLab/trade/blob/13f0770f914a0db1a6db69b64926c94216518a1e/docs/audit/qa-v2-consolidation-plan.md) and [QA-V2-PR-INVENTORY-20261225](https://github.com/vitrixLab/trade/blob/13f0770f914a0db1a6db69b64926c94216518a1e/docs/audit/qa-v2-adoption-2026-12-25.md) cover the previous QA snapshot.
@@ -29,6 +31,8 @@ The 1,038 checkbox occurrences contain 912 distinct normalized texts. A repeated
 ## Verify the capture (TR-01)
 
 From the repository root, run `python docs/audit/aap-2026-12-26/check_snapshot.py` with Python 3.10 or newer. The offline check compares the six registers and the plan with their SHA-256 manifest, then checks for missing links between registers and reconciles the published totals. A successful check covers internal consistency only. It cannot establish live GitHub state, human sign-off or the correctness of a feature.
+
+Run `python -I -B docs/audit/aap-2026-12-26/test_check_snapshot.py -v` for the branch regression tests. The checker compares 11 issue links and 81 PR links with their recorded branch names, including branches with multiple historical heads. It excludes seven fork PRs (#5, #16, #26, #27, #65, #118 and #119) using the GitHub `isCrossRepository` field verified on 26 December. The recorded branch names alone cannot identify the originating repository. Refresh fork metadata for each future capture.
 
 ## First review pass
 

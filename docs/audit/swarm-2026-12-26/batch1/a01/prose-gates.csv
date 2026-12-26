@@ -1,0 +1,15 @@
+﻿issue,source_url,body_line,subject,proposed_follow_up,status
+42,https://github.com/vitrixLab/trade/issues/42,5,Historical ownership references,Use administrative closure comment and #51 lines 34 and onward for current routing. Preserve earlier acceptance claims.,Unverified
+43,https://github.com/vitrixLab/trade/issues/43,5,100 ns boundary defect,Identify corrective SHA and independent integrity retest. No completion inferred from administrative closure.,Unverified
+43,https://github.com/vitrixLab/trade/issues/43,58,Performance qualification,Obtain five-run stability evidence. Earlier budget passes alone are insufficient.,Unverified
+51,https://github.com/vitrixLab/trade/issues/51,411,Replay integrity,Compare same-SHA probes with the independent reviewer record before accepting timing.,Unverified
+51,https://github.com/vitrixLab/trade/issues/51,423,Benchmark stability,Request matching protocol and redacted results for the failed 10/20 dispersion gate.,Unverified
+51,https://github.com/vitrixLab/trade/issues/51,427,Candidate commissioning,Require explicit performance-candidate decision before comparing results.,Unverified
+63,https://github.com/vitrixLab/trade/issues/63,98,Unlinked evidence,Mark unresolved links Missing / Unverified and request owner confirmation in #51.,Unverified
+94,https://github.com/vitrixLab/trade/issues/94,9,Finance reading implementation,Trace pilot #95 to release rights separately.,Unverified
+104,https://github.com/vitrixLab/trade/issues/104,5,Business decision,Obtain the documented product decision on publisher referrals and editorial independence.,Unverified
+129,https://github.com/vitrixLab/trade/issues/129,6,Paper-only boundaries,"Verify pair-specific checks, role isolation and inactive bot behavior on the approved revision.",Unverified
+129,https://github.com/vitrixLab/trade/issues/129,9,Closed beta,Request dated closed-beta test evidence on the proposed deployment revision.,Unverified
+129,https://github.com/vitrixLab/trade/issues/129,9,Deployment,Request deployment evidence and rollback owner independently of local tests.,Unverified
+129,https://github.com/vitrixLab/trade/issues/129,11,Human review,Obtain an independent recorded review for the paper flow before sign-off.,Unverified
+135,https://github.com/vitrixLab/trade/issues/135,62,Closure gate,Require a disposition on every source and evidence or an explicit pending record for each completion claim.,Unverified
