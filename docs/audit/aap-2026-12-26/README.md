@@ -1,5 +1,7 @@
 # Trade progress and traceability | 26 December 2026
 
+[Six-batch agent audit plan](../swarm-audit-plan.md) · Proposed assignments, evidence requirements and handoff criteria for #135.
+
 **Track progress in [#135](https://github.com/vitrixLab/trade/issues/135), under [#51](https://github.com/vitrixLab/trade/issues/51).** Start with [records.csv](records.csv), filter by `triage` and follow the source URL. Keep QA recovery in [#132](https://github.com/vitrixLab/trade/issues/132) and [#133](https://github.com/vitrixLab/trade/pull/133). Keep product decisions with their original issues.
 
 The six registers capture the repository before #135 and its development branch and PR existed. Include these new records in the next pass. The AAP record identifies the rollout plan at L1. The earlier records [QA-V2-CONSOLIDATION-20261225](https://github.com/vitrixLab/trade/blob/13f0770f914a0db1a6db69b64926c94216518a1e/docs/audit/qa-v2-consolidation-plan.md) and [QA-V2-PR-INVENTORY-20261225](https://github.com/vitrixLab/trade/blob/13f0770f914a0db1a6db69b64926c94216518a1e/docs/audit/qa-v2-adoption-2026-12-25.md) cover the previous QA snapshot.
