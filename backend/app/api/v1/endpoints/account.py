@@ -62,7 +62,14 @@ def from_frontend(request: Request):
         raise HTTPException(403, "Open this page from the configured frontend.")
 
 
+def demo_available(request: Request) -> bool:
+    # Only the isolated QA launcher sets this deadline.
+    return getattr(request.app.state, "qa_demo_until", 0) > time.time()
+
+
 def test_admin_available(request: Request) -> bool:
+    if demo_available(request):
+        return True
     return bool(settings.ENVIRONMENT == "development" and settings.LOCAL_TEST_ADMIN_PASSWORD
                 and settings.LOCAL_TEST_ADMIN_PASSWORD.get_secret_value()
                 and urlsplit(settings.AUTH_FRONTEND_ORIGIN).hostname in LOOPBACK_HOSTS
@@ -73,7 +80,7 @@ def test_admin_available(request: Request) -> bool:
 @router.get("/methods")
 def login_methods(request: Request):
     return {"google": bool(settings.GOOGLE_CLIENT_ID), "test_admin": test_admin_available(request),
-            "beta": bool(settings.BETA_INVITE_SHA256)}
+            "beta": bool(settings.BETA_INVITE_SHA256), **({"demo": True} if demo_available(request) else {})}
 
 
 def set_cookie(response: Response, name: str, value: str, seconds: int):

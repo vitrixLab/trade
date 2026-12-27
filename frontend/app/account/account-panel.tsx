@@ -20,7 +20,7 @@ const shortcuts = [
 
 type Workspace = { workspace_id: string; name: string; role: string };
 type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
-type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; beta: boolean }
+type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; demo: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
 export function AccountPanel({ page, next }: { page: "login" | "account"; next: string }) {
@@ -46,7 +46,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           if (!methods.ok && methods.status !== 404) throw new Error();
           const options = methods.ok ? await methods.json() : { google: true };
           if (!controller.signal.aborted) setView({ kind: "guest", google: options.google === true,
-            testAdmin: options.test_admin === true, beta: options.beta === true });
+            demo: options.demo === true, testAdmin: options.test_admin === true, beta: options.beta === true });
           return;
         }
         if (!response.ok) throw new Error();
@@ -148,8 +148,9 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           <button className="primary-action" disabled={busy}>Open test workspace</button>
         </form>}
       </section>}
-      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-label="Local test account">
-        <h2>Local test account</h2>
+      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
+        <h2 id="test-account-heading">{view.demo ? "Shared demo workspace" : "Local test account"}</h2>
+        {view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
         <label htmlFor="test-username">Username</label>
         <input id="test-username" name="username" autoComplete="username" disabled={busy} required />
         <label htmlFor="test-password">Password</label>
