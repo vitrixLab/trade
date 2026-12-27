@@ -1,6 +1,8 @@
 # PR #136 handoff | Repository traceability
 
-**26 December 2026 · Draft · Next action: reproduce TR-01, then prepare the TR-02 ownership report.**
+**27 December 2026 UTC · Audit completed · Decisions pending**
+
+Start with the [six-batch results](audit/swarm-2026-12-26/README.md). All 18 assignments reported. The [checked-claim register](audit/swarm-2026-12-26/batch6/a17/checked.csv) covers 378 entries. Review the [regressions](audit/swarm-2026-12-26/batch6/a16/README.md) and [scope exceptions](audit/swarm-2026-12-26/scope-exceptions.csv) before changing any status. The original handoff below records the 26 December starting point.
 
 [Issue #135](https://github.com/vitrixLab/trade/issues/135) owns the reconciliation checklist. [PR #136](https://github.com/vitrixLab/trade/pull/136) publishes the baseline, offline checker and audit plan. Only TR-01 is checked. Keep #135 open through TR-07.
 
@@ -50,7 +52,7 @@ Use the stable TR identifiers on #135. Record any blocked item with a dependency
 
 ## Agent execution boundaries
 
-All six batches are **planned**. The [18 assignments](audit/swarm-audit-plan.md#batch-assignments) describe roles. No swarm was launched by this handoff. When execution is authorized, run batches in order with up to three concurrent assignments per batch.
+The [18 assignments](audit/swarm-audit-plan.md#batch-assignments) describe roles. The later authorized run followed the six batches in order with up to three assignments at a time. See the [independent checks](audit/swarm-2026-12-26/batch6/README.md) for the resulting evidence and open decisions.
 
 | Batch | Roles | Handoff to coordinator |
 |---|---|---|

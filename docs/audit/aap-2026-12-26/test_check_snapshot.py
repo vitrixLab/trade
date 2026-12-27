@@ -24,19 +24,22 @@ class BranchChecks(unittest.TestCase):
             shutil.copyfile(path, self.root / path.name)
 
     def edit(self, field, value, branch="77-portfolio-monte-carlo-simulation", rehash=True):
-        with (SOURCE / "branches.csv").open(encoding="utf-8-sig", newline="") as stream:
+        self.edit_row("branches.csv", "branch", branch, field, value, rehash)
+
+    def edit_row(self, name, key, identifier, field, value, rehash=True):
+        with (SOURCE / name).open(encoding="utf-8-sig", newline="") as stream:
             rows = list(csv.DictReader(stream))
-        target = next(row for row in rows if row["branch"] == branch)
+        target = next(row for row in rows if row[key] == identifier)
         self.assertNotEqual(target[field], value)
         target[field] = value
-        path = self.root / "branches.csv"
+        path = self.root / name
         with path.open("w", encoding="utf-8-sig", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=rows[0].keys(), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
         if rehash:
             manifest = (SOURCE / "SHA256SUMS").read_text(encoding="ascii")
-            old = hashlib.sha256((SOURCE / "branches.csv").read_bytes()).hexdigest()
+            old = hashlib.sha256((SOURCE / name).read_bytes()).hexdigest()
             new = hashlib.sha256(path.read_bytes()).hexdigest()
             (self.root / "SHA256SUMS").write_bytes(manifest.replace(old, new).encode("ascii"))
 
@@ -79,6 +82,17 @@ class BranchChecks(unittest.TestCase):
     def test_fork_named_main_is_not_a_local_pr_head(self):
         self.edit("pr_heads", "#65", branch="main")
         self.check("main pr_heads: fork")
+
+    def test_record_side_branch_cardinality(self):
+        branch = "77-portfolio-monte-carlo-simulation"
+        for number, field in (("77", "development_branches"), ("85", "head")):
+            with self.subTest(number=number):
+                self.edit_row("records.csv", "number", number, field, f"{branch} {branch}")
+                self.check(f"#{number} {field}: duplicate branch")
+        for head in ("", f"{branch} main"):
+            with self.subTest(head=head):
+                self.edit_row("records.csv", "number", "85", "head", head)
+                self.check("#85 head: expected one branch")
 
 
 if __name__ == "__main__":

@@ -41,9 +41,16 @@ def check_branch_links(branches, records):
         ("linked_issues", "issue", "development_branches"),
         ("pr_heads", "PR", "head"),
     ):
-        expected = {(name, number) for number, record in records.items()
-                    if record["kind"] == kind and number not in FORK_PRS
-                    for name in record[reverse].split()}
+        expected = set()
+        for number, record in records.items():
+            if record["kind"] != kind or number in FORK_PRS:
+                continue
+            names = record[reverse].split()
+            require(len(set(names)) == len(names),
+                    f"#{number} {reverse}: duplicate branch")
+            if kind == "PR":
+                require(len(names) == 1, f"#{number} head: expected one branch")
+            expected.update((name, number) for name in names)
         seen = set()
         for name, row in branches.items():
             prefix = f"{name} {field}: "

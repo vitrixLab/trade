@@ -2,6 +2,8 @@
 
 **Draft · Planning only · 26 December 2026**
 
+**Execution update · 27 December 2026 UTC.** The [six-batch working report](swarm-2026-12-26/README.md) records the subsequent run. This document preserves the starting plan and the original counts.
+
 Coordinate under [#51](https://github.com/vitrixLab/trade/issues/51) → [#135](https://github.com/vitrixLab/trade/issues/135) and publish audit evidence in [PR #136](https://github.com/vitrixLab/trade/pull/136). Route verified QA recovery gaps to [#132](https://github.com/vitrixLab/trade/issues/132) and [PR #133](https://github.com/vitrixLab/trade/pull/133).
 
 The proposed audit is read-only on GitHub. Publishing this plan starts no agents, creates no batch issues and changes no checklist status. Keep the [dated registers](aap-2026-12-26/README.md) intact. Record new observations in a separate working register.
