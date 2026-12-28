@@ -549,7 +549,7 @@ def list_plans(
                 edition_id=row.edition_id,
                 workspace_id=row.workspace_id,
                 created_by=row.created_by,
-                created_at=row.created_at,
+                created_at=_utc(row.created_at),
                 source=row.source,
                 observed_at=_utc(row.observed_at),
                 measures=json.loads(row.measures) if row.measures else [],
@@ -574,7 +574,7 @@ def list_plans(
                 # Status is derived from the decision; the stored column can be
                 # stale in databases written by older schemas.
                 status="decided" if decision else "submitted",
-                submitted_at=r.submitted_at,
+                submitted_at=_utc(r.submitted_at),
                 summary=r.summary,
                 submitted_by=r.submitted_by,
                 evidence_edition_ids=[edition.edition_id for edition in editions],
@@ -633,7 +633,7 @@ def submit_plan(
                     plan_id=existing.plan_id,
                     workspace_id=existing.workspace_id,
                     status=existing.status,
-                    submitted_at=existing.submitted_at,
+                    submitted_at=_utc(existing.submitted_at),
                     summary=existing.summary,
                     submitted_by=existing.submitted_by,
                     evidence_edition_ids=[row.edition_id for row in edition_rows],
@@ -730,7 +730,7 @@ def get_plan(
                     edition_id=row.edition_id,
                     workspace_id=row.workspace_id,
                     created_by=row.created_by,
-                    created_at=row.created_at,
+                    created_at=_utc(row.created_at),
                     source=row.source,
                     observed_at=_utc(row.observed_at),
                     measures=json.loads(row.measures) if row.measures else [],
@@ -749,7 +749,7 @@ def get_plan(
         plan_id=plan.plan_id,
         workspace_id=plan.workspace_id,
         submitted_by=plan.submitted_by,
-        submitted_at=plan.submitted_at,
+        submitted_at=_utc(plan.submitted_at),
         status="decided" if decision is not None else "submitted",
         evidence_edition_ids=edition_ids,
         evidence_editions=editions,
@@ -835,7 +835,7 @@ def decide_plan(
             plan_id=existing.plan_id,
             outcome=existing.outcome,
             reason=existing.reason,
-            decided_at=existing.decided_at,
+            decided_at=_utc(existing.decided_at),
             reviewer_id=existing.reviewer_id,
         )
     if existing is not None:
