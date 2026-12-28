@@ -9,6 +9,17 @@ const missing = [{ type: 'cookie', key: '__Host-trade_qa_demo' }];
 const general = { source: '/api/v1/:path*', missing, destination: primary + '/api/v1/:path*' };
 const config = configure('test');
 
+test('public demo only on the opted-in QA v2 custom domain', () => {
+  const host = 'trade.thekeithhopkins.com';
+  const env = { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2',
+    QA_DEMO_ENABLED: '1' };
+  assert.deepEqual(demoPreview(host, env), { origin: 'https://' + host, marker: 'public-sample-v2' });
+  assert.equal(demoPreview('trade-dev.thekeithhopkins.com', env), undefined);
+  for (const override of [{ QA_DEMO_ENABLED: undefined }, { VERCEL_ENV: 'preview' }, { VERCEL_GIT_COMMIT_REF: 'main' }]) {
+    assert.equal(demoPreview(host, { ...env, ...override }), undefined);
+  }
+});
+
 test('the opt-in sample has no deadline and stays on its QA preview host', () => {
   const host = 'qa-fixture.vercel.app';
   const env = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2',

@@ -17,7 +17,7 @@ const config = {
     const { origin } = backendOrigin();
     const aiOrigin = aiBackendOrigin();
     const beforeFiles = [];
-    // Keep the preview-only sample session out of both external APIs.
+    // Keep the sample session out of both external APIs.
     const missing = [{ type: "cookie", key: demoCookie }];
     if (aiOrigin !== origin) {
       beforeFiles.push({
