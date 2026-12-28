@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import {test,expect} from "@playwright/test";
 
 test("chart skeleton follows the request and clears on failure",async ({page})=>{
@@ -32,6 +33,7 @@ test("embedded chart releases its placeholder on frame load",async ({page})=>{
 
 test("fast charts reveal once and respect reduced motion",async ({page})=>{
   test.skip(process.env.FINANCE_RESEARCH_PILOT!=="1","Local pilot only");
+  await financeLogin(page);
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/finance-research-plus/global-markets?view=dxy");
   await page.getByRole("button",{name:"Sensitivity"}).click();
@@ -51,6 +53,7 @@ test("fast charts reveal once and respect reduced motion",async ({page})=>{
 
 test("GDP labels and tables stay outside the chart reveal",async ({page})=>{
   test.skip(process.env.FINANCE_RESEARCH_PILOT!=="1","Local pilot only");
+  await financeLogin(page);
   await page.emulateMedia({reducedMotion:"no-preference"});
   await page.goto("/finance-research-plus/global-markets");
   await expect(page.locator("main summary strong").first()).toBeVisible();

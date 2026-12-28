@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import {test,expect} from "@playwright/test";
 import {asOf,bp,difference,type Observation} from "../app/finance-research-plus/model";
 
@@ -168,3 +169,5 @@ test("article badges match the publisher credits at phone width",async ({page})=
   expect(await credits.allTextContents()).toEqual(names.slice(1));
   await expect(credits.filter({hasText:"Federal Reserve"})).toHaveAttribute("href","https://www.federalreserve.gov/disclaimer.htm");
 });
+
+test.beforeEach(async ({page}) => { if (process.env.FINANCE_RESEARCH_PILOT === "1") await financeLogin(page); });

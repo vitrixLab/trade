@@ -1,9 +1,11 @@
+import { financeLogin } from "./finance-login";
 import { expect, test } from "@playwright/test";
 
 for (const width of [360,1280]) for (const skip of [true,false]) for (const blog of [true,false]) {
   const path = blog ? "/blog?page=2" : "/finance-research-plus/articles?topic=Cuts&page=2";
   test(path+" Back and Forward at "+width+" skip="+skip,async ({page})=>{
     test.skip(!blog && process.env.FINANCE_RESEARCH_PILOT!=="1","Pilot disabled");
+    if (!blog) await financeLogin(page);
     await page.setViewportSize({width,height:800});
     await page.goto(path);
     const title = await page.title();
@@ -111,6 +113,7 @@ test("task shortcuts bypass filters and retain the current URL",async ({page})=>
   await expect(page.getByRole("searchbox",{name:"Search pairs"})).toBeFocused();
   await expect(page).toHaveURL("/market/collection?q=BTC");
   if (process.env.FINANCE_RESEARCH_PILOT==="1") {
+    await financeLogin(page);
     await page.goto("/finance-research-plus/articles?topic=Cuts");
     await page.getByText("Skip to results",{exact:true}).press("Enter");
     await page.keyboard.press("Tab");

@@ -37,6 +37,11 @@ test("QA sessions open sample pages without real workspaces or paid API access",
   expect(await dashboard.text()).toContain("Verify the portfolio snapshot");
   const research = await request.get(base + "/research", { headers: session });
   expect(await research.text()).toContain("Pilot access required.");
+  for (const [path, heading] of [["", "Macroeconomics Research"], ["/articles", "Financial Articles"], ["/global-markets", "Global Markets"]]) {
+    const response = await request.get(base + "/finance-research-plus" + path, { headers: session, maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(heading);
+  }
   const approvals = await request.get(base + "/approvals", { headers: session, maxRedirects: 0 });
   expect(await approvals.text()).toContain("Check the cost of a 100-share order");
   expect((await request.get(base + "/api/paper-trades", { headers: session })).status()).toBe(401);

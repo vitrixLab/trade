@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import {test,expect} from "@playwright/test";
 
 test("external source opens a separate tab without replacing the current page",async ({page,context})=>{
@@ -20,6 +21,7 @@ test("external source opens a separate tab without replacing the current page",a
 });
 
 test("external links are isolated and internal navigation stays in the same tab",async ({page})=>{
+  if (process.env.FINANCE_RESEARCH_PILOT === "1") await financeLogin(page);
   const root="/finance-research-plus";
   const paths=["/","/research","/terms","/privacy","/blog","/blog/reading-gold",
     "/market/collection","/evidence/usgold","/evidence/xauusd"];

@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import {test,expect} from "@playwright/test";
 
 const path="/finance-research-plus/global-markets";
@@ -85,3 +86,5 @@ test("market activity follows pending requests and respects reduced motion",asyn
   await expect(page.getByText(/^Fetching/)).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Refresh"})).toBeEnabled();
 });
+
+test.beforeEach(async ({page}) => { if (process.env.FINANCE_RESEARCH_PILOT === "1") await financeLogin(page); });
