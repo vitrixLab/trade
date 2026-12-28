@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { createServer, request as forward } from "node:http";
 import { expect, test } from "@playwright/test";
 
 // Only the local process receives the simulated Vercel host and origin.
@@ -52,37 +54,54 @@ test("QA sessions open sample pages without real workspaces or paid API access",
 
 test("the QA form keeps both fields in the browser and signs out across tabs", async ({ page, context }) => {
   const writes: [string, string | null][] = [];
-  // Model the protected HTTPS hostname without contacting Vercel or an account API.
-  await context.route("**/*", async route => {
-    const req = route.request();
-    const target = new URL(req.url());
-    if (target.origin !== headers.origin) return route.abort();
-    if (req.method() !== "GET") writes.push([req.method() + " " + target.pathname, req.postData()]);
-    if (target.pathname === "/api/v1/auth/methods") return route.fulfill({ status: 503, json: {} });
-    const response = await route.fetch({ url: base + target.pathname + target.search, maxRedirects: 0,
-      headers: { ...await req.allHeaders(), host: headers.host } });
-    return route.fulfill({ response });
+  // Keep the browser on loopback through every redirect, including the second tab's reload.
+  const server = createServer((req, res) => {
+    if (req.url === "/api/v1/auth/methods") return res.writeHead(503).end();
+    const upstream = forward({
+      hostname: "127.0.0.1", port: 13004, path: req.url, method: req.method,
+      headers: { ...req.headers, host: headers.host, ...(req.headers.origin === origin ? { origin: headers.origin } : {}) },
+    }, reply => {
+      res.writeHead(reply.statusCode ?? 500, reply.headers);
+      reply.pipe(res);
+    });
+    upstream.on("error", () => res.writeHead(502).end());
+    req.pipe(upstream);
   });
-  await page.setViewportSize({ width: 360, height: 820 });
-  await page.goto(headers.origin + "/login?next=%2Fdashboard");
-  const form = page.getByRole("form", { name: "QA test account" });
-  await expect(form).toBeVisible();
-  expect(await form.evaluate(f => Array.from(new FormData(f as HTMLFormElement).keys()))).toEqual([]);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await form.getByLabel("Username").fill("admin");
-  await form.getByLabel("Password").fill("incorrect");
-  await form.getByRole("button").click();
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("Incorrect username or password.");
-  expect(writes).toEqual([]);
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button").click();
-  await expect(page).toHaveURL(headers.origin + "/dashboard");
-  await expect(page.getByRole("heading", { name: "Verify the portfolio snapshot" })).toBeVisible();
-  const account = await context.newPage();
-  await account.goto(headers.origin + "/account");
-  await expect(account.getByText("QA workspace")).toBeVisible();
-  await account.getByRole("button", { name: "Sign out" }).click();
-  await expect(account).toHaveURL(headers.origin + "/login");
-  await expect(page).toHaveURL(headers.origin + "/login?next=%2Fdashboard");
-  expect(writes).toEqual([["POST /api/qa-demo", null], ["DELETE /api/qa-demo", null]]);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Expected an isolated TCP port");
+  const origin = "http://127.0.0.1:" + address.port;
+  context.on("request", req => {
+    if (req.method() !== "GET") writes.push([req.method() + " " + new URL(req.url()).pathname, req.postData()]);
+  });
+  try {
+    await page.setViewportSize({ width: 360, height: 820 });
+    await page.goto(origin + "/login?next=%2Fdashboard");
+    const form = page.getByRole("form", { name: "QA test account" });
+    await expect(form).toBeVisible();
+    expect(await form.evaluate(f => Array.from(new FormData(f as HTMLFormElement).keys()))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await form.getByLabel("Username").fill("admin");
+    await form.getByLabel("Password").fill("incorrect");
+    await form.getByRole("button").click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("Incorrect username or password.");
+    expect(writes).toEqual([]);
+    await form.getByLabel("Password").fill("admin");
+    await form.getByRole("button").click();
+    await expect(page).toHaveURL(origin + "/dashboard");
+    await expect(page.getByRole("heading", { name: "Verify the portfolio snapshot" })).toBeVisible();
+    const account = await context.newPage();
+    await account.goto(origin + "/account");
+    await expect(account.getByText("QA workspace")).toBeVisible();
+    await account.getByRole("button", { name: "Sign out" }).click();
+    await expect(account).toHaveURL(origin + "/login");
+    await expect(page).toHaveURL(origin + "/login?next=%2Fdashboard");
+    await expect(account.getByRole("form", { name: "QA test account" })).toBeVisible();
+    await expect(form).toBeVisible();
+    expect(writes).toEqual([["POST /api/qa-demo", null], ["DELETE /api/qa-demo", null]]);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
 });

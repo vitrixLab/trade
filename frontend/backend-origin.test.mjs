@@ -15,6 +15,7 @@ test('the QA display window is bound to one branch, preview host and explicit UT
     VERCEL_BRANCH_URL: host, QA_DEMO_UNTIL: '2030-01-01T00:00:00Z' };
   const end = Date.parse(env.QA_DEMO_UNTIL);
   assert.equal(demoPreview(host, env, end - 1).until, end);
+  assert.equal(demoPreview(host, env, end - 1).validFor, 1001);
   assert.equal(demoPreview(host, env, end), undefined);
   assert.equal(demoPreview(host, env, end + 1), undefined);
   assert.equal(demoPreview('another.vercel.app', env, end - 1), undefined);

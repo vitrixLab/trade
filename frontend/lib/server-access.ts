@@ -14,7 +14,7 @@ export const readAccess = cache(async (): Promise<SiteAccess> => {
   if (!session && jar.has(demoCookie)) {
     const preview = demoPreview((await headers()).get("host"));
     if (preview && jar.get(demoCookie)?.value === preview.marker) {
-      return { role: "demo", validFor: Math.max(1000, preview.until - Date.now() + 1000) };
+      return { role: "demo", validFor: preview.validFor };
     }
   }
   if (!session || !/^[A-Za-z0-9_-]{43}$/.test(session)) return { role: "public" };

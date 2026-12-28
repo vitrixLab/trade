@@ -15,8 +15,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (access.unavailable) throw new Error("Could not verify your session.");
   if (access.role !== "public") redirect(access.needsSetup ? withDestination("/account", next) : next);
   const preview = demoPreview((await headers()).get("host"));
-  const validFor = preview ? Math.max(1000, preview.until - Date.now() + 1000) : undefined;
-  return <><SiteHeader current="/login" access={{ ...access, validFor }} /><main id="main" className="feed-layout account-page">
+  return <><SiteHeader current="/login" access={{ ...access, validFor: preview?.validFor }} /><main id="main" className="feed-layout account-page">
     <AccountPanel page="login" next={next} qaDemo={!!preview} />
     <RelatedRail topic="portfolio"/>
   </main></>;

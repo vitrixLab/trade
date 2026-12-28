@@ -10,5 +10,5 @@ export function demoPreview(host, env = process.env, now = Date.now()) {
   const until = Date.parse(QA_DEMO_UNTIL);
   if (!Number.isFinite(until) || until <= now ||
       new Date(until).toISOString() !== QA_DEMO_UNTIL.replace("Z", ".000Z")) return;
-  return { origin: "https://" + host, until, marker: "sample-" + until };
+  return { origin: "https://" + host, until, marker: "sample-" + until, validFor: until - now + 1000 };
 }
