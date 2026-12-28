@@ -48,11 +48,14 @@ test("keyboard can bypass the embedded chart and reach the attribution",async ({
   await page.route("https://www.tradingview-widget.com/**",route=>route.fulfill({contentType:"text/html",body:"<button>Chart control</button>"}));
   await page.goto("/evidence?pair=EURUSD");
   const skip=page.getByRole("link",{name:"Skip interactive chart"});
+  // The skip link renders before the embedded chart joins the tab order.
+  const control=page.frameLocator("iframe").getByRole("button",{name:"Chart control"});
+  await expect(control).toBeVisible();
   await skip.focus();
   await page.keyboard.press("Tab");
-  await expect(page.frameLocator("iframe").getByRole("button")).toBeFocused();
+  await expect(control).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.frameLocator("iframe").getByRole("button")).not.toBeFocused();
+  await expect(control).not.toBeFocused();
   const after=page.getByText("Chart provided by TradingView.",{exact:true});
   await expect(after).toBeVisible();
   await skip.press("Enter");
