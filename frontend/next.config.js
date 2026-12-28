@@ -8,16 +8,25 @@ const config = {
   },
   async rewrites() {
     const { backendOrigin, aiBackendOrigin } = await import("./lib/backend-origin.mjs");
+    const { demoCookie, demoPreview } = await import("./lib/qa-demo.mjs");
+    if (process.env.QA_DEMO_UNTIL && process.env.VERCEL_ENV === "preview") {
+      const sample = demoPreview(process.env.VERCEL_BRANCH_URL);
+      console.info(sample ? "QA sample view enabled for " + sample.origin + " until " + new Date(sample.until).toISOString()
+        : "QA sample view inactive for this build.");
+    }
     const { origin } = backendOrigin();
     const aiOrigin = aiBackendOrigin();
     const beforeFiles = [];
+    // Keep the preview-only sample session out of both external APIs.
+    const missing = [{ type: "cookie", key: demoCookie }];
     if (aiOrigin !== origin) {
       beforeFiles.push({
         source: "/api/v1/ai/:path*",
+        missing,
         destination: aiOrigin + "/api/v1/ai/:path*",
       });
     }
-    beforeFiles.push({ source: "/api/v1/:path*", destination: origin + "/api/v1/:path*" });
+    beforeFiles.push({ source: "/api/v1/:path*", missing, destination: origin + "/api/v1/:path*" });
     return { beforeFiles, afterFiles: [], fallback: [] };
   },
 };

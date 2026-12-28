@@ -1,6 +1,6 @@
 import {chartPairs} from "./chart-data";
 
-export type AccessRole = "public" | "user";
+export type AccessRole = "public" | "user" | "demo";
 
 export const siteLinks = [
   { path: "/", label: "Overview", access: "public" },
@@ -19,12 +19,15 @@ export function canOpen(access: { role: AccessRole; needsSetup?: boolean }, path
   if (!link) return false;
   if (path.startsWith("/finance-research-plus") && process.env.FINANCE_RESEARCH_PILOT !== "1") return false;
   if (link.access === "public") return true;
+  // Only these routes have an isolated sample view. New user pages stay closed.
+  if (access.role === "demo") return ["/account", "/dashboard", "/approvals"].includes(path);
   return access.role === "user" && (!access.needsSetup || link.path === "/account");
 }
 
 const queuePath = /^\/workspaces\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/reviews(?:\?status=(?:pending|decided))?$/;
 
 export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; workspaceIds?: string[] }) {
+  if (access.role === "demo") return { href: "/workspace", label: "Sample reviews" };
   if (access.role !== "user") return null;
   if (access.needsSetup) return { href: "/account", label: "Finish setup" };
   const ids = access.workspaceIds ?? [];

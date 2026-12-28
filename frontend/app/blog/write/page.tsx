@@ -20,6 +20,7 @@ export default async function Write() {
       <div className="feed-stream">
         <section>
           {access.unavailable ? <p>Account verification is unavailable. Try again later.</p> :
+            access.role === "demo" ? <p>Publishing is unavailable in the sample workspace.</p> :
             access.role !== "user" ? <Link className="inline-block py-3 underline" href={withDestination("/login", "/blog/write")}>Sign in to check your membership</Link> :
             access.needsSetup ? <Link className="inline-block py-3 underline" href={withDestination("/account", "/blog/write")}>Finish setting up your profile</Link> : <Editor/>}
         </section>

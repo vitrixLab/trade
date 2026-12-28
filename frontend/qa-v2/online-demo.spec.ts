@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+
+// Only the local process receives the simulated Vercel host and origin.
+const base = "http://127.0.0.1:13004";
+const url = base + "/api/qa-demo";
+const headers = { host: "qa-fixture.vercel.app", origin: "https://qa-fixture.vercel.app" };
+
+test("QA sample mode requires the configured preview, rejects credentials and stays separate from accounts", async ({ request }) => {
+  expect((await request.post("/api/qa-demo", { headers })).status()).toBe(404);
+  expect((await request.post(url)).status()).toBe(404);
+  expect((await request.post(url, { headers: { ...headers, origin: "https://outside.invalid" } })).status()).toBe(403);
+  expect((await request.post(url, { headers, data: { password: "unexpected" } })).status()).toBe(400);
+  expect((await request.post(url, { headers: { ...headers, cookie: "trade_web_session=fixture" } })).status()).toBe(409);
+  expect((await request.get(url, { headers })).status()).toBe(401);
+});
+
+test("QA sessions open sample pages without real workspaces or paid API access", async ({ request }) => {
+  const login = await request.post(url, { headers });
+  expect(login.status()).toBe(200);
+  expect(login.headers()["cache-control"]).toContain("no-store");
+  const set = login.headers()["set-cookie"];
+  expect(set).toMatch(/^__Host-trade_qa_demo=/);
+  expect(set).toMatch(/; Secure/i);
+  expect(set).toMatch(/; HttpOnly/i);
+  expect(set).toMatch(/; SameSite=Lax/i);
+  expect(set).not.toMatch(/Domain=|trade_web_session/);
+  const session = { ...headers, cookie: set.split(";")[0] };
+  const profile = await request.get(url, { headers: session });
+  expect(await profile.json()).toMatchObject({ display_name: "Demo tester", workspaces: [] });
+  const forged = { ...headers, cookie: session.cookie + "x" };
+  expect((await request.get(url, { headers: forged })).status()).toBe(401);
+  expect((await request.get(base + "/dashboard", { headers: forged, maxRedirects: 0 })).status()).toBe(307);
+  const dashboard = await request.get(base + "/dashboard", { headers: session, maxRedirects: 0 });
+  expect(dashboard.status()).toBe(200);
+  expect(await dashboard.text()).toContain("Verify the portfolio snapshot");
+  const research = await request.get(base + "/research", { headers: session });
+  expect(await research.text()).toContain("Pilot access required.");
+  const approvals = await request.get(base + "/approvals", { headers: session, maxRedirects: 0 });
+  expect(await approvals.text()).toContain("Check the cost of a 100-share order");
+  expect((await request.get(base + "/api/paper-trades", { headers: session })).status()).toBe(401);
+  const editor = await request.get(base + "/blog/write", { headers: session });
+  expect(await editor.text()).toContain("Publishing is unavailable");
+  expect((await request.get(base + "/api/v1/auth/session", { headers: session })).status()).toBe(404);
+  const reviews = await request.get(base + "/workspaces/00000000-0000-0000-0000-000000000001/reviews",
+    { headers: session, maxRedirects: 0 });
+  expect(reviews.headers().location).toBe("/workspace");
+  expect((await request.delete(url, { headers: { ...session, origin: "https://outside.invalid" } })).status()).toBe(403);
+  const logout = await request.delete(url, { headers: session });
+  expect(logout.status()).toBe(204);
+  expect(logout.headers()["set-cookie"]).toMatch(/Max-Age=0/i);
+});
+
+test("the QA form keeps both fields in the browser and signs out across tabs", async ({ page, context }) => {
+  const writes: [string, string | null][] = [];
+  // Model the protected HTTPS hostname without contacting Vercel or an account API.
+  await context.route("**/*", async route => {
+    const req = route.request();
+    const target = new URL(req.url());
+    if (target.origin !== headers.origin) return route.abort();
+    if (req.method() !== "GET") writes.push([req.method() + " " + target.pathname, req.postData()]);
+    if (target.pathname === "/api/v1/auth/methods") return route.fulfill({ status: 503, json: {} });
+    const response = await route.fetch({ url: base + target.pathname + target.search, maxRedirects: 0,
+      headers: { ...await req.allHeaders(), host: headers.host } });
+    return route.fulfill({ response });
+  });
+  await page.setViewportSize({ width: 360, height: 820 });
+  await page.goto(headers.origin + "/login?next=%2Fdashboard");
+  const form = page.getByRole("form", { name: "QA test account" });
+  await expect(form).toBeVisible();
+  expect(await form.evaluate(f => Array.from(new FormData(f as HTMLFormElement).keys()))).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await form.getByLabel("Username").fill("admin");
+  await form.getByLabel("Password").fill("incorrect");
+  await form.getByRole("button").click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Incorrect username or password.");
+  expect(writes).toEqual([]);
+  await form.getByLabel("Password").fill("admin");
+  await form.getByRole("button").click();
+  await expect(page).toHaveURL(headers.origin + "/dashboard");
+  await expect(page.getByRole("heading", { name: "Verify the portfolio snapshot" })).toBeVisible();
+  const account = await context.newPage();
+  await account.goto(headers.origin + "/account");
+  await expect(account.getByText("QA workspace")).toBeVisible();
+  await account.getByRole("button", { name: "Sign out" }).click();
+  await expect(account).toHaveURL(headers.origin + "/login");
+  await expect(page).toHaveURL(headers.origin + "/login?next=%2Fdashboard");
+  expect(writes).toEqual([["POST /api/qa-demo", null], ["DELETE /api/qa-demo", null]]);
+});
