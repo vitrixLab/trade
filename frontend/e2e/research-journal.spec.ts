@@ -173,6 +173,31 @@ test("gold never joins a new provider's quote to another provider's stored ticks
   await expect(chart).not.toContainText("$999");
 });
 
+test("a future gold cache entry cannot block fresh quotes", async ({ page }) => {
+  const now = Date.now();
+  let price = 105;
+  await page.route("**/api/pair-analysis?*", route => {
+    const symbol = new URL(route.request().url()).searchParams.get("symbol");
+    return route.fulfill({ json: { symbol, source: "Fixture", price,
+      observedAt: new Date(price === 105 ? now - 10000 : now).toISOString() } });
+  });
+  await page.goto("/research");
+  await expect(page.getByRole("region", { name: "BTC/USD market chart" })
+    .getByText("$105", { exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    sessionStorage.setItem("trade:gold-spot:1h", JSON.stringify({
+      source: "Fixture", points: [{ time: Date.now() + 86400000, price: 999 }],
+    }));
+  });
+  await page.getByLabel("Trading pair").selectOption("XAUUSD");
+  const chart = page.getByRole("region", { name: "XAU/USD market chart" });
+  await expect(chart.getByText("$105", { exact: true })).toBeVisible();
+  price = 109;
+  await chart.getByRole("button", { name: "Check XAU/USD quote" }).click();
+  await expect(chart.getByText("$109", { exact: true })).toBeVisible();
+  await expect(chart).toHaveAttribute("data-direction", "up");
+});
+
 test("journal charts share updated quotes without changing saved performance", async ({ page }) => {
   let count = 0;
   const now = Date.now();

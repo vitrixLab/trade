@@ -17,8 +17,10 @@ function readGoldFeed(source: string): Feed | undefined {
     const cached = JSON.parse(sessionStorage.getItem(goldCacheKey) ?? "null");
     if (cached?.source !== source || !Array.isArray(cached.points)) return;
     const points: Point[] = cached.points;
+    // Match the quote API's clock tolerance so a bad cached time cannot block fresh observations.
+    const latestAllowed = Date.now() + 5 * 60_000;
     if (!points.every((point, index) => Number.isSafeInteger(point?.time) &&
-      Number.isFinite(new Date(point.time).getTime()) && Number.isFinite(point.price) &&
+      point.time > 0 && point.time <= latestAllowed && Number.isFinite(point.price) &&
       point.price > 0 && (!index || point.time > points[index - 1].time))) return;
     return { source, points };
   } catch { /* Storage may be unavailable or contain invalid JSON. */ }
