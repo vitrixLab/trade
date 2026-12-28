@@ -52,7 +52,7 @@ export function minuteChange(row: Series) {
   const current = Number(row.observation?.value);
   const change = 100 * (current - previous) / previous;
   if (!(previous > 0 && current > 0) || !Number.isFinite(change) ||
-      !["saved", "unchanged"].includes(row.lastAttempt?.status ?? "")) return null;
+      !["saved", "unchanged", "cached"].includes(row.lastAttempt?.status ?? "")) return null;
   return change;
 }
 

@@ -34,7 +34,7 @@ export function Quote({row}: {row:Series}) {
   const delta = minuteChange(row) === null ? null : Number(observation?.value) - Number(row.minuteBaseline);
   return (
     <div className={styles.quote}>
-      <div className="text-sm">{observation ? "Last saved value" : "No saved value"}</div>
+      <div className="text-sm">{row.lastAttempt?.status === "cached" ? "Last closed minute" : observation ? "Last saved value" : "No saved value"}</div>
       <div className={styles.price}>
         <p>{observation ? usd.format(Number(observation.value)) : "Unavailable"}</p>
         {delta !== null && <div className={styles.pnl}>

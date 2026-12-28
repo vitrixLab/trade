@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { marketBackendOrigin } from "./backend-origin.mjs";
 import { publicSnapshot } from "./collection";
+import { completeCollection } from "./collection-supplement";
+import { isUsdCollection } from "./usd-collection";
 
 export async function readCollection() {
   const {origin, configured} = marketBackendOrigin();
@@ -11,7 +13,9 @@ export async function readCollection() {
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error("Collection unavailable");
-    return publicSnapshot(await res.json());
+    const snapshot = publicSnapshot(await res.json());
+    if (!isUsdCollection(snapshot)) throw new Error("Invalid USD collection");
+    return completeCollection(snapshot);
   }
   const directory = process.env.MARKET_DATA_DIR || path.resolve(process.cwd(), "../data/market");
   try {
