@@ -1,5 +1,35 @@
 # Temporary QA v2 sign-in
 
+## Online eye test
+
+The protected Vercel branch preview offers a sample view on `/login`.
+First enter the preview through Vercel Authentication. In **QA test account**,
+enter `admin` in both fields. The browser checks the public example locally.
+It sends an empty request to `/api/qa-demo` to select the sample view.
+The display cookie cannot authenticate to the backend.
+
+- Keep Vercel Authentication enabled. Set only `QA_DEMO_UNTIL` for the
+  `qa/fe-localhost-eye-test-v2` branch in the Preview environment. Use a
+  future UTC timestamp in `YYYY-MM-DDTHH:mm:ssZ` format and deploy the branch.
+- Open the stable branch hostname shown in the Vercel build log. Production,
+  other branches, custom domains and individual deployment hostnames stay off.
+- Verify the sample portfolio, transaction estimate and review demo. Sign
+  out on the account page and check a second tab. A new request at or after
+  the deadline must return 404 from `/api/qa-demo`, including with an old cookie.
+- To end the window early, remove the branch deadline and redeploy. Keep
+  protection on for older deployments. The original deadline still applies
+  to their settings.
+
+This flow has a separate demo role. It creates no account, workspace membership,
+publishing entitlement or paid AI access. Google and closed beta keep their
+normal account flows. Never enter real credentials into the QA form.
+
+Trace `QA-V2-ONLINE-DEMO` · [QA v2 preflight #139](https://github.com/vitrixLab/trade/pull/139).
+Tests live in [the preview suite](../frontend/qa-v2/online-demo.spec.ts)
+and [the configuration suite](../frontend/backend-origin.test.mjs).
+
+## Disposable QA API for shared workspace tests
+
 Use a separate QA service with no production secrets, data mounts or .env file.
 Restrict the frontend and API to demo participants via a private network or
 access gateway. Anyone who knows admin/admin can share this workspace.

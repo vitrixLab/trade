@@ -23,8 +23,11 @@ type Account = { email: string; display_name: string | null; workspaces: Workspa
 type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; demo: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
-export function AccountPanel({ page, next }: { page: "login" | "account"; next: string }) {
-  const [view, setView] = useState<View>({ kind: "loading" });
+export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "account"; next: string; qaDemo?: boolean }) {
+  const demoLogin = page === "login" && qaDemo;
+  const [view, setView] = useState<View>(demoLogin
+    ? { kind: "guest", google: false, testAdmin: true, demo: true, beta: false }
+    : { kind: "loading" });
   const [settingUp, setSettingUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,9 +38,11 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch("/api/v1/auth/session", { cache: "no-store", signal: controller.signal });
+        // The server already checked the guest on the protected QA login page.
+        const response = demoLogin ? null : await fetch(qaDemo ? "/api/qa-demo" : "/api/v1/auth/session",
+          { cache: "no-store", signal: controller.signal });
         if (controller.signal.aborted) return;
-        if (response.status === 401) {
+        if (!response || response.status === 401) {
           if (page === "account") {
             window.location.replace(withDestination("/login", next));
             return;
@@ -47,7 +52,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           if (!methods.ok && methods.status !== 404) throw new Error();
           const options = methods.ok ? await methods.json() : { google: true };
           if (!controller.signal.aborted) setView({ kind: "guest", google: options.google === true,
-            demo: options.demo === true, testAdmin: options.test_admin === true, beta: options.beta === true });
+            demo: demoLogin || options.demo === true, testAdmin: demoLogin || options.test_admin === true, beta: options.beta === true });
           return;
         }
         if (!response.ok) throw new Error();
@@ -56,12 +61,12 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         if (page === "login") window.location.replace(account.display_name === null ? withDestination("/account", next) : next);
         else setView({ kind: "member", account });
       } catch {
-        if (!controller.signal.aborted) setView({ kind: "unavailable" });
+        if (!controller.signal.aborted && !demoLogin) setView({ kind: "unavailable" });
       }
     }
     void load();
     return () => controller.abort();
-  }, [page, next]);
+  }, [page, next, qaDemo, demoLogin]);
 
   const submit = useCallback(async (path: string, payload?: object) => {
     if (submitting.current) return;
@@ -69,8 +74,9 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/v1/auth/" + path, {
-        method: "POST", cache: "no-store",
+      const sample = qaDemo && (path === "sample" || path === "logout");
+      const response = await fetch(sample ? "/api/qa-demo" : "/api/v1/auth/" + path, {
+        method: sample && path === "logout" ? "DELETE" : "POST", cache: "no-store",
         headers: payload ? { "Content-Type": "application/json" } : {},
         body: payload ? JSON.stringify(payload) : undefined,
       });
@@ -91,13 +97,24 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       setError(cause instanceof Error ? cause.message : "Connection interrupted. Please try again.");
       if (path === "google") setAttempt(n => n + 1);
     } finally { submitting.current = false; setBusy(false); }
-  }, [page, next]);
+  }, [page, next, qaDemo]);
   const signIn = useCallback((credential: string) => submit("google", { credential }), [submit]);
 
   function signInTestAdmin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void submit("test-admin", { username: data.get("username"), password: data.get("password") });
+    const fields = event.currentTarget.elements;
+    const username = (fields.namedItem("test-username") as HTMLInputElement).value;
+    const password = (fields.namedItem("test-password") as HTMLInputElement).value;
+    if (demoLogin) {
+      // The public demo pair rehearses the form. Only a display preference leaves this tab.
+      if (username !== "admin" || password !== "admin") {
+        setError("Incorrect username or password.");
+        return;
+      }
+      void submit("sample");
+      return;
+    }
+    void submit("test-admin", { username, password });
   }
 
   function complete(event: FormEvent<HTMLFormElement>) {
@@ -149,13 +166,14 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           <button className="primary-action" disabled={busy}>Open test workspace</button>
         </form>}
       </section>}
-      {view.testAdmin && <form className="account-card account-form" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
-        <h2 id="test-account-heading">{view.demo ? "Shared demo workspace" : "Local test account"}</h2>
-        {view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
+      {view.testAdmin && <form className="account-card account-form" method="post" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
+        <h2 id="test-account-heading">{qaDemo ? "QA test account" : view.demo ? "Shared demo workspace" : "Local test account"}</h2>
+        {qaDemo ? <p>Sample data only. These entries stay in this browser.</p> :
+          view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
         <label htmlFor="test-username">Username</label>
-        <input id="test-username" name="username" autoComplete="username" disabled={busy} required />
+        <input id="test-username" name={qaDemo ? undefined : "username"} autoComplete={qaDemo ? "off" : "username"} disabled={busy} required />
         <label htmlFor="test-password">Password</label>
-        <input id="test-password" name="password" type="password" autoComplete="current-password" disabled={busy} required />
+        <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
         <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
@@ -193,7 +211,11 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
               href={"/workspaces/" + encodeURIComponent(w.workspace_id) + "/reviews"}
               aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>
           </div>)}
-          {account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
+          {qaDemo ? <div className={styles.membership}>
+            <span><LockKeyhole size={20} aria-hidden="true" /></span>
+            <div><strong>QA workspace</strong><small>Sample data · Temporary session</small></div>
+            <Link href="/workspace">Review plans <ArrowRight size={16} aria-hidden/></Link>
+          </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
       </section>}
       <p>Bookmarks, reactions and sample review markers stay in this browser after sign-out.</p>
       {busy && <p role="status">Updating your account…</p>}

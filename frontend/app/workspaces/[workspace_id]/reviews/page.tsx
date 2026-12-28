@@ -138,6 +138,7 @@ export default async function ReviewsPage({
   const { status = "pending" } = await searchParams;
   if (status !== "pending" && status !== "decided") notFound();
   const access = await readAccess();
+  if (access.role === "demo") redirect("/workspace");
   if (access.unavailable) throw new Error("Could not verify your session.");
   if (access.role !== "user" || access.needsSetup) {
     const next = "/workspaces/" + workspace_id + "/reviews?status=" + status;

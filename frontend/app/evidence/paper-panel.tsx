@@ -17,8 +17,8 @@ export async function PaperPanel({symbol,children}:{symbol:string;children:React
           {["Buy","Bid","Bot"].map(label=><button key={label} disabled>{label}</button>)}
         </div>
         <p>Requires a workspace and independent approval.</p>
-        <Link className={s.cta} href={access.role==="user"?"/account":withDestination("/login",next)}>
-          {access.role==="user"?"Open account":"Sign in to review"}
+        <Link className={s.cta} href={access.role==="public"?withDestination("/login",next):"/account"}>
+          {access.role==="public"?"Sign in to review":"Open account"}
         </Link>
       </>}
       <footer><Link href="/terms#paper-trading">Paper rules</Link><Link href="/terms#market-data">Data credits</Link></footer>
