@@ -111,6 +111,68 @@ test("loading reserves the chart and a failed refresh preserves the last quote",
   await expect(chart.getByText(/Update failed/)).toHaveCount(0);
 });
 
+test("a late gold quote cannot replace tab history or reverse the next move", async ({ page }) => {
+  const now = Date.now();
+  let tick = { price: 105, time: now - 20000 };
+  await page.route("**/api/pair-analysis?*", route => {
+    const symbol = new URL(route.request().url()).searchParams.get("symbol");
+    return route.fulfill({ json: { symbol, source: "Fixture", price: tick.price,
+      observedAt: new Date(tick.time).toISOString() } });
+  });
+  await page.goto("/research");
+  const picker = page.getByLabel("Trading pair");
+  const chart = page.getByRole("region", { name: "XAU/USD market chart" });
+  const refresh = chart.getByRole("button", { name: "Check XAU/USD quote" });
+  await expect(page.getByRole("region", { name: "BTC/USD market chart" })
+    .getByText("$105", { exact: true })).toBeVisible();
+  await picker.selectOption("XAUUSD");
+  await expect(chart.getByText("$105", { exact: true })).toBeVisible();
+  tick = { price: 95, time: now - 10000 };
+  await refresh.click();
+  await expect(chart).toHaveAttribute("data-direction", "down");
+
+  tick = { price: 999, time: now - 30000 };
+  const late = page.waitForResponse("**/api/pair-analysis?*symbol=XAUUSD");
+  await refresh.click();
+  await late;
+  await expect(refresh).toBeEnabled();
+  await expect(chart.getByText("$95", { exact: true })).toBeVisible();
+  await picker.selectOption("BTCUSD");
+  await expect(chart).toHaveCount(0);
+  await picker.selectOption("XAUUSD");
+  await expect(chart.getByText("$95", { exact: true })).toBeVisible();
+  await expect(chart.getByRole("slider")).toHaveAttribute("aria-valuemax", "1");
+
+  tick = { price: 109, time: now };
+  await refresh.click();
+  await expect(chart).toHaveAttribute("data-direction", "up");
+  await expect(chart.getByText(/Low \$95 .* High \$109/)).toBeVisible();
+  await expect(chart.getByRole("slider")).toHaveAttribute("aria-valuemax", "2");
+});
+
+test("gold never joins a new provider's quote to another provider's stored ticks", async ({ page }) => {
+  const now = Date.now();
+  let quote = { source: "Previous provider", price: 999, observedAt: new Date(now - 10000).toISOString() };
+  await page.route("**/api/pair-analysis?*", route => {
+    const symbol = new URL(route.request().url()).searchParams.get("symbol");
+    return route.fulfill({ json: { symbol, ...quote } });
+  });
+  await page.goto("/research");
+  const picker = page.getByLabel("Trading pair");
+  const chart = page.getByRole("region", { name: "XAU/USD market chart" });
+  await expect(page.getByRole("region", { name: "BTC/USD market chart" })
+    .getByText("$999", { exact: true })).toBeVisible();
+  await picker.selectOption("XAUUSD");
+  await expect(chart.getByText("$999", { exact: true })).toBeVisible();
+  await picker.selectOption("BTCUSD");
+  await expect(chart).toHaveCount(0);
+  quote = { source: "New provider", price: 105, observedAt: new Date(now).toISOString() };
+  await picker.selectOption("XAUUSD");
+  await expect(chart.getByText("$105", { exact: true })).toBeVisible();
+  await expect(chart).toHaveAttribute("data-direction", "flat");
+  await expect(chart).not.toContainText("$999");
+});
+
 test("journal charts share updated quotes without changing saved performance", async ({ page }) => {
   let count = 0;
   const now = Date.now();
