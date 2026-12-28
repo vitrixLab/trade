@@ -25,6 +25,7 @@ type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boole
 
 export function AccountPanel({ page, next }: { page: "login" | "account"; next: string }) {
   const [view, setView] = useState<View>({ kind: "loading" });
+  const [settingUp, setSettingUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -116,7 +117,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         ))}
       </nav> : <>
         <div className="eyebrow">Your account</div>
-        <h1>{account ? "Set up your workspace" : page === "login" ? "Sign in to Trade Analysis" : "Account"}</h1>
+        <h1>{account ? "Your profile" : page === "login" ? "Sign in to Trade Analysis" : "Account"}</h1>
       </>}
     </div>
       <div className={`feed-stream ${styles.profile}`}>
@@ -131,7 +132,7 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
       <p role="alert">The account service is unavailable. Please try again.</p>
       <button className="quiet-link" onClick={() => window.location.reload()}>Retry</button>
     </div>}
-    {view.kind === "guest" && <>
+    {page === "login" && view.kind === "guest" && <>
       {(view.google || view.beta) && <section className={`account-card ${styles.signIn}`} aria-label="Sign-in options">
         {view.google && <section aria-label="Google sign-in">
           <h2>Continue with Google</h2>
@@ -166,15 +167,24 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
         <div>{account.display_name && <h2>Welcome, {account.display_name}</h2>}
           <p>Signed in as <strong>{account.email}</strong></p>
         </div>
-        {account.display_name && signOut}
+        {signOut}
       </header>
-      {account.display_name === null ? <form className="account-card account-form" onSubmit={complete}>
+      {account.display_name === null && !settingUp && <section className="account-card">
+        <h2>Your first workspace</h2>
+        <p>Create a workspace to access your portfolio and transaction plans.</p>
+        <button type="button" className="primary-action" disabled={busy} onClick={() => setSettingUp(true)}>
+          Set up workspace <ArrowRight size={16} aria-hidden />
+        </button>
+      </section>}
+      {account.display_name === null && settingUp && <form className="account-card account-form" onSubmit={complete}>
         <label htmlFor="display-name">Your name</label>
         <input id="display-name" name="display_name" autoComplete="name" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <label htmlFor="workspace-name">Workspace name</label>
         <input id="workspace-name" name="workspace_name" placeholder="e.g. Magnolia Research" maxLength={80} required pattern=".*\S.*" disabled={busy} />
         <button className="primary-action" disabled={busy}>Create workspace <ArrowRight size={16} aria-hidden="true" /></button>
-      </form> : <section id="workspaces" tabIndex={-1} className={styles.memberships}>
+        <button type="button" className="quiet-link" disabled={busy} onClick={() => { setSettingUp(false); setError(""); }}>Cancel</button>
+      </form>}
+      {account.display_name !== null && <section id="workspaces" tabIndex={-1} className={styles.memberships}>
           <h1>Your workspace{account.workspaces.length > 1 ? "s" : ""}</h1>
           {account.workspaces.map(w => <div key={w.workspace_id} className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
@@ -186,7 +196,6 @@ export function AccountPanel({ page, next }: { page: "login" | "account"; next: 
           {account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
       </section>}
       <p>Bookmarks, reactions and sample review markers stay in this browser after sign-out.</p>
-      {account.display_name === null && signOut}
       {busy && <p role="status">Updating your account…</p>}
     </>}
     {error && <p className="account-feedback" role="alert">{error}</p>}
