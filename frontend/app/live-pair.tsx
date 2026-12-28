@@ -10,6 +10,21 @@ import styles from "./live-pair.module.css";
 type Point = { time: number; price: number };
 type Feed = { source: string; points: Point[] };
 const hour = 3600000;
+const goldCacheKey = "trade:gold-spot:1h";
+
+function readGoldFeed(source: string): Feed | undefined {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(goldCacheKey) ?? "null");
+    if (cached?.source !== source || !Array.isArray(cached.points)) return;
+    const points: Point[] = cached.points;
+    // Match the quote API's clock tolerance so a bad cached time cannot block fresh observations.
+    const latestAllowed = Date.now() + 5 * 60_000;
+    if (!points.every((point, index) => Number.isSafeInteger(point?.time) &&
+      point.time > 0 && point.time <= latestAllowed && Number.isFinite(point.price) &&
+      point.price > 0 && (!index || point.time > points[index - 1].time))) return;
+    return { source, points };
+  } catch { /* Storage may be unavailable or contain invalid JSON. */ }
+}
 
 function merge(previous: Feed | undefined, source: string, history: Point[], latest: Point, span: number) {
   const prior = previous?.source === source ? previous.points : [];
@@ -71,12 +86,19 @@ function useSeries(symbol: PaperPair) {
   const [revision, refresh] = useState(0);
   const label = symbol.slice(0, -3) + "/USD";
 
+  // Persist only the series accepted by merge, including its source and newest timestamp.
+  useEffect(() => {
+    if (!gold || !feed) return;
+    try {
+      sessionStorage.setItem(goldCacheKey, JSON.stringify(feed));
+    } catch { /* In-memory ticks still work when storage is disabled. */ }
+  }, [feed, gold]);
+
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     let loading = false;
     let patience: ReturnType<typeof setTimeout>;
-    const cacheKey = "trade:gold-spot:1h";
     async function poll() {
       if (loading || document.hidden || controller.signal.aborted) return;
       clearTimeout(timer);
@@ -91,17 +113,8 @@ function useSeries(symbol: PaperPair) {
         if (data.symbol !== symbol || !Number.isFinite(latest.time) || !Number.isFinite(latest.price) ||
             latest.price <= 0 || !data.source) throw new Error();
         if (controller.signal.aborted) return;
-        let history: Point[] = data.history ?? [];
-        if (gold) {
-          // The spot feed supplies one observation. Preserve this tab's samples across pair switches.
-          try {
-            const saved = JSON.parse(sessionStorage.getItem(cacheKey) ?? "[]");
-            const samples = merge(undefined, data.source, saved, latest, span);
-            history = samples?.points ?? [];
-            sessionStorage.setItem(cacheKey, JSON.stringify(history));
-          } catch { /* In-memory ticks still work when storage is disabled. */ }
-        }
-        setFeed(old => merge(old, data.source, history, latest, span));
+        const saved = gold ? readGoldFeed(data.source) : undefined;
+        setFeed(old => merge(old ?? saved, data.source, data.history ?? [], latest, span));
         setError(false);
       } catch {
         if (!controller.signal.aborted) setError(true);
