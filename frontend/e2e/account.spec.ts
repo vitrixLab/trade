@@ -63,6 +63,9 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
   await expect(page).toHaveURL(/\/login\?next=%2Fdashboard/);
   const google = page.getByRole("button", { name: "Use test Google account" });
   await google.click();
+  await expect(page.getByText("Signed in as", { exact: false })).toBeVisible();
+  await expect(page.locator("form")).toHaveCount(0);
+  await page.getByRole("button", { name: "Set up workspace" }).click();
   await page.getByLabel("Your name").fill("Sam");
   await expect(page.getByRole("navigation", { name: "Quick links" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Portfolio" })).toHaveCount(0);
