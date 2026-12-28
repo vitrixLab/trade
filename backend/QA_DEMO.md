@@ -1,4 +1,4 @@
-# Temporary QA v2 sign-in
+# QA v2 sign-in
 
 ## Online eye test
 
@@ -8,17 +8,15 @@ enter `admin` in both fields. The browser checks the public example locally.
 It sends an empty request to `/api/qa-demo` to select the sample view.
 The display cookie cannot authenticate to the backend.
 
-- Keep Vercel Authentication enabled. Set only `QA_DEMO_UNTIL` for the
-  `qa/fe-localhost-eye-test-v2` branch in the Preview environment. Use a
-  future UTC timestamp in `YYYY-MM-DDTHH:mm:ssZ` format and deploy the branch.
-- Open the stable branch hostname shown in the Vercel build log. Production,
-  other branches, custom domains and individual deployment hostnames stay off.
-- Verify the sample portfolio, transaction estimate and review demo. Sign
-  out on the account page and check a second tab. A new request at or after
-  the deadline must return 404 from `/api/qa-demo`, including with an old cookie.
-- To end the window early, remove the branch deadline and redeploy. Keep
-  protection on for older deployments. The original deadline still applies
-  to their settings.
+- Keep Vercel Authentication enabled. Set `QA_DEMO_ENABLED=1` on the
+  `qa/fe-localhost-eye-test-v2` Preview branch and deploy. The sample
+  has no calendar deadline. The browser cookie is session-only.
+- Use the stable Vercel branch hostname. After a production promotion,
+  confirm that hostname still points to the protected Preview deployment.
+  Production, custom domains and unrelated branches stay disabled.
+- Verify the sample dashboard and cross-tab logout. Re-enter the sample
+  after signing out. To disable it, remove the switch and redeploy.
+  The separate disposable API below still requires an expiry.
 
 This flow has a separate demo role. It creates no account, workspace membership,
 publishing entitlement or paid AI access. Google and closed beta keep their

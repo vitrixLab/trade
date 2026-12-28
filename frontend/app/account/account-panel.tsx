@@ -213,7 +213,7 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
           </div>)}
           {qaDemo ? <div className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
-            <div><strong>QA workspace</strong><small>Sample data · Temporary session</small></div>
+            <div><strong>QA workspace</strong><small>Sample data · Browser session</small></div>
             <Link href="/workspace">Review plans <ArrowRight size={16} aria-hidden/></Link>
           </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
       </section>}

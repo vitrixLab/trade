@@ -25,7 +25,7 @@ export async function POST(request: NextRequest) {
   if (request.cookies.has("trade_web_session")) return error(409, "Sign out of your account first.");
   if (await request.text()) return error(400, "Sample mode does not accept credentials.");
   const response = NextResponse.json(sample, { headers });
-  response.cookies.set(demoCookie, preview.marker, { ...attributes, expires: new Date(preview.until) });
+  response.cookies.set(demoCookie, preview.marker, attributes);
   return response;
 }
 

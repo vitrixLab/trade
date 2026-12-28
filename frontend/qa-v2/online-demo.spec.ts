@@ -25,7 +25,7 @@ test("QA sessions open sample pages without real workspaces or paid API access",
   expect(set).toMatch(/; Secure/i);
   expect(set).toMatch(/; HttpOnly/i);
   expect(set).toMatch(/; SameSite=Lax/i);
-  expect(set).not.toMatch(/Domain=|trade_web_session/);
+  expect(set).not.toMatch(/Domain=|Expires=|Max-Age=|trade_web_session/i);
   const session = { ...headers, cookie: set.split(";")[0] };
   const profile = await request.get(url, { headers: session });
   expect(await profile.json()).toMatchObject({ display_name: "Demo tester", workspaces: [] });

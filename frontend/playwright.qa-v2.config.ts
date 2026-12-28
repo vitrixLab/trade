@@ -15,7 +15,7 @@ export default defineConfig({
     env: {
       VERCEL: "1", VERCEL_ENV: "preview", VERCEL_GIT_COMMIT_REF: "qa/fe-localhost-eye-test-v2",
       VERCEL_BRANCH_URL: "qa-fixture.vercel.app", BACKEND_ORIGIN: "https://127.0.0.1:18529",
-      QA_DEMO_UNTIL: new Date(Date.now() + 30 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+      QA_DEMO_ENABLED: "1",
     },
     url: "http://127.0.0.1:13004/login",
     reuseExistingServer: false,

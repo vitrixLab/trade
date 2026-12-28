@@ -9,9 +9,9 @@ const config = {
   async rewrites() {
     const { backendOrigin, aiBackendOrigin } = await import("./lib/backend-origin.mjs");
     const { demoCookie, demoPreview } = await import("./lib/qa-demo.mjs");
-    if (process.env.QA_DEMO_UNTIL && process.env.VERCEL_ENV === "preview") {
+    if (process.env.QA_DEMO_ENABLED && process.env.VERCEL_ENV === "preview") {
       const sample = demoPreview(process.env.VERCEL_BRANCH_URL);
-      console.info(sample ? "QA sample view enabled for " + sample.origin + " until " + new Date(sample.until).toISOString()
+      console.info(sample ? "QA sample view enabled for " + sample.origin + " without a deadline"
         : "QA sample view inactive for this build.");
     }
     const { origin } = backendOrigin();
