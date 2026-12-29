@@ -16,7 +16,7 @@ async function loadSection({ params }: SectionProps) {
 
 export async function generateMetadata(props: SectionProps) {
   const { record } = await loadSection(props);
-  return { title: record.section + " — Trade Analysis" };
+  return { title: record.section + " — Trade Analysis", description: record.summary };
 }
 
 export default async function SectionPage(props: SectionProps) {

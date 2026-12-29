@@ -15,7 +15,14 @@ import { GoldEvidence } from "./gold-evidence";
 type Props = { searchParams: Promise<Record<string,string | string[] | undefined>>; params: Promise<{ symbol: string }> };
 
 export async function generateMetadata({ params }: Props) {
-  return { title: (await params).symbol.toUpperCase() + " evidence — Trade Analysis" };
+  const symbol = (await params).symbol.toUpperCase();
+  const sample = demoPlans.find(plan => plan.evidence.symbol === symbol)?.evidence;
+  return {
+    title: symbol + " evidence — Trade Analysis",
+    description: sample
+      ? `Review the synthetic ${sample.name} sample and the evidence behind its practice trade plan.`
+      : `Explore the ${symbol} chart and check the source of its market observations.`,
+  };
 }
 
 export default async function EvidencePage({ params, searchParams }: Props) {

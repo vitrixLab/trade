@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { SiteNotice } from "../site-notice";
 
-export const metadata = {title:"Accessibility — Trade Analysis"};
+export const metadata = {
+  title: "Accessibility — Trade Analysis",
+  description: "Learn how to navigate Trade Analysis by keyboard, pause chart updates, read data tables and report an accessibility barrier.",
+};
 
 export default function Page() {
   return <SiteNotice title="Accessibility">

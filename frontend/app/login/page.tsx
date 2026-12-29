@@ -7,7 +7,10 @@ import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../site-header";
 import { AccountPanel } from "../account/account-panel";
 
-export const metadata = { title: "Sign in — Trade Analysis" };
+export const metadata = {
+  title: "Sign in — Trade Analysis",
+  description: "Sign in to Trade Analysis to open your workspace or return to the page you requested.",
+};
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const next = returnPath((await searchParams).next);

@@ -8,7 +8,10 @@ import { PlanQueue } from "./plan-queue";
 import { CodeXml, FileText, ListFilter, Sparkles, ChartCandlestick } from "lucide-react";
 import styles from "./workspace.module.css";
 
-export const metadata: Metadata = { title: "Team workspace demo — Trade Analysis" };
+export const metadata: Metadata = {
+  title: "Team workspace demo — Trade Analysis",
+  description: "Practice reviewing sample trade plans, checking evidence and recording decisions in this browser tab.",
+};
 
 type Params = { status?: string | string[]; plan?: string | string[] };
 

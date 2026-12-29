@@ -9,6 +9,7 @@ import s from "./tester.module.css";
 
 export const metadata: Metadata = {
   title: "API tester — Trade Analysis",
+  description: "Send a market data request or test an external HTTPS endpoint and inspect the response in your browser.",
 };
 
 export default async function ApiTesterPage() {

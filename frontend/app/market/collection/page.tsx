@@ -2,7 +2,10 @@ import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../../site-header";
 import { CollectionFeed } from "./feed";
 
-export const metadata = { title: "Market data collection — Trade Analysis" };
+export const metadata = {
+  title: "Market data collection — Trade Analysis",
+  description: "Search and sort USD pairs, compare price changes and check the source and timestamp of each quote.",
+};
 
 export default async function CollectionPage() {
   return <>

@@ -1,7 +1,10 @@
 import { SourceLink } from "@/app/source-link";
 import { SiteNotice } from "../site-notice";
 
-export const metadata = {title:"Privacy policy — Trade Analysis"};
+export const metadata = {
+  title: "Privacy policy — Trade Analysis",
+  description: "Find out how Trade Analysis handles demo sessions, member account data, browser storage and requests to external services.",
+};
 
 export default function Page() {
   return <SiteNotice title="Privacy policy">
