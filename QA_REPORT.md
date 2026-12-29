@@ -1,20 +1,22 @@
 # Trade Analysis live QA · 29 December 2026
 
+[Jump to the owner follow-up, permission matrix and F10?F12 evidence](#owner-review-follow-up--revision-2)
+
 ## Scope and provenance
 
 AAP V1.2.2 audit record `TRADE-LIVE-20261229` · revision 1 · owner review pending. Each finding below applies to the live baseline. Fix references identify the local retest revision history. This is an automated assessment against WCAG 2.2 AA targets. No human approval or conformance claim is implied.
 
-- Source authority — owner-provided Claude handoff `docs/claude/codex-handoff-trade-live-qa.md`, F1–F8 and test plan. F9 arose during execution.
+- Source authority — owner-provided Claude handoff `docs/claude/codex-handoff-trade-live-qa.md`, F1–F8 and test plan. F9 arose during execution. F10?F12 and the F1 retest follow the owner?s review instructions.
 - Live baseline — Vercel resolved [production](https://trade.thekeithhopkins.com/) to deployment `dpl_46XVoXdKrCefBMraxzomohnQisoA`, repo `vitrixLab/trade`, branch `qa/fe-localhost-eye-test-v2`, [1f16375](https://github.com/vitrixLab/trade/commit/1f1637596e36f18e0abd1dd8ee833fef4dc4f27d). GitHub branch head matched.
 - Candidate — `57ce5f1bd2548166feac615b10630bf25b547db4`. All fixes below were tested locally. No merge or production deployment.
-- Operator — OpenAI Codex, GPT-6, Codex CLI 0.176.0. Three offline agents handled home, privacy and metadata. Coordinator ran browser checks. The coordinator also authored F9. Independent human verification remains open.
+- Operator — OpenAI Codex, GPT-6, Codex CLI 0.176.0. Three offline agents handled home, privacy and metadata. Coordinator ran browser checks. The coordinator also authored F9. An independent agent retested F9. Human verification remains open.
 - Method — sequential Chromium sessions, one live browser at a time, same-origin requests queued at least 1.02 seconds apart. No 429 observed. External resources, fonts, media and images were blocked on live runs. Live checks used the QA fixture and disposable browser state. Only empty sample session creation and deletion requests were allowed as writes. No member publication, real keys, paid generation or real account changes.
 
 ## Findings and verification
 
 | ID · severity | Page and reproduction | Expected and observed on baseline | Principle | Result and evidence |
 |---|---|---|---|---|
-| F1 · P1 candidate | /login → submit the sample form, reload /account, sign out | Credentials must remain local with no member privileges. POST /api/qa-demo returned 200 with no body. GET returned sample identity. Session marker had HttpOnly, Secure and SameSite=Lax. DELETE returned 204. | Session isolation | Passed for the sample flow. The browser compares the fields. The server issues a display cookie, so this is not authentication. No workspace memberships. See frontend/app/api/qa-demo/route.ts and frontend/qa-v2/online-demo.spec.ts. |
+| F1 · P1 candidate | /login → submit the sample form, reload /account, sign out | Credentials must remain local with no member privileges. POST /api/qa-demo returned 200 with no body. GET returned sample identity. Session marker had HttpOnly, Secure and SameSite=Lax. DELETE returned 204. | Session isolation | Reopened. See the revision 2 permission matrix. The browser compares the fields. The server issues a display cookie, so this is not authentication. No workspace memberships. See frontend/app/api/qa-demo/route.ts and frontend/qa-v2/online-demo.spec.ts. |
 | F2 · P1 | Compare /login with /privacy | Explain both the local check and server cookie at sign-in. The login omitted the cookie and privacy did not distinguish the two flows. | Informed consent and clear instructions | Fixed dfd24ae. The button now references the note. Privacy separates sample and member storage. Verified by online-demo.spec.ts and source comparison. |
 | F3 · P2 | Open /privacy and /accessibility as a guest | Visitors need a reachable reporting channel. Both rely on a workspace administrator. | Accessible support | Blocked on owner contact. See each page's contact text. No address invented. |
 | F4 · P2 | Open / at phone width and read the gold quote | The sample label should stay with each price. The Dec 4 bid and ask had only a section-level synthetic label. | Financial clarity | Fixed c26f276. Sample bid and Sample ask now accompany the unchanged $3,500.990 and $3,501.010. Verified at 320px in qa-v2/home.spec.ts. |
@@ -48,7 +50,7 @@ Pass means the named behavior was observed in the indicated environment. A faile
 ## Accessibility and visual evidence
 
 - Axe WCAG 2 A/AA, 2.1 AA and 2.2 AA tag scans returned no violations in sampled live home, login, workspace and collection states. The live collection scan ran before cards settled. Local scans on /, /login, /workspace, /market/collection, /research, /evidence/usgold, /api-tester, /news, /blog, /terms, /accessibility and /privacy returned no violations with external requests blocked. This does not certify color contrast across dynamic states.
-- Manual inspection of the local 320px home and workspace screenshots showed wrapped navigation and readable quote labels. All 12 local pages fit 320px. Live home measured 323px with fonts blocked. A CSS 200% enlargement measured 1444px on a 1280px viewport once, then 1280px on repeat. Local 640px reflow fit. Browser-native 200% zoom and the cause of the transient difference remain unverified (1.4.4, 1.4.10).
+- Manual inspection of the local 320px home and workspace screenshots showed wrapped navigation and readable quote labels. All 12 local pages fit 320px. Live home measured 323px with fonts blocked. A CSS 200% enlargement measured 1444px on a 1280px viewport once, then 1280px on repeat. Local 640px reflow fit. Native zoom passed on the follow-up below. The cause of the earlier transient difference remains unverified (1.4.4, 1.4.10).
 - Keyboard and focus checks covered skip, menu, chart, back navigation and draft discard. Disabled submission, error text, status regions, focus and reduced motion were exercised. Full keyboard-only journeys, duplicate ticker announcements, exhaustive contrast and target size checks, and screen reader output remain unverified (2.1.1, 2.4.7, 2.5.8, 4.1.3).
 
 ## Local checks
@@ -65,3 +67,61 @@ From frontend with the repository's test dependencies and an isolated API fixtur
 2. Where should the pilot inquiry link send interested teams?
 3. Should the publicly visible QA sample remain available after the demo phase? This change preserves the current owner-approved sample flow.
 4. Who owns refreshing the gold and EUR collector, and what freshness thresholds should the product promise?
+
+## Owner review follow-up · revision 2
+
+This section supersedes the original F1 disposition and enlargement caveat. QA candidate `cff621e` includes the access test, freshness warning and font-ready layout assertion. The original run's integration counts apply to the earlier candidate. The new candidate passed nine QA v2 tests, TypeScript, lint and the production Webpack build. No merge or deployment.
+
+### F1 · P1 · reopened · owner decision pending
+
+**An empty same-origin POST creates the sample session without either field.** Browser validation is optional from the server's perspective. Treat the sample and finance content as publicly obtainable. Decide whether Finance Research+ may be public demo content. If access must be restricted to authenticated members, require a member session or a separate server-validated QA identity.
+
+Evidence — [local Playwright test](frontend/qa-v2/online-demo.spec.ts) at `e54ab64` used a clean request context, simulated preview host and the marker returned by the empty POST. No credentials were supplied. Only loopback routes were tested with the marker. The earlier live login demonstrated an empty request body with the normal UI. The permission matrix below describes the local frontend and does not attest to deployed backend configuration or direct API access.
+
+| Request with that cookie | Observed result |
+|---|---|
+| GET /api/qa-demo, /account | 200, sample profile and empty workspace list |
+| GET /dashboard, /dashboard/sample, /dashboard/sample/source, /approvals, /approvals/estimate | 200, sample portfolio, source and planning pages |
+| GET /finance-research-plus, its /articles, /articles/fomc-20240918 and /global-markets | 200 with pilot enabled |
+| GET /api/market/indexes | 200, demo can request the data endpoint. The status alone does not establish data quality. |
+| GET /blog/write | Page reachable, publishing unavailable |
+| GET /workspaces/{id}/reviews | Redirect to public /workspace sample queue |
+| GET and POST /api/paper-trades | 401 on both, including a same-origin POST with the normal paper action header |
+| GET /api/v1 member routes below | All nine returned 404 at the frontend |
+| POST /api/v1 member routes below | All seventeen returned 404 at the frontend |
+
+Under `/api/v1`, W denotes `/workspaces/{id}` and P denotes `W/plans/{planId}`. Each method used synthetic identifiers and no member credentials.
+
+- GET — `/auth/session`, `/auth/blog/submissions`, `/orders`, `/positions`, `/transactions`, `/ai/mock-trades`, `W/plans`, `P`, `W/paper/BTCUSD`.
+- POST — `/auth/onboarding`, `/auth/logout`, `/auth/blog/recovery`, `/auth/blog/submissions`, `/transaction-plans`, `/ai/research`, `/ai/mock-trades`, `/ai/signal`, `/ai/summarize`, `/ai/chat`, `W/invitations`, `W/invitations/{token}/accept`, `W/plans`, `P/decisions`, `W/evidence`, `W/paper/BTCUSD`, `W/paper/BTCUSD/confirm`.
+
+The 404s agree with the cookie exclusions in [Next rewrites](frontend/next.config.js). Direct backend behavior was inspected only in source. Member handlers use independent session, role and workspace checks. Research APIs use bearer checks with a development fallback. No live elevated actions, real workspace identifiers, publishing or provider generation were attempted. Public sign-in, news, assets, public blog, market and health endpoints are outside the member matrix.
+
+### F9 · independent component verification
+
+A different agent from the author extracted the actual ActionForm at `1f16375` and `57ce5f1`, rendered each in Chromium 159.0.8154.6 with the real planStatus and a local record callback, and tested the same actions. Baseline selected Approve initially and after discard. A reason alone emitted one approval. The corrected form selected neither choice and emitted no record for a reason alone, including after discard. Both versions blocked missing and whitespace reasons, emitted one correct result per deliberate approval or rejection and restored focus on discard. This was a component comparison. Persistence was covered separately by the integration suite.
+
+### F10 · P1 · stale XAU/USD and EUR/USD
+
+At /market/collection, search for XAU or EUR. Old observations showed dates but no explicit warning. A recently successful HTTP response could be mistaken for a current quote. The [warning](frontend/app/quote-freshness.tsx) uses the observation timestamp and a text status. It also appears on the source card and compact collection displays. It does not change the price or invent a new observation.
+
+| Live baseline | Local replay of the same observation |
+|---|---|
+| ![Gold with only a timestamp](docs/audit/live-qa-141/before10.png) | ![Gold with stale warning](docs/audit/live-qa-141/after10-XAUUSD.png) |
+| EUR/USD rate dated 4 December 2026 | ![EUR/USD with stale warning](docs/audit/live-qa-141/after10-EURUSD.png) |
+
+**Configuration** — set `NEXT_PUBLIC_XAU_STALE_MINUTES` (default 15) and `NEXT_PUBLIC_EUR_STALE_MINUTES` (default 5760, or 96 hours for the daily reference) before building the frontend. These are proposed defaults. Positive whole minutes up to 525600 are accepted. Other values revert to defaults. Date-only observations count from midnight UTC. The browser checks every 30 seconds and marks malformed times as unknown. [Clock-controlled tests](frontend/qa-v2/freshness.spec.ts) covered threshold crossing, independent limits, a recent retrieval of an old observation and recovery. The warning is fixed locally. Production freshness is still unresolved.
+
+**Collector health — unknown.** A public snapshot read returned HTTP 200. XAU reported saved at 2026-12-05T21:52:21.735Z with provider time 21:52:17Z. EUR reported saved at 2026-12-05T21:52:21.548Z with a December 4 rate. These are the last reported attempts, not a current heartbeat. Scheduler status, logs, later attempts and publication lag are unavailable. The collector owner should compare the latest job result and published snapshot with those timestamps. Crypto supplementation is independent of these two observations.
+
+### F11 · P2 · activity intermittently unavailable · open
+
+Load /market/collection and inspect GET /api/market/activity. Expected volume and 24h change. Observed 503 on initial loads including the evidence capture, followed by 200 on refresh in the earlier session. Collection itself returned 200. Hot rankings and movement filters can be incomplete during a failure. Existing UI provides Refresh. Root cause unverified. Check upstream availability, timeouts and rejected rows before attributing fault. Recovery evidence does not resolve the incident.
+
+### F12 · P3 · news image resolution · open
+
+Open /news with a fresh session. The list returned 200 but a GET to /api/news-photo/5/{id}/resolve returned 502. Expected a usable preview. A local fallback test passed. Live images were blocked for the rate-limited run, so the final rendered photo and upstream cause remain unverified. Check resolver logs for source 5. Avoid publishing signed media paths.
+
+### Live enlargement retest · WCAG 1.4.4 and 1.4.10
+
+DM Sans Variable and Instrument Serif were loaded before measuring the public homepage. At [320px](docs/audit/live-qa-141/native-phone.png) the document measured 320px. Chrome's native tabs zoom API reported 2.0 at [200%](docs/audit/live-qa-141/native-double.png), changing the viewport from 1262 to 631 CSS pixels and device pixel ratio from 1 to 2. Document width was 631px. The earlier page overflow did not reproduce. The ticker track extends within its own clipped region. These checks do not certify the whole site.
