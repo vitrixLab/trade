@@ -85,7 +85,10 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
         <section className="brief" aria-labelledby="brief-title">
           <div className="brief-copy">
             <div className="eyebrow"><span className="short-rule" /> Research brief</div>
-            <h2 className="brief-title" id="brief-title">Since your<br /><em>last review</em></h2>
+            <h2 className="brief-title" id="brief-title">
+              {!reviewed.length ? <>Start your <em>review</em></> :
+                next ? <>Continue your <em>review</em></> : <>Your review <em>summary</em></>}
+            </h2>
             <p className="intro">{next ? next.summary : "You’ve reviewed every record in this brief. You can revisit the sources below."}</p>
             {next && (
               <Link href={next.path} className="primary-action">

@@ -8,3 +8,13 @@ test("the gold bid and ask are identified as samples beside their values", async
   await expect(card.locator("dd")).toHaveText(["$3,500.990", "$3,501.010"]);
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
+
+test("the guest brief reflects review progress in this browser", async ({ page }) => {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#brief-title")).toHaveText("Start your review");
+  await page.goto("/research", { waitUntil: "domcontentloaded" });
+  await page.getByRole("button", { name: "Mark as reviewed", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Reviewed", exact: true })).toBeVisible();
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#brief-title")).toHaveText("Your review summary");
+});
