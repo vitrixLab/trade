@@ -6,6 +6,26 @@
 
 For a later implementation pass, start with the inventory below. Prepare focused local changes for Tasks 1–3. **Stop before Task 4.** Do not treat this document as permission to change live accounts, contact anyone, incur costs, push, merge, deploy or change hosted settings. The owner must approve those actions separately.
 
+## Follow-up audit — six corrections checked against source
+
+**Owner decision now. Should the live QA sample login be disabled until member gates are verified?** Recommend yes if enabled. This is a proposed containment step. No setting was inspected or changed. Keep public simulations accessible without a demo cookie. Disabling the sample login does not fix ordinary sign-in granting access.
+
+| # | Verdict | Evidence and correction |
+|---|---|---|
+| 1 | Confirmed in source and historical QA. Current live state unknown. | The repository is public. [QA report](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/QA_REPORT.md), [demo configuration](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/frontend/lib/qa-demo.mjs), [login](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/frontend/app/login/page.tsx) and [session reader](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/frontend/lib/server-access.ts) show why deployment configuration matters. A merge alone cannot prove containment. After separate owner approval, an authorized operator should disable the demo on the live deployment, verify the effective build, test previously issued demo sessions and confirm public pages and real sign-in remain available. No live steps during this audit. |
+| 2 | Confirmed rollout risk. | [Accounts](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/db/accounts.py) has no general grants. [Site initialization](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/pa_site.py#L416) creates tables, not owner grants. Enforcing an empty grant set would exclude all legitimate members. Use the release sequence below. |
+| 3 | Wrong as a comparison of the same feed. Timing concern confirmed. | [Example service](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/trade-collector.service#L10) runs spot collection every 300 seconds. [Closed candle ingestion](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/market_data.py#L477) is separate. Neither proves a live schedule. Validate the proposed 120-second limit against final candle availability, including publication lag. |
+| 4 | Confirmed policy gap. | [Pilot route](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/frontend/app/api/paper-trades/route.ts) checks pilot eligibility and uses a server credential. [Research history](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/api/v1/endpoints/ai_research.py#L141) scopes mock records to the research subject. That does not establish personal ownership by the browser user. Owner must decide whether pilot approval alone suffices for existing mock history or whether an app grant is also required. Never broaden access or migrate it into personal records implicitly. |
+| 5 | Confirmed regression risk. | [Workspace checks](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/api/v1/endpoints/workspace_plans.py#L47) use active membership and roles. [Invitation acceptance](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/api/v1/endpoints/workspace_plans.py#L381) verifies the recipient before membership exists. Owner must decide whether a workspace-only reviewer can continue scoped team reviews without an app grant. A reviewer role alone must never unlock the member dashboard, Approvals product pages or Finance Research+. |
+| 6 | Wrong for PR #141. | GitHub still reports application head `d0f70c9`. [ae411a6](https://github.com/vitrixLab/trade/commit/ae411a6f7770d9fedc7c717b94228d212f0a3f74) was the first handoff commit on `docs/141-claude-handoff-v4`. Its only diff from the PR was this file. Keep the application pin and recheck the PR before editing. |
+
+### Future release sequence — requires approval
+
+1. Rehearse in isolation. Add the grant table and management command before turning on enforcement. Keep new restricted surfaces closed. Confirm schema compatibility, operator recovery and dry-run impact.
+2. Only with approval, provision separate, expiring grants for the owner and boss against verified identities. Never include their details in a PR or report.
+3. Verify both identities independently through the new policy in a protected test environment. Verify expiry, denial and revocation with synthetic users. Resolve pilot and reviewer exceptions before rollout.
+4. Enable enforcement only after both authorized users pass. Verify the deployed revision, protected routes, backend checks, public pages and current sessions. If verification fails, keep restricted surfaces closed and recover via the operator path. Never restore broad demo access as a fallback.
+
 ## Scope and source of truth
 
 - The owner directive v4 (local reference `docs/claude/codex-handoff-trade-v4.md`) supersedes earlier demo policy. The Codex audit (local reference `docs/codex/pr-141-audit-and-handoff-v4.md`) supplies evidence and proposals. Where proposals differ from v4, surface the decision to the owner.
@@ -66,6 +86,13 @@ Use [online demo tests](https://github.com/vitrixLab/trade/blob/d0f70c93df063f17
 
 Run the positive cases with **two distinct synthetic people**. Verify a different user's identifiers cannot grant access. Keep legitimate team permissions scoped to their workspace. Include Finance disabled, account setup incomplete, exact expiry, revocation across tabs, sign-out and reauthentication. Do not build a new personal trade API merely to test this matrix.
 
+### Required regression tests — specifications, not executed results
+
+- **Direct backend requests.** Against an isolated FastAPI test application, bypass the frontend and exercise real protected reads and writes with anonymous, uninvited, valid, expired, revoked and unrelated synthetic callers. Assert no protected payload or mutation on denial. Verify origin checks independently of authorization. Repeat through the frontend and distinguish a public session response from a grant. Extend [account tests](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/tests/test_account.py) and [workspace tests](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/tests/test_workspace_plans.py).
+- **Concurrent claims.** Use separate database sessions and a synchronization barrier. Race two identities for one invitation, then race two valid sessions of the intended recipient. Only the bound recipient can win. Commit one consumption and one grant atomically. Reject or safely replay retries without another grant. Verify final rows and rollback on an injected failure. For operator-only grants, test concurrent duplicate grants and the existing workspace invitation path instead of inventing a public redemption endpoint.
+- **Similar identities.** Try a different verified subject with a look-alike address, plus alias or altered domain, and a client-supplied matching email. Reject unauthorized claims without consuming the invitation. Verify the intended identity can still claim once. Do not assume address aliases prove identity. Test expiry and revocation during redemption.
+- **Policy boundaries.** Cover pilot-only, app-only, both and neither for mock history and generation. App access alone never authorizes pilot calls. Cover invited workspace reviewers without app grants before and after acceptance, role removal, unrelated workspaces and active app members without workspace membership. Record the owner's expected outcomes before changing those boundaries.
+
 ### 2B. Add the smallest owner-controlled grant mechanism
 
 1. Reuse the existing authenticated user ID. Model individual invited or paid access with expiry and revocation. Prefer an additive table in [accounts.py](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/backend/app/db/accounts.py) and one reusable authorization function. Avoid broad changes to authentication, roles and existing schemas.
@@ -103,6 +130,12 @@ Run the positive cases with **two distinct synthetic people**. Verify a differen
 
 For view-only markets record the actual observation cadence or mark it unknown. No execution age is approved. Do not fill missing intervals with AI or silently substitute a different venue.
 
+### BTC timing acceptance test
+
+For the proposed one-minute pilot, test a dedicated final-bar check at least every 60 seconds within provider limits, or a bounded server-side refresh on save. A save-time refresh alone cannot monitor open trades after the browser closes. Require a separate continuity and backfill plan for that phase. Do not speed up unrelated spot collection.
+
+Use an isolated clock and recorded or labelled test fixtures. Measure age from the final interval close in UTC, never from download time. With a proposed inclusive 120-second limit, check 119, 120 and 121 seconds, a delayed publication, an incomplete bar, a missed poll, throttling, timeout and recovery. Reject future or unresolved observations. Show why saving is unavailable. Record actual provider limits and observed lag before approving a cadence. No live scheduling changes.
+
 ## Verification and rollback
 
 Use [CI workflow](https://github.com/vitrixLab/trade/blob/d0f70c93df063f178646e6562fe14d222c78b84e/.github/workflows/integration.yml) for the full commands and dependency versions. Work in isolated environments. Do not point tests at real accounts, paid APIs or the active local demo.
@@ -119,7 +152,7 @@ Report what changed locally, unresolved blockers, evidence, operating cost delta
 
 Ask the owner to settle these issues **before** Tasks 4–5:
 
-1. Does a win mean target reached first or positive net result? v4 specifies target order, while fees can make a target exit unprofitable. Propose separate exit reason and net result, including a precise Break-even definition and denominator.
+1. **Owner proposal, pending approval.** Keep the first observed exit reason (“Target reached” or “Gave up”) separate from the financial outcome. Count Won only when realized net after both fees is positive, Lost when negative and Break-even at zero under the agreed rounding rule. Reject plans before saving if the estimated target proceeds cannot cover entry cost and both fees with a positive remainder. Show the calculation and reason. An estimate never guarantees a win. Include break-even in resolved trades, exclude cancelled and Unknown, and show Unknown separately. Test a target reached with negative net, exactly zero net, the smallest positive net, and an earlier give-up followed by a target. Do not implement until the owner resolves the difference from v4.
 2. Approve or amend the proposed BTC/USD source, cadence, maximum age, USD notional, decimal precision and illustrative 0.10% fee per fill. This rate comes from examples and has no approval for execution.
 3. Decide fill prices at gaps, partial first intervals, same-bar entry and exit, retry window for missing bars and final Unknown handling. A later target must never override an earlier stop. Planned closures are distinct from data loss.
 4. Confirm the permitted pilot scope and budget. Preserve a future separate branch and PR for persistent trading, server-side chronological evaluation, ownership, cross-site request protections, idempotency, replay and quiet UI. Do not implement these in this pass.
