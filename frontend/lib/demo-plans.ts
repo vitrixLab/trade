@@ -27,7 +27,7 @@ export const demoPlans: DemoPlan[] = [
       record: {"contract": "USGOLD", "source": "synthetic-paper", "observed_at": "2026-12-04T01:01:59Z", "received_at": "2026-12-04T01:02:00Z", "bid": 3500.99, "ask": 3501.01},
       symbol: "USGOLD", name: "US spot gold", observedAt: "2026-12-04T01:01:59Z",
       source: "Gold paper scenario",
-      measures: [["Bid · USD / oz", "$3,500.990"], ["Ask · USD / oz", "$3,501.010"]],
+      measures: [["Sample bid · USD / oz", "$3,500.990"], ["Sample ask · USD / oz", "$3,501.010"]],
     },
     initial: { submittedAt: "2026-12-04T01:02:00Z" },
   },
