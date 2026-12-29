@@ -6,6 +6,7 @@ test("the gold bid and ask are identified as samples beside their values", async
   const card = page.getByRole("region", { name: "Synthetic evidence" });
   await expect(card.locator("dt")).toHaveText(["Sample bid · USD / oz", "Sample ask · USD / oz"]);
   await expect(card.locator("dd")).toHaveText(["$3,500.990", "$3,501.010"]);
+  await page.evaluate(() => document.fonts.ready);
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
