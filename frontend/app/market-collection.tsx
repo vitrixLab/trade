@@ -9,6 +9,7 @@ import { ArrowRight, ChartNoAxesColumnIncreasing } from "lucide-react";
 import Image from "next/image";
 import styles from "./research-feed.module.css";
 import { Skeleton } from "./ui-skeleton";
+import { QuoteFreshness } from "./quote-freshness";
 
 export const collectionUrl = "/api/market/collection";
 
@@ -120,6 +121,7 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
                 <strong>{asset} / USD</strong>
               </div>
               <div className={styles.price}>{amount || "Unavailable"}{amount && asset === "XAU" && " / troy oz"}</div>
+              <QuoteFreshness row={row}/>
               {delta !== null && <div className={styles.delta}>
                 <span>P&amp;L / unit {delta.toLocaleString("en-US", {style:"currency",currency:"USD",maximumFractionDigits:8,signDisplay:"exceptZero"})}</span>
                 <MinuteChange row={row} plain/>
@@ -135,6 +137,7 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
               <div className="collection-value"><strong>{row.symbol.slice(0, -3)} / USD</strong>
                 <span>{amount || "Unavailable"}{amount && row.symbol === "XAUUSD" && " / troy oz"}</span>
               </div>
+              <QuoteFreshness row={row}/>
               <MinuteChange row={row}/>
               <small><Link className="inline-flex min-h-6 items-center" prefetch={false} href={sourcePath(row.symbol)}>{quote?.provider ?? row.provider}</Link> · {row.kind}</small>
               {quote && <small>{row.kind === "daily reference" ? "Rate date" : row.kind === "spot" ? "Provider update" : "Trade time"} · <time dateTime={quote.observedAt}>{displayTime(quote.observedAt)}</time></small>}
