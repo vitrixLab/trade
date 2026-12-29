@@ -71,7 +71,7 @@ test("draft text and choice follow only their demo plan and stage",async ({page,
   await page.getByRole("button",{name:"Discard draft"}).click();
   await expect(message).toBeFocused();
   await expect(message).toHaveValue("");
-  await expect(page.getByLabel("Approve",{exact:true})).toBeChecked();
+  await expect(page.getByLabel("Approve",{exact:true})).not.toBeChecked();
 });
 
 test("headline return waits for data and handles a missing result",async ({page})=>{
@@ -99,6 +99,8 @@ test("reset clears drafts on other plans and successful decisions leave no note"
   await page.locator("#plan-filters a[href*='status=pending']").click();
   await expect(note).toHaveValue("");
   await note.fill("Completed review");
+  await expect(page.getByRole("button",{name:"Record decision"})).toBeDisabled();
+  await page.getByLabel("Approve",{exact:true}).check();
   await page.getByRole("button",{name:"Record decision"}).click();
   await expect(page.getByText("Completed review",{exact:false})).toBeVisible();
   await page.getByRole("button",{name:"Reset demo"}).click();
