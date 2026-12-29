@@ -85,6 +85,7 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
     await page.goto(origin + "/login?next=%2Fdashboard");
     const form = page.getByRole("form", { name: "QA test account" });
     await expect(form).toBeVisible();
+    await expect(form.getByRole("button")).toHaveAccessibleDescription(/username and password stay in this browser.*session cookie/i);
     expect(await form.evaluate(f => Array.from(new FormData(f as HTMLFormElement).keys()))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await form.getByLabel("Username").fill("admin");

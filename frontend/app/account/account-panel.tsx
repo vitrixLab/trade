@@ -168,13 +168,13 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
       </section>}
       {view.testAdmin && <form className="account-card account-form" method="post" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
         <h2 id="test-account-heading">{qaDemo ? "QA test account" : view.demo ? "Shared demo workspace" : "Local test account"}</h2>
-        {qaDemo ? <p>Sample data only. These entries stay in this browser.</p> :
-          view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
+        {!qaDemo && view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
         <label htmlFor="test-username">Username</label>
         <input id="test-username" name={qaDemo ? undefined : "username"} autoComplete={qaDemo ? "off" : "username"} disabled={busy} required />
         <label htmlFor="test-password">Password</label>
         <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
-        <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
+        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens the demo without creating an account.</p>}
+        <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace</button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
       {busy && <p role="status">Signing you in…</p>}
