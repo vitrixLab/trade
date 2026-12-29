@@ -1,14 +1,14 @@
 # Trade Analysis live QA · 29 December 2026
 
-[Jump to the owner follow-up, permission matrix and F10?F12 evidence](#owner-review-follow-up--revision-2)
+[Jump to the owner follow-up, permission matrix and F10–F12 evidence](#owner-review-follow-up--revision-3)
 
 ## Scope and provenance
 
-AAP V1.2.2 audit record `TRADE-LIVE-20261229` · revision 1 · owner review pending. Each finding below applies to the live baseline. Fix references identify the local retest revision history. This is an automated assessment against WCAG 2.2 AA targets. No human approval or conformance claim is implied.
+AAP V1.2.2 audit record `TRADE-LIVE-20261229` · revision 3 · owner review pending. Each finding below applies to the live baseline. Fix references identify the local retest revision history. This is an automated assessment against WCAG 2.2 AA targets. No human approval or conformance claim is implied.
 
-- Source authority — owner-provided Claude handoff `docs/claude/codex-handoff-trade-live-qa.md`, F1–F8 and test plan. F9 arose during execution. F10?F12 and the F1 retest follow the owner?s review instructions.
+- Source authority — owner-provided Claude handoff `docs/claude/codex-handoff-trade-live-qa.md`, F1–F8 and test plan. F9 arose during execution. F10–F12 and the F1 retest follow the owner’s review instructions.
 - Live baseline — Vercel resolved [production](https://trade.thekeithhopkins.com/) to deployment `dpl_46XVoXdKrCefBMraxzomohnQisoA`, repo `vitrixLab/trade`, branch `qa/fe-localhost-eye-test-v2`, [1f16375](https://github.com/vitrixLab/trade/commit/1f1637596e36f18e0abd1dd8ee833fef4dc4f27d). GitHub branch head matched.
-- Candidate — `57ce5f1bd2548166feac615b10630bf25b547db4`. All fixes below were tested locally. No merge or production deployment.
+- Candidate — [PR #141](https://github.com/vitrixLab/trade/pull/141), application revision [b033670](https://github.com/vitrixLab/trade/commit/b033670de53ff263ddbcc1249e560327a3b73c01). The PR head includes the report and updated screenshot. Final test evidence is recorded in the PR against the exact head SHA. No merge or deployment.
 - Operator — OpenAI Codex, GPT-6, Codex CLI 0.176.0. Three offline agents handled home, privacy and metadata. Coordinator ran browser checks. The coordinator also authored F9. An independent agent retested F9. Human verification remains open.
 - Method — sequential Chromium sessions, one live browser at a time, same-origin requests queued at least 1.02 seconds apart. No 429 observed. External resources, fonts, media and images were blocked on live runs. Live checks used the QA fixture and disposable browser state. Only empty sample session creation and deletion requests were allowed as writes. No member publication, real keys, paid generation or real account changes.
 
@@ -16,7 +16,7 @@ AAP V1.2.2 audit record `TRADE-LIVE-20261229` · revision 1 · owner review pend
 
 | ID · severity | Page and reproduction | Expected and observed on baseline | Principle | Result and evidence |
 |---|---|---|---|---|
-| F1 · P1 candidate | /login → submit the sample form, reload /account, sign out | Credentials must remain local with no member privileges. POST /api/qa-demo returned 200 with no body. GET returned sample identity. Session marker had HttpOnly, Secure and SameSite=Lax. DELETE returned 204. | Session isolation | Reopened. See the revision 2 permission matrix. The browser compares the fields. The server issues a display cookie, so this is not authentication. No workspace memberships. See frontend/app/api/qa-demo/route.ts and frontend/qa-v2/online-demo.spec.ts. |
+| F1 · P1 candidate | /login → submit the sample form, reload /account, sign out | Credentials must remain local with no member privileges. POST /api/qa-demo returned 200 with no body. GET returned sample identity. Session marker had HttpOnly, Secure and SameSite=Lax. DELETE returned 204. | Session isolation | Reopened. See the revision 3 permission matrix. The browser compares the fields. The server issues a display cookie, so this is not authentication. No workspace memberships. See frontend/app/api/qa-demo/route.ts and frontend/qa-v2/online-demo.spec.ts. |
 | F2 · P1 | Compare /login with /privacy | Explain both the local check and server cookie at sign-in. The login omitted the cookie and privacy did not distinguish the two flows. | Informed consent and clear instructions | Fixed dfd24ae. The button now references the note. Privacy separates sample and member storage. Verified by online-demo.spec.ts and source comparison. |
 | F3 · P2 | Open /privacy and /accessibility as a guest | Visitors need a reachable reporting channel. Both rely on a workspace administrator. | Accessible support | Blocked on owner contact. See each page's contact text. No address invented. |
 | F4 · P2 | Open / at phone width and read the gold quote | The sample label should stay with each price. The Dec 4 bid and ask had only a section-level synthetic label. | Financial clarity | Fixed c26f276. Sample bid and Sample ask now accompany the unchanged $3,500.990 and $3,501.010. Verified at 320px in qa-v2/home.spec.ts. |
@@ -25,6 +25,9 @@ AAP V1.2.2 audit record `TRADE-LIVE-20261229` · revision 1 · owner review pend
 | F7 · P3 | Compare description tags on the nine handoff pages | Each route should describe its task. All inherited the same description. | Discoverability | Fixed 1f7d2e4. e2e/page-descriptions.spec.ts checked nine distinct nonempty descriptions and route URLs. |
 | F8 · P3 | Expand Team pilot terms on /workspace | Visitors need a next step after USD 49 per workspace. The disclosure ends after the quote. | Task completion | Blocked on owner destination. See frontend/app/workspace/page.tsx. |
 | F9 · P2 | Open /workspace?status=pending and enter only a reason | Require a deliberate decision. Approve was already checked and a reason alone enabled recording. | Error prevention | Fixed 57ce5f1. Both opening and discarding leave the choice blank. A reason alone keeps submission disabled. Explicit approval and rejection passed in micro-navigation.spec.ts and team-workspace.spec.ts. |
+| F10 · P1 | /market/collection → search XAU and EUR | Gold and EUR observations dated December 5 and 4 had timestamps alone. Identify stale quotes and distinguish normal gold closures. | Data freshness | Warning added in 188915b and calendar behavior revised in b033670. Collector health remains unknown. See screenshots and clock tests below. |
+| F11 · P2 | /market/collection → inspect /api/market/activity, then refresh | Volume and 24h change should load. Activity returned 503 while collection returned 200. Refresh recovered to 200. | Failure recovery | Open. Intermittent service error, cause unverified. |
+| F12 · P3 | /news → inspect the source 5 photo resolver | Expected a usable preview. Resolver returned 502 while news returned 200. | Media resilience | Open. Local fallback passed. Live image and upstream cause unverified. |
 
 ## Coverage ledger
 
@@ -53,13 +56,13 @@ Pass means the named behavior was observed in the indicated environment. A faile
 - Manual inspection of the local 320px home and workspace screenshots showed wrapped navigation and readable quote labels. All 12 local pages fit 320px. Live home measured 323px with fonts blocked. A CSS 200% enlargement measured 1444px on a 1280px viewport once, then 1280px on repeat. Local 640px reflow fit. Native zoom passed on the follow-up below. The cause of the earlier transient difference remains unverified (1.4.4, 1.4.10).
 - Keyboard and focus checks covered skip, menu, chart, back navigation and draft discard. Disabled submission, error text, status regions, focus and reduced motion were exercised. Full keyboard-only journeys, duplicate ticker announcements, exhaustive contrast and target size checks, and screen reader output remain unverified (2.1.1, 2.4.7, 2.5.8, 4.1.3).
 
-## Local checks
+## Original checks at 57ce5f1
 
 From frontend with the repository's test dependencies and an isolated API fixture, lint, TypeScript no-emit and five origin tests passed. The default Turbopack build could not resolve linked dependencies outside the worktree. The production Webpack build passed. Port 18000 was occupied, so a disposable Playwright configuration used 18729 and a temporary SQLite database.
 
 - npm run test:integration — 139 passed, 15 skipped. The same suite with FINANCE_RESEARCH_PILOT=1 on chart-loading, finance-research, global-charts and micro-navigation passed 27 tests, including all 14 skipped pilot cases. Counts overlap.
 - npm run test:qa-v2 — 7 passed, including the sample form, cookie and navigation checks.
-- The remaining skipped case requires two seeded paper-review accounts on a separate loopback fixture. No claim of two-account verification.
+- The original run skipped the two-account paper exercise because it requires a separate seeded fixture. See the PR for the final run.
 
 ## Owner decisions
 
@@ -68,9 +71,9 @@ From frontend with the repository's test dependencies and an isolated API fixtur
 3. Should the publicly visible QA sample remain available after the demo phase? This change preserves the current owner-approved sample flow.
 4. Who owns refreshing the gold and EUR collector, and what freshness thresholds should the product promise?
 
-## Owner review follow-up · revision 2
+## Owner review follow-up · revision 3
 
-This section supersedes the original F1 disposition and enlargement caveat. QA candidate `cff621e` includes the access test, freshness warning and font-ready layout assertion. The original run's integration counts apply to the earlier candidate. The new candidate passed nine QA v2 tests, TypeScript, lint and the production Webpack build. No merge or deployment.
+This supersedes the earlier F1 disposition and enlargement caveat. Revision 2 added the access matrix, warnings and zoom evidence. Revision 3 adjusts the daily reference threshold and gold sessions. The original integration counts above are historical.
 
 ### F1 · P1 · reopened · owner decision pending
 
@@ -110,7 +113,13 @@ At /market/collection, search for XAU or EUR. Old observations showed dates but 
 | ![Gold with only a timestamp](docs/audit/live-qa-141/before10.png) | ![Gold with stale warning](docs/audit/live-qa-141/after10-XAUUSD.png) |
 | EUR/USD rate dated 4 December 2026 | ![EUR/USD with stale warning](docs/audit/live-qa-141/after10-EURUSD.png) |
 
-**Configuration** — set `NEXT_PUBLIC_XAU_STALE_MINUTES` (default 15) and `NEXT_PUBLIC_EUR_STALE_MINUTES` (default 5760, or 96 hours for the daily reference) before building the frontend. These are proposed defaults. Positive whole minutes up to 525600 are accepted. Other values revert to defaults. Date-only observations count from midnight UTC. The browser checks every 30 seconds and marks malformed times as unknown. [Clock-controlled tests](frontend/qa-v2/freshness.spec.ts) covered threshold crossing, independent limits, a recent retrieval of an old observation and recovery. The warning is fixed locally. Production freshness is still unresolved.
+**Configuration** — set `NEXT_PUBLIC_XAU_STALE_MINUTES` (default 15) and `NEXT_PUBLIC_EUR_STALE_MINUTES` (default 8640, or 144 hours) before the frontend build. Positive whole minutes up to 525600 are accepted. Other values revert to defaults. Date-only observations count from midnight UTC. Quote age is checked every 30 seconds. Malformed timestamps display an unknown-age warning.
+
+**EUR/USD** — the [ECB updates reference rates around 16:00 on working days](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html), excluding [TARGET closing days](https://www.ecb.europa.eu/ecb/contacts/working-hours/html/index.en.html). Six days covers the December 24–29, 2025 and April 2–7, 2026 publication gaps. This fixed limit also applies on ordinary weekdays. It is a display default, not a promise about publication time.
+
+**XAU/USD** — the warning uses [OANDA’s regular XAU/USD hours](https://www.oanda.com/uk-en/trading/hours-of-operation/) as a proxy. New York daily breaks run from 16:59 to 18:05 and the weekend break runs Friday 16:59 to Sunday 18:05. During a break, the UI identifies the last quote and preserves a stale warning if it was already stale at close. Normal age checks resume immediately at reopening. The proxy does not detect provider-specific holidays, early closes or unscheduled outages.
+
+[Clock tests](frontend/qa-v2/freshness.spec.ts) exercise Christmas, Easter, the 144-hour boundary, the old threshold override, daily closures, reopening, both US daylight-saving transitions, invalid timestamps and recovery.
 
 **Collector health — unknown.** A public snapshot read returned HTTP 200. XAU reported saved at 2026-12-05T21:52:21.735Z with provider time 21:52:17Z. EUR reported saved at 2026-12-05T21:52:21.548Z with a December 4 rate. These are the last reported attempts, not a current heartbeat. Scheduler status, logs, later attempts and publication lag are unavailable. The collector owner should compare the latest job result and published snapshot with those timestamps. Crypto supplementation is independent of these two observations.
 
