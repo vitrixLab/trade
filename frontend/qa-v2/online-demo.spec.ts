@@ -7,6 +7,48 @@ const base = "http://127.0.0.1:13004";
 const url = base + "/api/qa-demo";
 const headers = { host: "qa-fixture.vercel.app", origin: "https://qa-fixture.vercel.app" };
 
+test("an empty demo POST grants sample surfaces but no member API forwarding", async ({ request }) => {
+  test.setTimeout(60000);
+  const login = await request.post(url, { headers });
+  expect(login.status()).toBe(200);
+  const session = { ...headers, cookie: login.headers()["set-cookie"].split(";")[0] };
+  const root = "/finance-research-plus";
+  const id = "00000000-0000-4000-8000-000000000001";
+  const ws = "/workspaces/" + id;
+  for (const path of ["/account", "/dashboard", "/dashboard/sample", "/dashboard/sample/source",
+    "/approvals", "/approvals/estimate", root, root + "/articles", root + "/articles/fomc-20240918",
+    root + "/global-markets", "/api/market/indexes"]) {
+    const response = await request.get(base + path, {headers: session, maxRedirects: 0});
+    expect(response.status(), path).toBe(200);
+  }
+  const profile = await request.get(url, {headers: session});
+  expect(await profile.json()).toMatchObject({ display_name: "Demo tester", workspaces: [] });
+  const editor = await request.get(base + "/blog/write", {headers: session});
+  expect(await editor.text()).toContain("Publishing is unavailable");
+  const team = await request.get(base + ws + "/reviews", {headers: session, maxRedirects: 0});
+  expect(team.headers().location).toBe("/workspace");
+  const plans = ws + "/plans";
+  const paper = ws + "/paper/BTCUSD";
+  const routes = {
+    GET: ["/auth/session", "/auth/blog/submissions", "/orders", "/positions", "/transactions",
+      "/ai/mock-trades", plans, plans + "/" + id, paper],
+    POST: ["/auth/onboarding", "/auth/logout", "/auth/blog/recovery", "/auth/blog/submissions",
+      "/transaction-plans", "/ai/research", "/ai/mock-trades", "/ai/signal", "/ai/summarize",
+      "/ai/chat", ws + "/invitations", ws + "/invitations/fixture/accept", plans,
+      plans + "/" + id + "/decisions", ws + "/evidence", paper, paper + "/confirm"],
+  };
+  for (const [method, paths] of Object.entries(routes)) {
+    const response = await request.fetch(base + "/api/paper-trades", {
+      method, headers: {...session, origin:"http://" + headers.host, "x-paper-action":"generate"}, maxRedirects:0,
+    });
+    expect(response.status(), method + " paper journal").toBe(401);
+    for (const path of paths) {
+      const result = await request.fetch(base + "/api/v1" + path, {method, headers:session, maxRedirects:0});
+      expect(result.status(), method + " " + path).toBe(404);
+    }
+  }
+});
+
 test("QA sample mode requires the configured preview, rejects credentials and stays separate from accounts", async ({ request }) => {
   expect((await request.post("/api/qa-demo", { headers })).status()).toBe(404);
   expect((await request.post(url)).status()).toBe(404);
