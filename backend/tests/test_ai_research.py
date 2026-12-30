@@ -443,16 +443,27 @@ class AIResearchEndpointTests(unittest.TestCase):
             complete.assert_not_called()
         self.assertEqual(self._records(), [])
 
-    def test_expired_researcher_token_refused_on_all_ai_operations(self):
+    def test_expired_researcher_token_refused_on_all_researcher_operations(self):
         client = self._client(authenticated=False)
-        operations = {(method, path) for path, methods in app.openapi()["paths"].items()
-                      if path.startswith("/api/v1/ai/") for method in methods
-                      if method in {"get", "post", "put", "patch", "delete"}}
-        self.assertEqual(operations, {("get", "/api/v1/ai/mock-trades")} | {
-            ("post", "/api/v1/ai/" + route)
-            for route in ("research", "mock-trades", "signal", "summarize", "chat")
-        })
-        with patch.object(settings, "DEBUG", False), patch.object(openrouter, "complete_chat") as complete:
+        operations = {
+            (method, path)
+            for path, methods in app.openapi()["paths"].items()
+            for method, operation in methods.items()
+            if isinstance(operation, dict)
+            and any("HTTPBearer" in scheme for scheme in operation.get("security", []))
+        }
+        expected = {("get", "/api/v1/" + route)
+                    for route in ("transactions", "orders", "positions", "ai/mock-trades")}
+        expected.update(("post", "/api/v1/" + route) for route in (
+            "transaction-plans", "ai/research", "ai/mock-trades", "ai/signal", "ai/summarize", "ai/chat",
+        ))
+        self.assertEqual(operations, expected)
+        with (
+            patch.object(settings, "DEBUG", False),
+            patch.object(openrouter, "complete_chat") as complete,
+            patch("app.api.v1.endpoints.ai_research.save_record") as save_research,
+            patch("app.api.v1.endpoints.transaction_plans.save_record") as save_plan,
+        ):
             claims = {"sub": "synthetic-researcher", "role": "researcher"}
             def headers(exp):
                 token = jwt.encode(dict(claims, exp=exp), settings.SECRET_KEY, algorithm=settings.ALGORITHM)
@@ -467,6 +478,8 @@ class AIResearchEndpointTests(unittest.TestCase):
                     response = client.request(method, path, headers=expired,
                                               **({"json": {}} if method == "post" else {}))
                     self.assertEqual(response.status_code, 401)
+            save_research.assert_not_called()
+            save_plan.assert_not_called()
             complete.assert_not_called()
             self.assertEqual(self._records(), [])
 
