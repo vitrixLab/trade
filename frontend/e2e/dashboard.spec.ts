@@ -1,4 +1,4 @@
-import { financeLogin } from "./finance-login";
+import { financeLogin, installGoogleFixture } from "./finance-login";
 import { expect, test, type Page } from "@playwright/test";
 
 function reviewToggle(page: Page) {
@@ -207,9 +207,14 @@ test("the mobile title keeps its line count when Instrument Serif loads", async 
 });
 
 test("sample portfolio stays protected and opens in the dashboard tab", async ({page}) => {
+  // Use the challenge on the login page instead of issuing a competing API challenge.
+  await installGoogleFixture(page);
   await page.goto("/dashboard/sample");
   await expect(page).toHaveURL(/login\?next=%2Fdashboard%2Fsample$/);
-  await signInToDashboard(page);
+  await page.getByRole("button", {name:"Use test Google account"}).click();
+  await expect(page).toHaveURL("/dashboard/sample");
+  await page.getByRole("link",{name:"Back to dashboard"}).click();
+  await expect(page).toHaveURL("/dashboard");
   await page.setViewportSize({width:360,height:800});
   await page.getByRole("link",{name:"Sample portfolio snapshot"}).click();
   await expect(page).toHaveURL("/dashboard/sample");
