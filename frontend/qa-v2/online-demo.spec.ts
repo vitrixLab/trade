@@ -1,6 +1,9 @@
 import { once } from "node:events";
 import { createServer, request as forward } from "node:http";
 import { expect, test } from "@playwright/test";
+import { demoCutoff } from "../lib/qa-demo.mjs";
+
+test.skip(Date.now() >= demoCutoff, "The sample login expired after 8 January 2027 UTC+8. Unit tests retain boundary coverage.");
 
 // Only the local process receives the simulated Vercel host and origin.
 const base = "http://127.0.0.1:13004";

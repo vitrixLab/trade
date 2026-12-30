@@ -443,6 +443,33 @@ class AIResearchEndpointTests(unittest.TestCase):
             complete.assert_not_called()
         self.assertEqual(self._records(), [])
 
+    def test_expired_researcher_token_refused_on_all_ai_operations(self):
+        client = self._client(authenticated=False)
+        operations = {(method, path) for path, methods in app.openapi()["paths"].items()
+                      if path.startswith("/api/v1/ai/") for method in methods
+                      if method in {"get", "post", "put", "patch", "delete"}}
+        self.assertEqual(operations, {("get", "/api/v1/ai/mock-trades")} | {
+            ("post", "/api/v1/ai/" + route)
+            for route in ("research", "mock-trades", "signal", "summarize", "chat")
+        })
+        with patch.object(settings, "DEBUG", False), patch.object(openrouter, "complete_chat") as complete:
+            claims = {"sub": "synthetic-researcher", "role": "researcher"}
+            def headers(exp):
+                token = jwt.encode(dict(claims, exp=exp), settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+                return {"Authorization": "Bearer " + token}
+
+            now = int(datetime.now(timezone.utc).timestamp())
+            history = "/api/v1/ai/mock-trades"
+            self.assertEqual(client.get(history, headers=headers(now + 300)).status_code, 200)
+            expired = headers(now - 3600)
+            for method, path in sorted(operations):
+                with self.subTest(method=method, path=path):
+                    response = client.request(method, path, headers=expired,
+                                              **({"json": {}} if method == "post" else {}))
+                    self.assertEqual(response.status_code, 401)
+            complete.assert_not_called()
+            self.assertEqual(self._records(), [])
+
     def test_direct_ai_routes_reject_browser_sessions_and_wrong_role(self):
         client = self._client(authenticated=False)
         with patch.object(settings, "DEBUG", False), patch.object(openrouter, "complete_chat") as complete:
