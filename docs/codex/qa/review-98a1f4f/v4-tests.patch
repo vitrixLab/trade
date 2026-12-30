@@ -1,0 +1,327 @@
+diff --git a/backend/tests/test_ai_research.py b/backend/tests/test_ai_research.py
+index 625b001..d8baa41 100644
+--- a/backend/tests/test_ai_research.py
++++ b/backend/tests/test_ai_research.py
+@@ -443,6 +443,27 @@ class AIResearchEndpointTests(unittest.TestCase):
+             complete.assert_not_called()
+         self.assertEqual(self._records(), [])
+ 
++    def test_direct_ai_routes_reject_browser_sessions_and_wrong_role(self):
++        client = self._client(authenticated=False)
++        with patch.object(settings, "DEBUG", False), patch.object(openrouter, "complete_chat") as complete:
++            viewer = jwt.encode({"sub": "synthetic-viewer", "role": "viewer"},
++                                settings.SECRET_KEY, algorithm=settings.ALGORITHM)
++            for method, route in [("GET", "mock-trades"), ("POST", "mock-trades"),
++                                  ("POST", "research"), ("POST", "signal"),
++                                  ("POST", "summarize"), ("POST", "chat")]:
++                for headers, expected in [
++                    ({}, 401),
++                    ({"Cookie": "__Host-trade_qa_demo=public-sample-v2"}, 401),
++                    ({"Cookie": "trade_web_session=" + "a" * 43}, 401),
++                    ({"Authorization": "Bearer " + viewer}, 403),
++                ]:
++                    with self.subTest(route=route, method=method, expected=expected):
++                        response = client.request(method, "/api/v1/ai/" + route, headers=headers,
++                                                  **({"json": {}} if method == "POST" else {}))
++                        self.assertEqual(response.status_code, expected)
++            complete.assert_not_called()
++            self.assertEqual(self._records(), [])
++
+     def test_ai_endpoints_require_researcher_authentication(self):
+         with patch.object(settings, "DEBUG", False), \
+                 patch.object(openrouter, "complete_chat") as complete:
+diff --git a/frontend/e2e/account.spec.ts b/frontend/e2e/account.spec.ts
+index 26ee327..3a6229a 100644
+--- a/frontend/e2e/account.spec.ts
++++ b/frontend/e2e/account.spec.ts
+@@ -1,5 +1,4 @@
+-import { financeLogin } from "./finance-login";
+-import { sign } from "node:crypto";
++import { financeLogin, installGoogleFixture } from "./finance-login";
+ import { test, expect } from "@playwright/test";
+ 
+ test("Google and CBT share one sign-in card on mobile", async ({ page }) => {
+@@ -34,28 +33,7 @@ test("closed beta remains available when Google cannot load", async ({ page }) =
+ });
+ 
+ test("a Google user creates one workspace, signs out, and returns to it", async ({ page }) => {
+-  await page.exposeFunction("signedGoogleFixture", (clientId: string, nonce: string) => {
+-    const now = Math.floor(Date.now() / 1000);
+-    const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
+-    const head = encode({ alg: "RS256", kid: "local-fixture" });
+-    const body = encode({ iss: "https://accounts.google.com", aud: clientId, sub: "fixture-user",
+-      email: "analyst@example.test", email_verified: true, nonce, iat: now, exp: now + 120 });
+-    const signature = sign("RSA-SHA256", Buffer.from(head + "." + body), process.env.TRADE_E2E_SIGNING_KEY!);
+-    return [head, body, signature.toString("base64url")].join(".");
+-  });
+-  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
+-    contentType: "application/javascript",
+-    body: `let config;
+-      window.google = {accounts: {id: {
+-        initialize(options) { config = options; },
+-        renderButton(element) {
+-          const button = document.createElement('button');
+-          button.textContent = 'Use test Google account';
+-          button.onclick = async () => config.callback({credential: await window.signedGoogleFixture(config.client_id,config.nonce)});
+-          element.append(button);
+-        }
+-      }}};`,
+-  }));
++  await installGoogleFixture(page, "fixture-user");
+   const nav = page.getByRole("navigation", { name: "Workspace" });
+   await page.goto("/");
+   await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
+@@ -193,7 +171,15 @@ test("an ungranted Google user cannot unlock member routes by completing setup",
+   expect(setup.ok()).toBeTruthy();
+   const session = await (await page.request.get("/api/v1/auth/session")).json();
+   expect(session.grant_expires).toBeNull();
+-  for (const path of ["/dashboard","/dashboard/sample/source","/approvals","/approvals/estimate"]) {
++  const protectedPages = [
++    "/dashboard", "/dashboard/sample", "/dashboard/sample/source", "/approvals", "/approvals/estimate",
++    "/workspaces/" + session.workspaces[0].workspace_id + "/reviews",
++  ];
++  if (process.env.FINANCE_RESEARCH_PILOT === "1") {
++    const root = "/finance-research-plus";
++    protectedPages.push(root, root + "/articles", root + "/articles/fomc-20240918", root + "/global-markets");
++  }
++  for (const path of protectedPages) {
+     const reply = await page.request.get(path, {maxRedirects:0});
+     expect(reply.status()).toBe(307);
+     expect(reply.headers().location).toContain("/account");
+@@ -204,3 +190,24 @@ test("an ungranted Google user cannot unlock member routes by completing setup",
+   await expect(page.getByText(/Personal access is required/)).toBeVisible();
+   await expect(page.getByRole("link", {name:"Portfolio", exact:true})).toHaveCount(0);
+ });
++
++test("demo is off by default and cannot create a sample session", async ({ request }) => {
++  const response = await request.post("/api/qa-demo");
++  expect(response.status()).toBe(404);
++  expect(response.headers()["set-cookie"]).toBeUndefined();
++});
++
++for (const subject of ["fixture-reviewer", "fixture-pilot"]) {
++  test(subject + " needs workspace membership independently of the personal grant", async ({ page }) => {
++    await financeLogin(page, subject);
++    const workspace = "00000000-0000-4000-8000-000000000002";
++    for (const path of ["/dashboard", "/approvals"]) {
++      expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(200);
++    }
++    const expected = subject === "fixture-reviewer" ? 200 : 404;
++    for (const path of ["/workspaces/" + workspace + "/reviews?status=pending",
++                        "/api/v1/workspaces/" + workspace + "/plans"]) {
++      expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(expected);
++    }
++  });
++}
+diff --git a/frontend/e2e/dashboard.spec.ts b/frontend/e2e/dashboard.spec.ts
+index 04b98b9..8fe5847 100644
+--- a/frontend/e2e/dashboard.spec.ts
++++ b/frontend/e2e/dashboard.spec.ts
+@@ -1,4 +1,4 @@
+-import { financeLogin } from "./finance-login";
++import { financeLogin, installGoogleFixture } from "./finance-login";
+ import { expect, test, type Page } from "@playwright/test";
+ 
+ function reviewToggle(page: Page) {
+@@ -207,9 +207,14 @@ test("the mobile title keeps its line count when Instrument Serif loads", async
+ });
+ 
+ test("sample portfolio stays protected and opens in the dashboard tab", async ({page}) => {
++  // Use the challenge on the login page instead of issuing a competing API challenge.
++  await installGoogleFixture(page);
+   await page.goto("/dashboard/sample");
+   await expect(page).toHaveURL(/login\?next=%2Fdashboard%2Fsample$/);
+-  await signInToDashboard(page);
++  await page.getByRole("button", {name:"Use test Google account"}).click();
++  await expect(page).toHaveURL("/dashboard/sample");
++  await page.getByRole("link",{name:"Back to dashboard"}).click();
++  await expect(page).toHaveURL("/dashboard");
+   await page.setViewportSize({width:360,height:800});
+   await page.getByRole("link",{name:"Sample portfolio snapshot"}).click();
+   await expect(page).toHaveURL("/dashboard/sample");
+diff --git a/frontend/e2e/finance-login.ts b/frontend/e2e/finance-login.ts
+index f60fc88..be0fbec 100644
+--- a/frontend/e2e/finance-login.ts
++++ b/frontend/e2e/finance-login.ts
+@@ -18,3 +18,28 @@ export async function financeLogin(page: Page, subject = "fixture-member") {
+   });
+   expect(response.ok()).toBeTruthy();
+ }
++
++export async function installGoogleFixture(page: Page, subject = "fixture-member") {
++  await page.exposeFunction("signedGoogleFixture", (clientId: string, nonce: string) => {
++    const now = Math.floor(Date.now() / 1000);
++    const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
++    const head = encode({ alg: "RS256", kid: "local-fixture" });
++    const body = encode({ iss: "https://accounts.google.com", aud: clientId, sub: subject,
++      email: subject + "@example.test", email_verified: true, nonce, iat: now, exp: now + 120 });
++    const signature = sign("RSA-SHA256", Buffer.from(head + "." + body), process.env.TRADE_E2E_SIGNING_KEY!);
++    return [head, body, signature.toString("base64url")].join(".");
++  });
++  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
++    contentType: "application/javascript",
++    body: `let config;
++      window.google = {accounts: {id: {
++        initialize(options) { config = options; },
++        renderButton(element) {
++          const button = document.createElement('button');
++          button.textContent = 'Use test Google account';
++          button.onclick = async () => config.callback({credential: await window.signedGoogleFixture(config.client_id,config.nonce)});
++          element.append(button);
++        }
++      }}};`,
++  }));
++}
+diff --git a/frontend/e2e/journeys.spec.ts b/frontend/e2e/journeys.spec.ts
+index 0e51e02..271f450 100644
+--- a/frontend/e2e/journeys.spec.ts
++++ b/frontend/e2e/journeys.spec.ts
+@@ -1,3 +1,4 @@
++import { installGoogleFixture } from "./finance-login";
+ import { expect, test } from "@playwright/test";
+ import { reviewEntry, returnPath } from "../lib/access";
+ import { marketQuery } from "../lib/market-return";
+@@ -7,7 +8,8 @@ const reviews = "/workspaces/" + id + "/reviews";
+ 
+ test("review entry follows membership and setup", () => {
+   expect(reviewEntry({role:"public"})).toBeNull();
+-  const user = {role:"user"} as const;
++  expect(reviewEntry({role:"user", workspaceIds:[id]})).toBeNull();
++  const user = {role:"user", entitled:true} as const;
+   expect(reviewEntry({...user,needsSetup:true})?.href).toBe("/account");
+   expect(reviewEntry(user)?.label).toBe("Workspace access");
+   expect(reviewEntry({...user,workspaceIds:[id]})?.href).toBe(reviews+"?status=pending");
+@@ -29,11 +31,9 @@ test("a second tab can log in and out without clearing the public note", async (
+   const note = page.locator("#plan-message");
+   await note.fill("Keep this draft");
+   const other = await context.newPage();
++  await installGoogleFixture(other);
+   await other.goto("/dashboard/sample");
+-  const form = other.getByRole("form",{name:"Local test account"});
+-  await form.getByLabel("Username").fill("admin");
+-  await form.getByLabel("Password").fill("admin");
+-  await form.getByRole("button").click();
++  await other.getByRole("button", {name:"Use test Google account"}).click();
+   await expect(other).toHaveURL("/dashboard/sample");
+   await expect(page.locator('header a[href="/account"]')).toBeAttached();
+   await expect(note).toHaveValue("Keep this draft");
+diff --git a/frontend/e2e/serve_api.py b/frontend/e2e/serve_api.py
+index a34c973..3a4d9b7 100644
+--- a/frontend/e2e/serve_api.py
++++ b/frontend/e2e/serve_api.py
+@@ -37,13 +37,16 @@ def main():
+             from sqlalchemy import insert
+             import time
+             with engine.begin() as db:
+-                for uid, name in (("fixture-user", None), ("fixture-member", "Member")):
++                for uid, name in (("fixture-user", None), ("fixture-member", "Member"),
++                                  ("fixture-reviewer", "Reviewer"), ("fixture-pilot", "Pilot")):
+                     db.execute(insert(users).values(user_id=uid, google_subject=uid,
+                         email=uid+"@example.test", display_name=name))
+                     db.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=int(time.time())+86400))
+                 workspace = "00000000-0000-4000-8000-000000000002"
+                 db.execute(insert(workspaces).values(workspace_id=workspace, name="Member workspace"))
+                 db.execute(insert(members).values(workspace_id=workspace, user_id="fixture-member", role="owner", status="active"))
++                db.execute(insert(members).values(workspace_id=workspace, user_id="fixture-reviewer",
++                                                  role="reviewer", status="active"))
+             keys = {"keys": [json.loads(os.environ["TRADE_E2E_PUBLIC_JWK"])]}
+             with (patch.object(settings, "GOOGLE_CLIENT_ID", "test-web-client"),
+                   patch.object(google_keys, "fetch_data", return_value=keys)):
+diff --git a/frontend/e2e/standalone-sources.spec.ts b/frontend/e2e/standalone-sources.spec.ts
+index fd37456..733b1aa 100644
+--- a/frontend/e2e/standalone-sources.spec.ts
++++ b/frontend/e2e/standalone-sources.spec.ts
+@@ -1,3 +1,4 @@
++import { installGoogleFixture } from "./finance-login";
+ import { expect, test, type Page } from "@playwright/test";
+ import { readFileSync } from "node:fs";
+ import { resolve } from "node:path";
+@@ -14,14 +15,12 @@ async function checkPage(page:Page) {
+ test.use({viewport:{width:360,height:800}});
+ 
+ test("estimate and portfolio records retain access checks and local navigation",async ({page})=>{
++  await installGoogleFixture(page);
+   for (const path of ["/dashboard/sample/source","/approvals/estimate"]) {
+     await page.goto(path);
+     await expect(page).toHaveURL("/login?next="+encodeURIComponent(path));
+   }
+-  const form = page.getByRole("form",{name:"Local test account"});
+-  await form.getByLabel("Username").fill("admin");
+-  await form.getByLabel("Password").fill("admin");
+-  await form.getByRole("button").click();
++  await page.getByRole("button", {name:"Use test Google account"}).click();
+   await expect(page).toHaveURL("/approvals/estimate");
+   await page.getByRole("link",{name:/Back to transaction plans/}).click();
+   await expect(page).toHaveURL("/approvals");
+diff --git a/frontend/tests/paper-bff.mjs b/frontend/tests/paper-bff.mjs
+index 99ecc43..658d525 100644
+--- a/frontend/tests/paper-bff.mjs
++++ b/frontend/tests/paper-bff.mjs
+@@ -27,7 +27,7 @@ const ai = serve(18732, req => {
+   assert.equal(req.headers.cookie, undefined);
+   assert.equal(req.headers.authorization, "Bearer " + token);
+   calls.push(req.method + " " + req.url);
+-  return { samples: [], next_offset: null, sample: { id: "test" }, cached: true, secret: token };
++  return { samples: [{ id: "pilot-only" }], next_offset: null, sample: { id: "test" }, cached: true, secret: token };
+ });
+ const next = spawn(process.execPath, ["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","18730"],
+   { stdio: "inherit", env: { ...process.env, BACKEND_ORIGIN: "http://127.0.0.1:18731",
+@@ -53,7 +53,13 @@ try {
+   const history = await fetch(url + "?offset=5", { headers });
+   assert.equal(history.status, 200);
+   assert.match(history.headers.get("cache-control"), /no-store/);
+-  assert.deepEqual(await history.json(), { samples: [], next_offset: null });
++  assert.deepEqual(await history.json(), { samples: [{ id: "pilot-only" }], next_offset: null });
++  const otherHistory = await fetch(url + "?offset=5", {
++    headers: { cookie: cookie.replace(/a+$/, "b".repeat(43)) },
++  });
++  assert.equal(otherHistory.status, 403);
++  assert.ok(!(await otherHistory.text()).includes("pilot-only"));
++  assert.equal(calls.length, 1);
+   for (const action of ["reuse", "refresh"]) {
+     const response = await fetch(url + "?action=" + action, { method: "POST", headers });
+     assert.equal(response.status, 200);
+diff --git a/tests/test_market_data.py b/tests/test_market_data.py
+index d209589..7031e1c 100644
+--- a/tests/test_market_data.py
++++ b/tests/test_market_data.py
+@@ -26,27 +26,33 @@ class MarketDataTest(unittest.TestCase):
+         now = datetime.now(timezone.utc)
+         rate = {"base":"EUR", "quote":"USD", "rate":1.1234, "date":now.date().isoformat()}
+         events = []
+-        def inspect(at):
++        def inspect(seconds):
++            row = next(item for item in market.read_snapshot(self.directory)["series"]
++                       if item["symbol"] == "EURUSD")
++            # The recovery fetch may finish well after the start of the test.
++            retrieved = datetime.fromisoformat(row["lastAttempt"]["retrievedAt"].replace("Z", "+00:00"))
++            at = retrieved + timedelta(seconds=seconds)
+             return monitor(self.directory, self.directory / "alerts.sqlite", "EURUSD",
+                            at, 600, 6 * 86400, events.append)
+         self.fetch(["EURUSD"], rate)
+-        self.assertEqual(inspect(now + timedelta(seconds=5)), "healthy")
++        self.assertEqual(inspect(5), "healthy")
+         with patch.object(market, "urlopen", side_effect=OSError("private diagnostic")):
+             market.collect(["EURUSD"], self.directory)
+         for _ in range(2):
+-            self.assertEqual(inspect(now + timedelta(seconds=6)), "retrieval-failed")
++            self.assertEqual(inspect(6), "retrieval-failed")
+         self.assertEqual(len(events), 1)
+         self.assertNotIn("private diagnostic", str(events))
+         self.assertEqual(market.read_snapshot(self.directory)["series"][1]["observation"]["observedAt"], rate["date"])
+         self.fetch(["EURUSD"], rate)
+-        self.assertEqual(inspect(now + timedelta(seconds=10)), "healthy")
++        self.assertEqual(inspect(10), "healthy")
+         self.assertEqual(events[-1]["status"], "healthy")
+-        self.assertEqual(inspect(now + timedelta(seconds=601)), "attempt-overdue-or-invalid")
++        self.assertEqual(inspect(600), "healthy")
++        self.assertEqual(inspect(601), "attempt-overdue-or-invalid")
+         with tempfile.TemporaryDirectory() as old:
+             old = Path(old)
+             self.directory, original = old, self.directory
+             self.fetch(["EURUSD"], dict(rate, date="2000-01-01"))
+-            self.assertEqual(inspect(now + timedelta(seconds=15)), "observation-stale-or-invalid")
++            self.assertEqual(inspect(15), "observation-stale-or-invalid")
+             self.directory = original
+ 
+     def test_retry_revision_and_failed_retrieval_preserve_evidence(self):
