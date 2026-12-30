@@ -19,11 +19,11 @@ const shortcuts = [
 ];
 
 type Workspace = { workspace_id: string; name: string; role: string };
-type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
+type Account = { grant_expires?: number; email: string; display_name: string | null; workspaces: Workspace[] };
 type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; demo: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
-export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "account"; next: string; qaDemo?: boolean }) {
+export function AccountPanel({ page, next, qaDemo = false, clearSample = false }: { page: "login" | "account"; next: string; qaDemo?: boolean; clearSample?: boolean }) {
   const demoLogin = page === "login" && qaDemo;
   const [view, setView] = useState<View>(demoLogin
     ? { kind: "guest", google: false, testAdmin: true, demo: true, beta: false }
@@ -38,6 +38,10 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
     const controller = new AbortController();
     async function load() {
       try {
+        if (clearSample) {
+          const cleared = await fetch("/api/qa-demo", {method:"DELETE", signal:controller.signal});
+          if (!cleared.ok && cleared.status !== 404) throw new Error();
+        }
         // The server already checked the guest on the protected QA login page.
         const response = demoLogin ? null : await fetch(qaDemo ? "/api/qa-demo" : "/api/v1/auth/session",
           { cache: "no-store", signal: controller.signal });
@@ -66,7 +70,7 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
     }
     void load();
     return () => controller.abort();
-  }, [page, next, qaDemo, demoLogin]);
+  }, [page, next, qaDemo, demoLogin, clearSample]);
 
   const submit = useCallback(async (path: string, payload?: object) => {
     if (submitting.current) return;
@@ -125,11 +129,12 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
   }
 
   const account = view.kind === "member" ? view.account : null;
+  const entitled = (account?.grant_expires ?? 0) > 0;
   const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
     <div className={`feed-rail ${styles.rail}`}>
       {account?.display_name ? <nav aria-label="Quick links">
-        {shortcuts.map(({ href, label, icon: Icon }) => (
+        {shortcuts.filter(link => entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href}><Icon size={18} aria-hidden/>{label}</Link>
         ))}
       </nav> : <>
@@ -173,7 +178,7 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
         <input id="test-username" name={qaDemo ? undefined : "username"} autoComplete={qaDemo ? "off" : "username"} disabled={busy} required />
         <label htmlFor="test-password">Password</label>
         <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
-        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens the demo without creating an account.</p>}
+        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens public examples only. Sign out to switch accounts.</p>}
         <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace</button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
@@ -187,6 +192,7 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
         </div>
         {signOut}
       </header>
+      {!entitled && !qaDemo && <p>Personal access is required for member pages. Signing in or creating a workspace does not grant access.</p>}
       {account.display_name === null && !settingUp && <section className="account-card">
         <h2>Your first workspace</h2>
         <p>Create a workspace to access your portfolio and transaction plans.</p>
@@ -207,9 +213,9 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
           {account.workspaces.map(w => <div key={w.workspace_id} className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
             <div><strong>{w.name}</strong><small>{w.role}</small></div>
-            <Link prefetch={false}
+            {entitled && <Link prefetch={false}
               href={"/workspaces/" + encodeURIComponent(w.workspace_id) + "/reviews"}
-              aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>
+              aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>}
           </div>)}
           {qaDemo ? <div className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>

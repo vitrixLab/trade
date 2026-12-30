@@ -16,11 +16,12 @@ function serve(port, handle) {
   });
   return server.listen(port, "127.0.0.1");
 }
+let granted = false;
 const account = serve(18731, req => {
   assert.equal(req.url, "/api/v1/auth/session");
   assert.equal(req.headers.authorization, undefined);
   return { email: req.headers.cookie === cookie ? "pilot@example.test" : "other@example.test",
-    access_role: "user", display_name: "Pilot", expires_at: Date.now()/1000 + 60 };
+    grant_expires: granted ? Date.now()/1000 + 60 : null, access_role: "user", display_name: "Pilot", expires_at: Date.now()/1000 + 60 };
 });
 const ai = serve(18732, req => {
   assert.equal(req.headers.cookie, undefined);
@@ -38,6 +39,9 @@ try {
     try { await fetch(url); break; } catch { await wait(500); }
   }
   assert.equal((await fetch(url)).status, 401);
+  assert.equal((await fetch(url, { headers: { cookie: cookie.replace(/a+$/, "b".repeat(43)) } })).status, 403);
+  assert.equal((await fetch(url, { headers: { cookie } })).status, 403);
+  granted = true;
   assert.equal((await fetch(url, { headers: { cookie: cookie.replace(/a+$/, "b".repeat(43)) } })).status, 403);
   const headers = { cookie, origin, "x-paper-action": "generate" };
   assert.equal((await fetch(url, { method: "POST", headers: { ...headers, origin: "https://other.test" } })).status, 403);

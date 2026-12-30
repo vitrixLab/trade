@@ -7,7 +7,7 @@ import { Skeleton } from "@/app/ui-skeleton";
 import { SourceLink } from "@/app/source-link";
 import {useEffect, useState} from "react";
 import {quoteSources, usStocks, type SpotSnapshot} from "@/lib/spot-prices";
-import markets from "./equity-markets.json";
+import type marketData from "./equity-markets.json";
 import styles from "./markets.module.css";
 
 const usd = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
@@ -19,7 +19,7 @@ const benchmarks = [
 ] as const;
 type Close = {level:number;date:string};
 
-export function Stocks() {
+export function Stocks({markets}:{markets: typeof marketData}) {
   const [extra,setExtra] = useState<Record<string,Close|null>>();
   const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">("loading");
   const [snapshot,setSnapshot] = useState<SpotSnapshot>();
@@ -91,7 +91,7 @@ export function Stocks() {
         })}
       </div>
     </section>
-    <WorldMarkets/>
+    <WorldMarkets markets={markets}/>
     <section className={`trade-scallops ${styles.metric}`}>
       <h2>US equities</h2>
       <small>USD per share · Delayed quotes and dated fund holdings. These are not live prices.</small>
@@ -116,7 +116,7 @@ function display(value:number|null) {
   return value == null ? "N/A" : shortUsd.format(value);
 }
 
-function WorldMarkets() {
+function WorldMarkets({markets}:{markets: typeof marketData}) {
   const params=useSearchParams();
   const sort=params.get("rank")==="traded"?"traded":"cap";
   const expanded=params.get("all")==="1";

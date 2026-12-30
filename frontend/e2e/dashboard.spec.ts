@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import { expect, test, type Page } from "@playwright/test";
 
 function reviewToggle(page: Page) {
@@ -5,12 +6,8 @@ function reviewToggle(page: Page) {
 }
 
 async function signInToDashboard(page: Page) {
+  await financeLogin(page);
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
-  const form = page.getByRole("form", { name: "Local test account" });
-  await form.getByLabel("Username").fill("admin");
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button", { name: "Sign in to test workspace" }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
 }
 

@@ -140,7 +140,7 @@ export default async function ReviewsPage({
   const access = await readAccess();
   if (access.role === "demo") redirect("/workspace");
   if (access.unavailable) throw new Error("Could not verify your session.");
-  if (access.role !== "user" || access.needsSetup) {
+  if (access.role !== "user" || !access.entitled || access.needsSetup) {
     const next = "/workspaces/" + workspace_id + "/reviews?status=" + status;
     redirect(withDestination(access.role === "public" ? "/login" : "/account", next));
   }

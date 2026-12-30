@@ -9,7 +9,7 @@ import motion from "@/app/chart-loading.module.css";
 import chart from "./charts.module.css";
 import {ArrowUpRight} from "lucide-react";
 import {paginate} from "../../pagination";
-import snapshot from "./gdp.json";
+import type snapshot from "./gdp.json";
 import styles from "./markets.module.css";
 
 const dollars = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2});
@@ -29,7 +29,7 @@ function Pages({current,pages,go}:{current:number;pages:number;go:(n:number)=>vo
   </nav>;
 }
 
-export function Economies() {
+export function Economies({snapshot: data}:{snapshot: typeof snapshot}) {
   const [comparing,setComparing]=useState(false);
   const params=useSearchParams();
   const requested=params.get("year");
@@ -39,12 +39,12 @@ export function Economies() {
   const page=params.get("page") ?? "1";
   const go=(n:number)=>setQuery({page:String(n)});
   const codes=Array.from(new Set((params.get("compare")??"").split(",")))
-    .filter(code=>snapshot.economies.some(r=>r.code===code)).slice(0,5);
-  const selected=codes.map(code=>snapshot.economies.find(r=>r.code===code)!);
+    .filter(code=>data.economies.some(r=>r.code===code)).slice(0,5);
+  const selected=codes.map(code=>data.economies.find(r=>r.code===code)!);
   function toggle(code:string) {
     setQuery({compare:(codes.includes(code)?codes.filter(c=>c!==code):[...codes,code]).join(",")});
   }
-  const ranked = [...snapshot.economies].sort((a,b)=>b.usd[year]-a.usd[year]);
+  const ranked = [...data.economies].sort((a,b)=>b.usd[year]-a.usd[year]);
   const rows = ranked.map((r,i)=>({...r,rank:i+1})).filter(r=>
     (r.name+" "+r.code).toLowerCase().includes(term.trim().toLowerCase()));
   if (sort==="name") rows.sort((a,b)=>a.name.localeCompare(b.name,"en"));
@@ -75,7 +75,7 @@ export function Economies() {
           <div className={chart.choices}>{[...new Set([...codes,...entries.map(r=>r.code)])].map(code=>
             <button type="button" key={code} aria-pressed={codes.includes(code)}
               disabled={codes.length>=5 && !codes.includes(code)} onClick={()=>toggle(code)}>
-              {snapshot.economies.find(r=>r.code===code)?.name}
+              {data.economies.find(r=>r.code===code)?.name}
             </button>)}</div>
         </div>}
         <Views name="GDP" param="chart" modes={["Bars","Columns","Trends","Treemap","Table"]}>{mode=>{
@@ -95,8 +95,8 @@ export function Economies() {
         }}</Views>
       </>}
       <Pages current={current} pages={pages} go={go}/>
-      <small>World Development Indicators · Source updated {snapshot.updated}. Values rounded for display.</small>
-      <SourceLink href={snapshot.source}>Source data ↗</SourceLink> · <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>
+      <small>World Development Indicators · Source updated {data.updated}. Values rounded for display.</small>
+      <SourceLink href={data.source}>Source data ↗</SourceLink> · <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>
     </section>
   </>;
 }

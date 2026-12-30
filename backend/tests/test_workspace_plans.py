@@ -108,6 +108,9 @@ class WorkspacePlansTests(unittest.TestCase):
                     display_name="Invitee",
                 )
             )
+            from app.db.accounts import app_grants
+            for uid in db.scalars(select(users.c.user_id)).all():
+                db.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=2147483647))
             db.execute(
                 insert(workspaces).values(
                     workspace_id="ws-alpha", name="Alpha workspace"
@@ -771,6 +774,67 @@ class WorkspacePlansTests(unittest.TestCase):
                 self.assertEqual(recorded.status_code, 200, recorded.text)
                 retry = self._post(returning_reviewer, path, json=original, headers=headers)
                 self.assertEqual(retry.status_code, 409, retry.text)
+
+    def test_grants_scope_and_expire_during_session(self):
+        from app.grants import manage, summary
+        from app.db.accounts import app_grants
+        path = "/api/v1/workspaces/ws-alpha/plans"
+        self.assertEqual(TestClient(app).get(path).status_code, 401)
+        self.assertEqual(self._as("user-invitee").get(path).status_code, 404)
+        with self.Session.begin() as db:
+            manage(db, "revoke", "user-owner")
+            manage(db, "revoke", "user-owner")
+            self.assertEqual(summary(db)["revoked"], 1)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self._post(self.client, "/api/v1/workspaces/ws-alpha/invitations",
+                                   json={"invited_email":"nobody@example.test","role":"reviewer"}).status_code, 403)
+        self.assertIsNone(self.client.get("/api/v1/auth/session").json()["grant_expires"])
+        with self.Session.begin() as db:
+            db.execute(app_grants.delete().where(app_grants.c.user_id == "user-owner"))
+        self.assertEqual(self.client.get(path).status_code, 403)
+        with self.Session.begin() as db:
+            end = int(time.time()) + 300
+            manage(db, "grant", "user-owner", end, "paid")
+            manage(db, "grant", "user-owner", end, "paid")
+            self.assertEqual(summary(db)["active"], 5)
+        self.assertEqual(self.client.get(path).status_code, 200)
+        with self.Session.begin() as db:
+            db.execute(update(app_grants).where(app_grants.c.user_id == "user-owner").values(expires=int(time.time())))
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self._as("user-reviewer").get(path).status_code, 200)
+
+    def test_shared_identities_cannot_receive_grants(self):
+        from app.grants import manage, expiry
+        with self.Session.begin() as db:
+            for subject in ("", "beta:synthetic"):
+                db.execute(update(users).where(users.c.user_id == "user-owner").values(google_subject=subject))
+                self.assertIsNone(expiry(db, "user-owner"))
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", int(time.time()) + 600)
+
+    def test_single_claim_and_similar_identity(self):
+        from threading import Barrier
+        with self.Session.begin() as db:
+            db.execute(update(users).where(users.c.user_id == "user-viewer").values(email="invitee+other@example.test"))
+            db.execute(insert(workspace_invitations).values(
+                invitation_id="competing", workspace_id="ws-alpha", invited_email="invitee@example.test",
+                role="reviewer", token="single-use", expires=int(time.time()) + 3600, created_by="user-owner"))
+        path = "/api/v1/workspaces/ws-alpha/invitations/single-use/accept"
+        self.assertEqual(self._post(self._as("user-viewer"), path).status_code, 403)
+        clients = [self._as(uid) for uid in ("user-invitee","user-invitee","user-viewer")]
+        barrier = Barrier(3)
+        def attempt(client):
+            barrier.wait(timeout=10)
+            return self._post(client, path).status_code
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            results = list(pool.map(attempt, clients))
+        self.assertEqual(sorted(results[:2]), [200, 404])
+        self.assertIn(results[2], (403, 404))
+        with self.Session() as db:
+            self.assertIsNotNone(db.scalar(select(workspace_invitations.c.consumed_at).where(
+                workspace_invitations.c.token == "single-use")))
+            self.assertEqual(db.scalars(select(members.c.role).where(
+                members.c.user_id == "user-invitee")).all(), ["reviewer"])
 
     # ---------------------------------------------------------------- invite
 

@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.grants import expiry
 from app.db.accounts import blog_entitlements, blog_recovery, blog_submissions, challenges, members, sessions, users, workspaces
 from app.db.session import get_db
 
@@ -121,7 +122,7 @@ def read_session(request: Request, response: Response, db: Session = Depends(get
     if LEGACY_SESSION in request.cookies and SESSION not in request.cookies:
         set_cookie(response, SESSION, request.cookies[LEGACY_SESSION], max(0, session.expires - int(time.time())))
         response.delete_cookie(LEGACY_SESSION, path=COOKIE_PATH)
-    return {**account_view(db, session.user_id), "access_role": "user", "expires_at": session.expires}
+    return {**account_view(db, session.user_id), "grant_expires": expiry(db, session.user_id), "access_role": "user", "expires_at": session.expires}
 
 
 def browser_session_digests(request: Request):

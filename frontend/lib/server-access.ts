@@ -6,7 +6,7 @@ import { type AccessRole, canOpen, siteLinks, withDestination } from "./access";
 import { backendOrigin } from "./backend-origin.mjs";
 import { demoCookie, demoPreview } from "./qa-demo.mjs";
 
-export type SiteAccess = { role: AccessRole; workspaceIds?: string[]; validFor?: number; needsSetup?: boolean; unavailable?: boolean; paperPilot?: boolean };
+export type SiteAccess = { role: AccessRole; entitled?: boolean; workspaceIds?: string[]; validFor?: number; needsSetup?: boolean; unavailable?: boolean; paperPilot?: boolean };
 
 export const readAccess = cache(async (): Promise<SiteAccess> => {
   const jar = await cookies();
@@ -27,10 +27,13 @@ export const readAccess = cache(async (): Promise<SiteAccess> => {
     if (response.ok) {
       const account = await response.json();
       if (account.access_role === "user" && Number.isFinite(account.expires_at)) {
-        return { role: "user", validFor: Math.max(1000, account.expires_at * 1000 - Date.now() + 1000),
-          workspaceIds: account.workspaces?.map((w: { workspace_id: string }) => w.workspace_id),
+        const entitled = Number.isFinite(account.grant_expires) && account.grant_expires * 1000 > Date.now()
+          && account.expires_at * 1000 > Date.now();
+        const until = entitled ? Math.min(account.grant_expires, account.expires_at) : account.expires_at;
+        return { role: "user", entitled, validFor: Math.max(1000, until * 1000 - Date.now() + 1000),
+          workspaceIds: entitled ? account.workspaces?.map((w: { workspace_id: string }) => w.workspace_id) : [],
           needsSetup: account.display_name === null,
-          paperPilot: Boolean(process.env.PAPER_PILOT_EMAIL && process.env.PAPER_RESEARCH_TOKEN &&
+          paperPilot: Boolean(entitled && process.env.PAPER_PILOT_EMAIL && process.env.PAPER_RESEARCH_TOKEN &&
             process.env.AI_BACKEND_ORIGIN && account.email === process.env.PAPER_PILOT_EMAIL &&
             account.display_name && account.expires_at * 1000 > Date.now()) };
       }
@@ -44,7 +47,7 @@ export async function requirePage(path: string, next = path) {
   const access = await readAccess();
   if (!canOpen(access, path)) {
     if (access.unavailable) throw new Error("Could not verify your session.");
-    redirect(withDestination(access.role === "user" ? "/account" : "/login", next));
+    redirect(withDestination(access.role === "public" ? "/login" : "/account", next));
   }
   return access;
 }

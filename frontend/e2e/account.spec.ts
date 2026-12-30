@@ -1,3 +1,4 @@
+import { financeLogin } from "./finance-login";
 import { sign } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
@@ -88,6 +89,9 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
   await expect(google).toBeVisible();
   await expect(otherTab).toHaveURL(/\/login\?next=%2Fapprovals/);
   await otherTab.close();
+  // Both tabs requested a browser-scoped Google nonce after logout.
+  // Start a fresh challenge after closing the second login page.
+  await page.reload();
   expect((await page.request.get("/api/v1/auth/session")).status()).toBe(401);
   await google.click();
   await expect(page.getByText("Magnolia Research", { exact: true })).toBeVisible();
@@ -121,7 +125,8 @@ test("the local admin logs in without Google and returns to the same owned works
   await expect(page.getByText("Incorrect username or password.")).toBeVisible();
   await form.getByLabel("Password").fill("admin");
   await login.click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expect(page).toHaveURL(/\/account\?next=%2Fapprovals$/);
+  await expect(page.getByText(/Personal access is required/)).toBeVisible();
   const demo = page.locator("header nav").getByRole("link", { name: "Review demo", exact: true });
   await expect(demo).toHaveCount(0);
   await page.getByRole("link", { name: "Account", exact: true }).click();
@@ -144,16 +149,12 @@ test("the local admin logs in without Google and returns to the same owned works
 
 test("account quick links support narrow screens and keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
+  await financeLogin(page);
   await page.goto("/account");
-  const form = page.getByRole("form", { name: "Local test account" });
   const shortcuts = page.getByRole("navigation", { name: "Quick links" });
-  await form.getByLabel("Username").fill("admin");
-  await expect(shortcuts).toHaveCount(0);
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button").click();
   await expect(shortcuts).toBeVisible();
   await expect(shortcuts.getByRole("link")).toHaveCount(6);
-  const reviews = page.getByRole("link", { name: "Review plans for Admin test workspace" });
+  const reviews = page.getByRole("link", { name: "Review plans for Member workspace" });
   await expect(reviews).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews$/);
   expect((await reviews.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Skip to content" }).focus();
@@ -181,4 +182,25 @@ test("account quick links support narrow screens and keyboard navigation", async
   await expect(page.getByRole("heading",{level:1})).toHaveText("Decided plans");
   await expect(status.getByRole("link",{name:"Decided plans"})).toHaveAttribute("aria-current","page");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("an ungranted Google user cannot unlock member routes by completing setup", async ({page}) => {
+  await financeLogin(page, "fixture-no-grant");
+  const setup = await page.request.post("/api/v1/auth/onboarding", {
+    headers: { Origin: "http://127.0.0.1:13000" },
+    data: {display_name: "Guest", workspace_name: "Private sample"},
+  });
+  expect(setup.ok()).toBeTruthy();
+  const session = await (await page.request.get("/api/v1/auth/session")).json();
+  expect(session.grant_expires).toBeNull();
+  for (const path of ["/dashboard","/dashboard/sample/source","/approvals","/approvals/estimate"]) {
+    const reply = await page.request.get(path, {maxRedirects:0});
+    expect(reply.status()).toBe(307);
+    expect(reply.headers().location).toContain("/account");
+  }
+  const plans = "/api/v1/workspaces/" + session.workspaces[0].workspace_id + "/plans";
+  expect((await page.request.get(plans)).status()).toBe(403);
+  await page.goto("/dashboard");
+  await expect(page.getByText(/Personal access is required/)).toBeVisible();
+  await expect(page.getByRole("link", {name:"Portfolio", exact:true})).toHaveCount(0);
 });

@@ -39,6 +39,7 @@ from app.db.plans import (
     workspace_invitations,
 )
 from app.db.session import get_db
+from app.grants import expiry
 from app.api.v1.endpoints.account import SESSION, active_session, from_frontend
 
 router = APIRouter()
@@ -59,6 +60,8 @@ def get_workspace_member(
     # Validate the session (excluding test-admin sessions outside their
     # permitted environment).
     user_id, _expires = active_session(request, db)
+    if not expiry(db, user_id):
+        raise HTTPException(403, "Individual access required.")
 
     membership = db.execute(
         select(members.c.role, members.c.status).where(
@@ -382,6 +385,8 @@ def accept_invitation(
     # Invitation acceptance grants membership, so we validate the session
     # without requiring prior workspace membership.
     user_id, _expires = active_session(request, db)
+    if not expiry(db, user_id):
+        raise HTTPException(403, "Individual access required.")
     now = int(time.time())
     invitation = db.execute(
         select(workspace_invitations).where(
@@ -403,16 +408,21 @@ def accept_invitation(
             status.HTTP_403_FORBIDDEN, "This invitation was issued to a different email address."
         )
 
+    claimed = db.execute(update(workspace_invitations).where(
+        workspace_invitations.c.invitation_id == invitation.invitation_id,
+        workspace_invitations.c.consumed_at.is_(None),
+        workspace_invitations.c.expires > int(time.time()),
+    ).values(consumed_at=_now()))
+    if claimed.rowcount != 1:
+        raise HTTPException(404, "Invitation not found or already consumed.")
+
     # Idempotent: a membership already granted is not recreated.
     try:
-        db.execute(
-            insert(members).values(
-                workspace_id=workspace_id,
-                user_id=user_id,
-                role=invitation.role,
-                status="active",
-            )
-        )
+        with db.begin_nested():
+            db.execute(insert(members).values(
+                workspace_id=workspace_id, user_id=user_id,
+                role=invitation.role, status="active",
+            ))
     except IntegrityError:
         existing = db.execute(
             select(members.c.status).where(
@@ -423,11 +433,6 @@ def accept_invitation(
         if existing is None or existing.status != "active":
             raise
 
-    db.execute(
-        update(workspace_invitations)
-        .where(workspace_invitations.c.token == token)
-        .values(consumed_at=_now())
-    )
     db.commit()
     return MembershipResponse(
         workspace_id=workspace_id,

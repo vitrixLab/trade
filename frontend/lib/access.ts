@@ -14,23 +14,24 @@ export const siteLinks = [
   { path: "/account", label: "Account", access: "user" },
 ] as const;
 
-export function canOpen(access: { role: AccessRole; needsSetup?: boolean }, path: string) {
+export function canOpen(access: { role: AccessRole; entitled?: boolean; needsSetup?: boolean }, path: string) {
   const link = siteLinks.find(item => item.path === path);
   if (!link) return false;
-  if (path.startsWith("/finance-research-plus")) {
-    return process.env.FINANCE_RESEARCH_PILOT === "1" && (access.role === "user" || access.role === "demo");
-  }
   if (link.access === "public") return true;
-  // Only these routes have an isolated sample view. New user pages stay closed.
-  if (access.role === "demo") return ["/account", "/dashboard", "/approvals"].includes(path);
-  return access.role === "user" && (!access.needsSetup || link.path === "/account");
+  if (path === "/account") return access.role !== "public";
+  if (access.role !== "user" || access.entitled !== true) return false;
+  if (path.startsWith("/finance-research-plus")) {
+    return process.env.FINANCE_RESEARCH_PILOT === "1";
+  }
+  return !access.needsSetup;
 }
 
 const queuePath = /^\/workspaces\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/reviews(?:\?status=(?:pending|decided))?$/;
 
-export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; workspaceIds?: string[] }) {
+export function reviewEntry(access: { role: AccessRole; entitled?: boolean; needsSetup?: boolean; workspaceIds?: string[] }) {
   if (access.role === "demo") return { href: "/workspace", label: "Sample reviews" };
   if (access.role !== "user") return null;
+  if (!access.entitled) return null;
   if (access.needsSetup) return { href: "/account", label: "Finish setup" };
   const ids = access.workspaceIds ?? [];
   const href = "/workspaces/" + ids[0] + "/reviews?status=pending";

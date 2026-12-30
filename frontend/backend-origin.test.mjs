@@ -13,18 +13,20 @@ test('public demo only on the opted-in QA v2 custom domain', () => {
   const host = 'trade.thekeithhopkins.com';
   const env = { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2',
     QA_DEMO_ENABLED: '1' };
-  assert.deepEqual(demoPreview(host, env), { origin: 'https://' + host, marker: 'public-sample-v2' });
+  assert.deepEqual(demoPreview(host, env, Date.parse("2027-01-08T15:59:59Z")), { origin: 'https://' + host, marker: 'public-sample-v2' });
+  assert.equal(demoPreview(host, env, Date.parse("2027-01-08T16:00:00Z")), undefined);
   assert.equal(demoPreview('trade-dev.thekeithhopkins.com', env), undefined);
   for (const override of [{ QA_DEMO_ENABLED: undefined }, { VERCEL_ENV: 'preview' }, { VERCEL_GIT_COMMIT_REF: 'main' }]) {
     assert.equal(demoPreview(host, { ...env, ...override }), undefined);
   }
 });
 
-test('the opt-in sample has no deadline and stays on its QA preview host', () => {
+test('the opt-in sample expires and stays on its QA preview host', () => {
   const host = 'qa-fixture.vercel.app';
   const env = { VERCEL: '1', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2',
     VERCEL_BRANCH_URL: host, QA_DEMO_ENABLED: '1' };
-  assert.deepEqual(demoPreview(host, { ...env, QA_DEMO_UNTIL: '2000-01-01T00:00:00Z' }),
+  assert.equal(demoPreview(host, { ...env, QA_DEMO_UNTIL: '2000-01-01T00:00:00Z' }), undefined);
+  assert.deepEqual(demoPreview(host, env, Date.parse('2027-01-01')),
     { origin: 'https://' + host, marker: 'sample-v2' });
   assert.equal(demoPreview('another.vercel.app', env), undefined);
   assert.equal(demoPreview('example.com', { ...env, VERCEL_BRANCH_URL: 'example.com' }), undefined);

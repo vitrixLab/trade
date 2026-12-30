@@ -131,6 +131,9 @@ class DeploymentTests(unittest.TestCase):
             conn.execute(insert(users).values(
                 user_id="u-gone", google_subject="g-gone",
                 email="gone@example.test", display_name="Former reviewer"))
+            from app.db.accounts import app_grants
+            for uid in ("u-owner", "u-reviewer", "u-gone"):
+                conn.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=2147483647))
             conn.execute(insert(workspaces).values(workspace_id="ws1", name="W1"))
             conn.execute(insert(workspaces).values(workspace_id="ws2", name="W2"))
             conn.execute(insert(members).values(

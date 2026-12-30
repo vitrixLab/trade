@@ -32,6 +32,18 @@ def main():
         if "TRADE_E2E_PUBLIC_JWK" in os.environ:
             from app.api.v1.endpoints.account import google_keys, settings
 
+            # Only individual synthetic Google identities receive member access.
+            from app.db.accounts import users, app_grants, members, workspaces
+            from sqlalchemy import insert
+            import time
+            with engine.begin() as db:
+                for uid, name in (("fixture-user", None), ("fixture-member", "Member")):
+                    db.execute(insert(users).values(user_id=uid, google_subject=uid,
+                        email=uid+"@example.test", display_name=name))
+                    db.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=int(time.time())+86400))
+                workspace = "00000000-0000-4000-8000-000000000002"
+                db.execute(insert(workspaces).values(workspace_id=workspace, name="Member workspace"))
+                db.execute(insert(members).values(workspace_id=workspace, user_id="fixture-member", role="owner", status="active"))
             keys = {"keys": [json.loads(os.environ["TRADE_E2E_PUBLIC_JWK"])]}
             with (patch.object(settings, "GOOGLE_CLIENT_ID", "test-web-client"),
                   patch.object(google_keys, "fetch_data", return_value=keys)):

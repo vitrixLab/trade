@@ -30,9 +30,13 @@ export async function POST(request: NextRequest) {
 }
 
 export function DELETE(request: NextRequest) {
-  const preview = demoPreview(request.headers.get("host"));
-  if (!preview) return error(404);
-  if (request.headers.get("origin") !== preview.origin) return error(403);
+  const host = request.headers.get("host");
+  const preview = demoPreview(host);
+  // A stale sample cookie suppresses API forwarding even after the opt-in ends.
+  // Allow only its removal, never renewal, after the off switch.
+  if (!preview && (!host || !request.cookies.has(demoCookie))) return error(404);
+  const expected = preview?.origin ?? request.nextUrl.protocol + "//" + host;
+  if (request.headers.get("origin") !== expected) return error(403);
   const response = new NextResponse(null, { status: 204, headers });
   response.cookies.set(demoCookie, "", { ...attributes, maxAge: 0 });
   return response;

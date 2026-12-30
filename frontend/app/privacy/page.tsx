@@ -9,9 +9,9 @@ export const metadata = {
 export default function Page() {
   return <SiteNotice title="Privacy policy">
       <section><h2>QA test account</h2>
-        <p>Your browser checks the demo username and password locally. It sends an empty sign-in request to this site, which sets a session cookie for sample pages. This creates no member account or workspace membership. Signing out clears the demo cookie.</p></section>
+        <p>Your browser checks the demo username and password locally. It sends an empty sign-in request to this site, which sets a session cookie for sample pages. This opens public examples only and creates no member account or workspace membership. Signing out clears the demo cookie.</p></section>
       <section><h2>Member accounts and workspace data</h2>
-        <p>Member sign-in uses a separate session cookie. The service processes account identifiers, email, display name and workspace membership to provide access. Submitted plans and review decisions in member workspaces are sent to the research backend. Signing out ends access through the session and does not delete server records.</p></section>
+        <p>Member sign-in uses a separate session cookie. Protected features require an individual grant that can expire or be revoked. The service processes account identifiers, email, display name and workspace membership to provide access. Submitted plans and review decisions in member workspaces are sent to the research backend. Signing out ends access through the session and does not delete server records.</p></section>
       <section><h2>On this device</h2>
         <p>Review markers and market bookmarks use local storage. Demo plan progress uses session storage for the tab. Clear site data in your browser to remove local preferences and cookies. Downloaded files stay on your device until you remove them.</p></section>
       <section><h2>Requests and external services</h2>

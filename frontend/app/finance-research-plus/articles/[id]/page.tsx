@@ -1,5 +1,6 @@
 import { SourceLink } from "@/app/source-link";
 import { InstitutionMark } from "../../institution-mark";
+import {requirePage} from "@/lib/server-access";
 import {notFound} from "next/navigation";
 import {articles} from "../../fixtures";
 import {library,ResearchShell} from "../../shell";
@@ -10,6 +11,7 @@ import Link from "next/link";
 type Props = {params:Promise<{id:string}>;searchParams:Promise<ReadingQuery>};
 
 export async function generateMetadata({params}:Props) {
+  await requirePage(library);
   const {id} = await params;
   const item = articles.find(a=>a.id===id);
   return {title:(item?.title ?? "Publication unavailable")+" | Finance Research+"};
@@ -24,6 +26,7 @@ export default async function Article({params,searchParams}:Props) {
     if (typeof value==="string" && articles.some(a=>a[key]===value)) filters.set(key,value);
   }
   if (typeof query.page==="string" && pageQuery(query.page)) filters.set("page",query.page);
+  await requirePage(library);
   const {id} = await params;
   const item = articles.find(a=>a.id===id);
   if (!item) notFound();
