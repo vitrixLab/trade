@@ -1,3 +1,4 @@
+import { installGoogleFixture } from "./finance-login";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,14 +15,12 @@ async function checkPage(page:Page) {
 test.use({viewport:{width:360,height:800}});
 
 test("estimate and portfolio records retain access checks and local navigation",async ({page})=>{
+  await installGoogleFixture(page);
   for (const path of ["/dashboard/sample/source","/approvals/estimate"]) {
     await page.goto(path);
     await expect(page).toHaveURL("/login?next="+encodeURIComponent(path));
   }
-  const form = page.getByRole("form",{name:"Local test account"});
-  await form.getByLabel("Username").fill("admin");
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button").click();
+  await page.getByRole("button", {name:"Use test Google account"}).click();
   await expect(page).toHaveURL("/approvals/estimate");
   await page.getByRole("link",{name:/Back to transaction plans/}).click();
   await expect(page).toHaveURL("/approvals");

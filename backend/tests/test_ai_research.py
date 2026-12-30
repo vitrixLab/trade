@@ -443,6 +443,27 @@ class AIResearchEndpointTests(unittest.TestCase):
             complete.assert_not_called()
         self.assertEqual(self._records(), [])
 
+    def test_direct_ai_routes_reject_browser_sessions_and_wrong_role(self):
+        client = self._client(authenticated=False)
+        with patch.object(settings, "DEBUG", False), patch.object(openrouter, "complete_chat") as complete:
+            viewer = jwt.encode({"sub": "synthetic-viewer", "role": "viewer"},
+                                settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+            for method, route in [("GET", "mock-trades"), ("POST", "mock-trades"),
+                                  ("POST", "research"), ("POST", "signal"),
+                                  ("POST", "summarize"), ("POST", "chat")]:
+                for headers, expected in [
+                    ({}, 401),
+                    ({"Cookie": "__Host-trade_qa_demo=public-sample-v2"}, 401),
+                    ({"Cookie": "trade_web_session=" + "a" * 43}, 401),
+                    ({"Authorization": "Bearer " + viewer}, 403),
+                ]:
+                    with self.subTest(route=route, method=method, expected=expected):
+                        response = client.request(method, "/api/v1/ai/" + route, headers=headers,
+                                                  **({"json": {}} if method == "POST" else {}))
+                        self.assertEqual(response.status_code, expected)
+            complete.assert_not_called()
+            self.assertEqual(self._records(), [])
+
     def test_ai_endpoints_require_researcher_authentication(self):
         with patch.object(settings, "DEBUG", False), \
                 patch.object(openrouter, "complete_chat") as complete:

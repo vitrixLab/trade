@@ -1,5 +1,4 @@
-import { financeLogin } from "./finance-login";
-import { sign } from "node:crypto";
+import { financeLogin, installGoogleFixture } from "./finance-login";
 import { test, expect } from "@playwright/test";
 
 test("Google and CBT share one sign-in card on mobile", async ({ page }) => {
@@ -34,28 +33,7 @@ test("closed beta remains available when Google cannot load", async ({ page }) =
 });
 
 test("a Google user creates one workspace, signs out, and returns to it", async ({ page }) => {
-  await page.exposeFunction("signedGoogleFixture", (clientId: string, nonce: string) => {
-    const now = Math.floor(Date.now() / 1000);
-    const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
-    const head = encode({ alg: "RS256", kid: "local-fixture" });
-    const body = encode({ iss: "https://accounts.google.com", aud: clientId, sub: "fixture-user",
-      email: "analyst@example.test", email_verified: true, nonce, iat: now, exp: now + 120 });
-    const signature = sign("RSA-SHA256", Buffer.from(head + "." + body), process.env.TRADE_E2E_SIGNING_KEY!);
-    return [head, body, signature.toString("base64url")].join(".");
-  });
-  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
-    contentType: "application/javascript",
-    body: `let config;
-      window.google = {accounts: {id: {
-        initialize(options) { config = options; },
-        renderButton(element) {
-          const button = document.createElement('button');
-          button.textContent = 'Use test Google account';
-          button.onclick = async () => config.callback({credential: await window.signedGoogleFixture(config.client_id,config.nonce)});
-          element.append(button);
-        }
-      }}};`,
-  }));
+  await installGoogleFixture(page, "fixture-user");
   const nav = page.getByRole("navigation", { name: "Workspace" });
   await page.goto("/");
   await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
@@ -193,7 +171,15 @@ test("an ungranted Google user cannot unlock member routes by completing setup",
   expect(setup.ok()).toBeTruthy();
   const session = await (await page.request.get("/api/v1/auth/session")).json();
   expect(session.grant_expires).toBeNull();
-  for (const path of ["/dashboard","/dashboard/sample/source","/approvals","/approvals/estimate"]) {
+  const protectedPages = [
+    "/dashboard", "/dashboard/sample", "/dashboard/sample/source", "/approvals", "/approvals/estimate",
+    "/workspaces/" + session.workspaces[0].workspace_id + "/reviews",
+  ];
+  if (process.env.FINANCE_RESEARCH_PILOT === "1") {
+    const root = "/finance-research-plus";
+    protectedPages.push(root, root + "/articles", root + "/articles/fomc-20240918", root + "/global-markets");
+  }
+  for (const path of protectedPages) {
     const reply = await page.request.get(path, {maxRedirects:0});
     expect(reply.status()).toBe(307);
     expect(reply.headers().location).toContain("/account");
@@ -204,3 +190,24 @@ test("an ungranted Google user cannot unlock member routes by completing setup",
   await expect(page.getByText(/Personal access is required/)).toBeVisible();
   await expect(page.getByRole("link", {name:"Portfolio", exact:true})).toHaveCount(0);
 });
+
+test("demo is off by default and cannot create a sample session", async ({ request }) => {
+  const response = await request.post("/api/qa-demo");
+  expect(response.status()).toBe(404);
+  expect(response.headers()["set-cookie"]).toBeUndefined();
+});
+
+for (const subject of ["fixture-reviewer", "fixture-pilot"]) {
+  test(subject + " needs workspace membership independently of the personal grant", async ({ page }) => {
+    await financeLogin(page, subject);
+    const workspace = "00000000-0000-4000-8000-000000000002";
+    for (const path of ["/dashboard", "/approvals"]) {
+      expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(200);
+    }
+    const expected = subject === "fixture-reviewer" ? 200 : 404;
+    for (const path of ["/workspaces/" + workspace + "/reviews?status=pending",
+                        "/api/v1/workspaces/" + workspace + "/plans"]) {
+      expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(expected);
+    }
+  });
+}

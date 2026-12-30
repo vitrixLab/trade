@@ -27,7 +27,7 @@ const ai = serve(18732, req => {
   assert.equal(req.headers.cookie, undefined);
   assert.equal(req.headers.authorization, "Bearer " + token);
   calls.push(req.method + " " + req.url);
-  return { samples: [], next_offset: null, sample: { id: "test" }, cached: true, secret: token };
+  return { samples: [{ id: "pilot-only" }], next_offset: null, sample: { id: "test" }, cached: true, secret: token };
 });
 const next = spawn(process.execPath, ["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p","18730"],
   { stdio: "inherit", env: { ...process.env, BACKEND_ORIGIN: "http://127.0.0.1:18731",
@@ -53,7 +53,13 @@ try {
   const history = await fetch(url + "?offset=5", { headers });
   assert.equal(history.status, 200);
   assert.match(history.headers.get("cache-control"), /no-store/);
-  assert.deepEqual(await history.json(), { samples: [], next_offset: null });
+  assert.deepEqual(await history.json(), { samples: [{ id: "pilot-only" }], next_offset: null });
+  const otherHistory = await fetch(url + "?offset=5", {
+    headers: { cookie: cookie.replace(/a+$/, "b".repeat(43)) },
+  });
+  assert.equal(otherHistory.status, 403);
+  assert.ok(!(await otherHistory.text()).includes("pilot-only"));
+  assert.equal(calls.length, 1);
   for (const action of ["reuse", "refresh"]) {
     const response = await fetch(url + "?action=" + action, { method: "POST", headers });
     assert.equal(response.status, 200);
