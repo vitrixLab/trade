@@ -202,7 +202,7 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
       {!entitled && !qaDemo && <p>Personal access is required for member pages. Signing in or creating a workspace does not grant access.</p>}
       {account.display_name === null && !settingUp && <section className="account-card">
         <h2>Your first workspace</h2>
-        <p>Create a workspace to access your portfolio and transaction plans.</p>
+        <p>Use a workspace to organize your portfolio and transaction plans.</p>
         <button type="button" className="primary-action" disabled={busy} onClick={() => setSettingUp(true)}>
           Set up workspace <ArrowRight size={16} aria-hidden />
         </button>

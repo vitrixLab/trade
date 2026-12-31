@@ -48,7 +48,7 @@ test("two isolated pilot accounts review and replay a paper bid",async ({page,co
   await expect(panel.getByLabel("Ask limit")).toBeEnabled();
   await expect(panel.getByText(/Simulate selling/)).toBeVisible();
   await panel.getByRole("button",{name:"Bid",exact:true}).click();
-  await panel.getByLabel("Quantity").fill("2");
+  await panel.getByLabel("Quantity",{exact:true}).fill("2");
   await panel.getByLabel("Example price").fill("100");
   await panel.getByLabel("Bid limit").fill("101");
   await panel.getByLabel("Analysis").fill("Check limit against the supplied snapshot.");
