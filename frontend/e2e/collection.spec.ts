@@ -15,7 +15,7 @@ test("collection distinguishes empty storage, saved quotes and failed refreshes"
     }]}});
   });
   await page.goto("/market/collection");
-  await expect(page.getByRole("status")).toContainText("No observations");
+  await expect(page.getByRole("region",{name:"Market updates"}).getByRole("status")).toContainText("No observations");
   const refresh = page.getByRole("button", {name:"Refresh"});
   await refresh.click();
   await expect(page.getByText(/Latest retrieval failed/)).toBeVisible();
