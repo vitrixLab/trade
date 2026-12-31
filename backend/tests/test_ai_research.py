@@ -314,9 +314,13 @@ class AIResearchEndpointTests(unittest.TestCase):
             patch.object(openrouter, "complete_chat", side_effect=delayed) as generate,
         ):
             self.assertEqual(client.post(verify, headers=headers, json={"owner_id": owner}).status_code, 401)
-            self.assertEqual(client.get(path, headers=headers).status_code, 200)
+            active = client.get(path, headers=headers)
+            self.assertEqual(active.status_code, 200)
+            self.assertEqual(active.headers["cache-control"], "private, no-store")
             self.assertEqual(client.post(path, headers=headers).status_code, 403)
-            self.assertEqual(client.get(path, headers=headers).status_code, 403)
+            revoked = client.get(path, headers=headers)
+            self.assertEqual(revoked.status_code, 403)
+            self.assertEqual(revoked.headers["cache-control"], "private, no-store")
             self.assertEqual(client.post(path, headers=headers).status_code, 403)
             self.assertEqual(client.post(memo, headers=headers, json=body).status_code, 403)
             self.assertEqual(generate.call_count, 1)

@@ -48,7 +48,7 @@ app.include_router(api_router, prefix="/api/v1")
 @app.middleware("http")
 async def private_account_responses(request, call_next):
     response = await call_next(request)
-    private_paths = ("/api/v1/auth/", "/api/v1/workspaces/", "/api/v1/ai/mock-trades")
+    private_paths = ("/api/v1/auth/", "/api/v1/workspaces/", "/api/v1/ai/mock-trades", "/api/v1/ai/paper/")
     if request.url.path.startswith(private_paths):
         response.headers["Cache-Control"] = "private, no-store"
     return response
