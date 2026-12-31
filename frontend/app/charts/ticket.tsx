@@ -157,9 +157,11 @@ export function DemoTicket() {
     event.preventDefault();
     const data=new FormData(event.currentTarget);
     const price=String(data.get("price"));
-    const limit=units(String(data.get("limit")));
-    const sample=fill(price,String(data.get("quantity")));
-    if(!sample.valid || (mode!=="buy" && !limit)) {
+    const quantity=String(data.get("quantity"));
+    const limitText=String(data.get("limit"));
+    const limit=units(limitText);
+    const sample=fill(price,quantity);
+    if(!sample.valid || (mode!=="buy" && !fill(limitText,quantity).valid)) {
       setResult("Use positive amounts worth at least $0.01 and at most $10,000 including fees.");
     } else if(mode==="bot") {
       setResult("Bot draft only. No monitoring or execution.");

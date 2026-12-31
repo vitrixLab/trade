@@ -19,9 +19,9 @@ const benchmarks = [
 ] as const;
 type Close = {level:number;date:string};
 
-export function Stocks({markets}:{markets: typeof marketData}) {
+export function Stocks({markets,demo}:{markets: typeof marketData;demo:boolean}) {
   const [extra,setExtra] = useState<Record<string,Close|null>>();
-  const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">("loading");
+  const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">(demo?"ready":"loading");
   const [snapshot,setSnapshot] = useState<SpotSnapshot>();
   const [status,setStatus] = useState<"loading"|"ready"|"failed">("loading");
   const [revision,reload] = useState(0);
@@ -43,7 +43,7 @@ export function Stocks({markets}:{markets: typeof marketData}) {
         if (active) setStatus("failed");
       }
     }
-    const indexes = fetch("/api/market/indexes",{signal:controller.signal,cache:"no-store"})
+    const indexes = demo ? Promise.resolve() : fetch("/api/market/indexes",{signal:controller.signal,cache:"no-store"})
       .then(response=>{if (!response.ok) throw Error(); return response.json();})
       .then(data=>{
         if (!active) return;
@@ -54,7 +54,7 @@ export function Stocks({markets}:{markets: typeof marketData}) {
       .catch(()=>{if (active) setIndexStatus("failed");});
     void Promise.all([indexes,load()]).finally(()=>clearTimeout(timeout));
     return ()=>{active=false; clearTimeout(timeout);controller.abort();};
-  },[revision]);
+  },[revision,demo]);
 
 
   const pending = indexStatus==="loading"
@@ -67,7 +67,7 @@ export function Stocks({markets}:{markets: typeof marketData}) {
       <div className={styles.top}>
         <h2>US stock indices</h2>
         <button className={styles.reset} disabled={status==="loading" || indexStatus==="loading"}
-          onClick={()=>{setStatus("loading");setIndexStatus("loading");reload(n=>n+1);}}>Refresh</button>
+          onClick={()=>{setStatus("loading");if(!demo) setIndexStatus("loading");reload(n=>n+1);}}>Refresh</button>
       </div>
       <small>Daily closing levels in index points · FRED data cached for up to one hour</small>
       <div role="status">
@@ -76,7 +76,8 @@ export function Stocks({markets}:{markets: typeof marketData}) {
         {status==="failed" && <p>Stock price request failed. {snapshot ? "Showing the last snapshot." : "Try refreshing."}</p>}
       </div>
       <div>
-        {benchmarks.map(([id,name])=>{
+        {demo && <p>Demo includes the Nasdaq Composite. Additional indices require individual access.</p>}
+        {benchmarks.filter(([id])=>!demo || id==="NASDAQCOM").map(([id,name])=>{
           const composite = id==="NASDAQCOM";
           const close = composite ? snapshot?.nasdaq : extra?.[id];
           const loading = (composite ? status : indexStatus)==="loading";

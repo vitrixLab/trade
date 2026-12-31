@@ -125,6 +125,7 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("Expected an isolated TCP port");
   const origin = "http://127.0.0.1:" + address.port;
+  await context.route("**/*", route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
   context.on("request", req => {
     if (req.method() !== "GET") writes.push([req.method() + " " + new URL(req.url()).pathname, req.postData()]);
   });
@@ -149,6 +150,23 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
     for(const name of ["Finance Research+", "Pending reviews", "Portfolio", "Transaction plans", "Paper trading"]) {
       await expect(links.getByRole("link",{name,exact:true})).toBeVisible();
     }
+    for(const [name,path] of [["Finance Research+","/finance-research-plus"],["Pending reviews","/workspace?status=pending"],
+        ["Portfolio","/dashboard"],["Transaction plans","/approvals"]]) {
+      await links.getByRole("link",{name,exact:true}).click();
+      await expect(page).toHaveURL(origin+path);
+      await page.goBack();
+      await expect(page).toHaveURL(origin+"/account");
+    }
+    let indexRequests=0;
+    page.on("request",request=>{if(new URL(request.url()).pathname==="/api/market/indexes") indexRequests++;});
+    await page.route("**/api/market/prices",route=>route.fulfill({json:{quotes:[]}}));
+    await page.goto(origin+"/finance-research-plus/global-markets?view=exchanges");
+    await expect(page.getByText(/Demo includes the Nasdaq Composite/)).toBeVisible();
+    const refresh=page.getByRole("button",{name:"Refresh",exact:true}).first();
+    await refresh.click();
+    await expect(refresh).toBeEnabled();
+    expect(indexRequests).toBe(0);
+    await page.goto(origin+"/account");
     await links.getByRole("link",{name:"Paper trading"}).click();
     const panel=page.getByRole("complementary",{name:"Paper trading"});
     await panel.getByLabel("Quantity",{exact:true}).fill("2");
@@ -160,6 +178,9 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
       const simulate=panel.getByRole("button",{name:"Simulate "+action.toLowerCase(),exact:true});
       await simulate.click();
       await expect(panel.getByText(/Limit not reached/)).toBeVisible();
+      await limit.fill(action==="Bid"?"10001":"0.001");
+      await simulate.click();
+      await expect(panel.getByText(/Use positive amounts/)).toBeVisible();
       await limit.fill("100");
       await simulate.click();
       await expect(panel.getByText(action==="Bid"?/Total \$200.20/:/Net proceeds \$199.80/)).toBeVisible();
