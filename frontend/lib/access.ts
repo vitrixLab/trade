@@ -19,6 +19,9 @@ export function canOpen(access: { role: AccessRole; entitled?: boolean; needsSet
   if (!link) return false;
   if (link.access === "public") return true;
   if (path === "/account") return access.role !== "public";
+  // These pages render bundled examples. A demo never receives a user grant.
+  if (access.role === "demo") return path === "/dashboard" || path === "/approvals" ||
+    (path.startsWith("/finance-research-plus") && process.env.FINANCE_RESEARCH_PILOT === "1");
   if (access.role !== "user" || access.entitled !== true) return false;
   if (path.startsWith("/finance-research-plus")) {
     return process.env.FINANCE_RESEARCH_PILOT === "1";
@@ -29,7 +32,7 @@ export function canOpen(access: { role: AccessRole; entitled?: boolean; needsSet
 const queuePath = /^\/workspaces\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/reviews(?:\?status=(?:pending|decided))?$/;
 
 export function reviewEntry(access: { role: AccessRole; entitled?: boolean; needsSetup?: boolean; workspaceIds?: string[] }) {
-  if (access.role === "demo") return { href: "/workspace", label: "Sample reviews" };
+  if (access.role === "demo") return { href: "/workspace?status=pending", label: "Pending reviews" };
   if (access.role !== "user") return null;
   if (!access.entitled) return null;
   if (access.needsSetup) return { href: "/account", label: "Finish setup" };

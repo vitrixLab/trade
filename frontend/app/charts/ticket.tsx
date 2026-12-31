@@ -1,6 +1,7 @@
 "use client";
 
 import {Send,CheckCheck} from "lucide-react";
+import {fill,money,units} from "./practice-math";
 import {ModeIcon} from "./mode-icon";
 import Link from "next/link";
 import {useEffect,useState,type FormEvent} from "react";
@@ -107,14 +108,7 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
     {editing ? <form onSubmit={propose}>
       <fieldset disabled={busy}>
         <legend>Propose a scenario</legend>
-        <div className={s.actions}>{(Object.keys(modes) as Mode[]).map(action=>
-          <button key={action} type="button" aria-pressed={mode===action} onClick={()=>setMode(action)}><ModeIcon label={modes[action]}/>{modes[action]}</button>)}</div>
-        {mode==="bid" && <p>Simulate buying at the example price if it is at or below your bid limit.</p>}
-        {mode==="ask" && <p>Simulate selling at the example price if it is at or above your ask limit. The fee reduces your proceeds.</p>}
-        {mode==="bot" && <p>Draft only. No monitoring or execution.</p>}
-        <label>Quantity<input {...amount} name="quantity"/></label>
-        <label>Example price (USD)<input {...amount} name="price"/></label>
-        {mode!=="buy" && <label>{mode==="bot"?"Bot threshold":mode==="ask"?"Ask limit":"Bid limit"} (USD)<input {...amount} name="limit"/></label>}
+        <OrderFields mode={mode} setMode={setMode}/>
         <label>Analysis<textarea name="analysis" required minLength={8} maxLength={500} rows={3}/></label>
         <small>$10,000 cap · 0.10% fee</small>
         {record && <small>A new submission replaces the previous exercise.</small>}
@@ -140,4 +134,50 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
     {!editing && <button disabled={busy} onClick={reload}>Refresh status</button>}
     <Link href={base+"/reviews"}>Workspace reviews</Link>
   </>;
+}
+
+function OrderFields({mode,setMode}:{mode:Mode;setMode:(value:Mode)=>void}) {
+  return <>
+        <div className={s.actions}>{(Object.keys(modes) as Mode[]).map(action=>
+          <button key={action} type="button" aria-pressed={mode===action} onClick={()=>setMode(action)}><ModeIcon label={modes[action]}/>{modes[action]}</button>)}</div>
+        {mode==="bid" && <p>Simulate buying at the example price if it is at or below your bid limit.</p>}
+        {mode==="ask" && <p>Simulate selling at the example price if it is at or above your ask limit. The fee reduces your proceeds.</p>}
+        {mode==="bot" && <p>Draft only. No monitoring or execution.</p>}
+        <label>Quantity<input {...amount} name="quantity"/></label>
+        <label>Example price (USD)<input {...amount} name="price"/></label>
+        {mode!=="buy" && <label>{mode==="bot"?"Bot threshold":mode==="ask"?"Ask limit":"Bid limit"} (USD)<input {...amount} name="limit"/></label>}
+  </>;
+}
+
+// No workspace ID, session token, storage or network requests in this exercise.
+export function DemoTicket() {
+  const [mode,setMode]=useState<Mode>("buy");
+  const [result,setResult]=useState("");
+  function simulate(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data=new FormData(event.currentTarget);
+    const price=String(data.get("price"));
+    const limit=units(String(data.get("limit")));
+    const sample=fill(price,String(data.get("quantity")));
+    if(!sample.valid || (mode!=="buy" && !limit)) {
+      setResult("Use positive amounts worth at least $0.01 and at most $10,000 including fees.");
+    } else if(mode==="bot") {
+      setResult("Bot draft only. No monitoring or execution.");
+    } else if((mode==="bid" && units(price)>limit) || (mode==="ask" && units(price)<limit)) {
+      setResult("Limit not reached. No simulated fill or fee.");
+    } else {
+      const total=mode==="ask"?"Net proceeds "+money(sample.proceeds):"Total "+money(sample.cost);
+      setResult("Simulated fill. "+total+" including a "+money(sample.fee)+" fee.");
+    }
+  }
+  return <form onSubmit={simulate} onChange={()=>setResult("")}>
+    <fieldset>
+      <legend>Try an example order</legend>
+      <OrderFields mode={mode} setMode={value=>{setMode(value);setResult("");}}/>
+      <small>Demo only. $10,000 cap, 0.10% fee. No order or balance changes.</small>
+      <button className={s.cta} type="submit"><CheckCheck size={16} aria-hidden="true"/>
+        {mode==="bot"?"Preview draft":"Simulate "+modes[mode].toLowerCase()}</button>
+      <div role="status">{result}</div>
+    </fieldset>
+  </form>;
 }

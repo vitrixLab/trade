@@ -19,9 +19,7 @@ test("an empty demo POST grants sample surfaces but no member API forwarding", a
     "/approvals", "/approvals/estimate", root, root + "/articles", root + "/articles/fomc-20240918",
     root + "/global-markets", "/api/market/indexes"]) {
     const response = await request.get(base + path, {headers: session, maxRedirects: 0});
-    const expected = path === "/account" ? 200 : path === "/api/market/indexes" ? 401 : 307;
-    expect(response.status(), path).toBe(expected);
-    if (expected === 307) expect(response.headers().location).toContain("/account");
+    expect(response.status(),path).toBe(path === "/api/market/indexes" ? 401 : 200);
   }
   const profile = await request.get(url, {headers: session});
   expect(await profile.json()).toMatchObject({ display_name: "Demo tester", workspaces: [] });
@@ -82,21 +80,18 @@ test("QA sessions open sample pages without real workspaces or paid API access",
   expect((await request.get(url, { headers: forged })).status()).toBe(401);
   expect((await request.get(base + "/dashboard", { headers: forged, maxRedirects: 0 })).status()).toBe(307);
   const dashboard = await request.get(base + "/dashboard", { headers: session, maxRedirects: 0 });
-  expect(dashboard.status()).toBe(307);
-  expect(await dashboard.text()).not.toContain("Verify the portfolio snapshot");
+  expect(dashboard.status()).toBe(200);
+  expect(await dashboard.text()).toContain("Verify the portfolio snapshot");
   const research = await request.get(base + "/research", { headers: session });
   expect(await research.text()).toContain("Pilot access required.");
-  for (const [path, privateContent] of [["", "US model bank"], ["/articles", "oecd-20261204"], ["/global-markets", "World Development Indicators"]]) {
+  for (const [path, sampleContent] of [["", "US model bank"], ["/articles", "oecd-20261204"], ["/global-markets", "World Development Indicators"]]) {
     const response = await request.get(base + "/finance-research-plus" + path, { headers: session, maxRedirects: 0 });
-    expect(response.status()).toBe(307);
-    expect(response.headers().location).toContain("/account");
-    const html = await response.text();
-    expect(html).not.toContain("<h1>");
-    expect(html).not.toContain(privateContent);
+    expect(response.status()).toBe(200);
+    expect(await response.text()).toContain(sampleContent);
   }
   const approvals = await request.get(base + "/approvals", { headers: session, maxRedirects: 0 });
-  expect(approvals.status()).toBe(307);
-  expect(await approvals.text()).not.toContain("Check the cost of a 100-share order");
+  expect(approvals.status()).toBe(200);
+  expect(await approvals.text()).toContain("Check the cost of a 100-share order");
   expect((await request.get(base + "/api/paper-trades", { headers: session })).status()).toBe(401);
   const editor = await request.get(base + "/blog/write", { headers: session });
   expect(await editor.text()).toContain("Publishing is unavailable");
@@ -148,7 +143,28 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
     expect(writes).toEqual([]);
     await form.getByLabel("Password").fill("admin");
     await form.getByRole("button").click();
-    await expect(page).toHaveURL(origin + "/account?next=%2Fdashboard");
+    await expect(page).toHaveURL(origin + "/dashboard");
+    await page.goto(origin + "/account");
+    const links=page.getByRole("navigation",{name:"Quick links"});
+    for(const name of ["Finance Research+", "Pending reviews", "Portfolio", "Transaction plans", "Paper trading"]) {
+      await expect(links.getByRole("link",{name,exact:true})).toBeVisible();
+    }
+    await links.getByRole("link",{name:"Paper trading"}).click();
+    const panel=page.getByRole("complementary",{name:"Paper trading"});
+    await panel.getByLabel("Quantity",{exact:true}).fill("2");
+    await panel.getByLabel("Example price").fill("100");
+    for(const action of ["Bid","Ask"]) {
+      await panel.getByRole("button",{name:action,exact:true}).click();
+      const limit=panel.getByLabel(action+" limit");
+      await limit.fill(action==="Bid"?"99":"101");
+      const simulate=panel.getByRole("button",{name:"Simulate "+action.toLowerCase(),exact:true});
+      await simulate.click();
+      await expect(panel.getByText(/Limit not reached/)).toBeVisible();
+      await limit.fill("100");
+      await simulate.click();
+      await expect(panel.getByText(action==="Bid"?/Total \$200.20/:/Net proceeds \$199.80/)).toBeVisible();
+    }
+    await page.goto(origin + "/account");
     await expect(page.getByText("QA workspace")).toBeVisible();
     const account = await context.newPage();
     await account.goto(origin + "/account");

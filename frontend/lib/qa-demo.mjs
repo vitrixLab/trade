@@ -9,11 +9,12 @@ export function demoPreview(host, env = process.env, now = Date.now()) {
     if (!Number.isFinite(until) || now >= until) return;
   }
   const { VERCEL, VERCEL_ENV, VERCEL_GIT_COMMIT_REF, VERCEL_BRANCH_URL, QA_DEMO_ENABLED } = env;
-  if (VERCEL !== "1" || VERCEL_GIT_COMMIT_REF !== "qa/fe-localhost-eye-test-v2" ||
-      QA_DEMO_ENABLED !== "1" || !host) return;
+  if (VERCEL !== "1" || QA_DEMO_ENABLED !== "1" || !host) return;
+  const review = VERCEL_ENV === "preview" && VERCEL_GIT_COMMIT_REF === "qa/claude-live-audit-20261229";
+  if (!review && VERCEL_GIT_COMMIT_REF !== "qa/fe-localhost-eye-test-v2") return;
   if (VERCEL_ENV === "production" && host === "trade.thekeithhopkins.com") {
     return { origin: "https://" + host, marker: "public-sample-v2" };
   }
-  if (VERCEL_ENV !== "preview" || host !== VERCEL_BRANCH_URL || !/^[a-z0-9-]+\.vercel\.app$/.test(host)) return;
+  if (VERCEL_ENV !== "preview" || (host !== VERCEL_BRANCH_URL && !(review && host === env.VERCEL_URL)) || !/^[a-z0-9-]+\.vercel\.app$/.test(host)) return;
   return { origin: "https://" + host, marker: "sample-v2" };
 }

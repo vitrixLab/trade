@@ -30,6 +30,10 @@ test('the opt-in sample expires and stays on its QA preview host', () => {
   assert.deepEqual(demoPreview(host, env, Date.parse('2027-01-01')),
     { origin: 'https://' + host, marker: 'sample-v2' });
   assert.equal(demoPreview('another.vercel.app', env, active), undefined);
+  const review = { ...env, VERCEL_GIT_COMMIT_REF: 'qa/claude-live-audit-20261229', VERCEL_URL: 'qa-build.vercel.app' };
+  assert.ok(demoPreview(review.VERCEL_URL, review, active));
+  assert.equal(demoPreview(review.VERCEL_URL, {...review, QA_DEMO_ENABLED:'0'}, active), undefined);
+  assert.equal(demoPreview('trade.thekeithhopkins.com', {...review, VERCEL_ENV:'production'}, active), undefined);
   assert.equal(demoPreview('example.com', { ...env, VERCEL_BRANCH_URL: 'example.com' }, active), undefined);
   for (const override of [{ VERCEL: '' }, { VERCEL_ENV: 'production' }, { VERCEL_ENV: 'development' },
     { VERCEL_GIT_COMMIT_REF: 'main' }, { QA_DEMO_ENABLED: undefined }, { QA_DEMO_ENABLED: '0' },

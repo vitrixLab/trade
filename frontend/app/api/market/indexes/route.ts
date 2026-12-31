@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   if (process.env.FINANCE_RESEARCH_PILOT !== "1") return new Response(null,{status:404});
   const access = await readAccess();
-  if (!canOpen(access, "/finance-research-plus/global-markets")) {
+  if (access.role !== "user" || !canOpen(access, "/finance-research-plus/global-markets")) {
     return new Response(null, {status:access.role === "user" ? 403 : 401, headers:{"Cache-Control":"private, no-store"}});
   }
   const symbols = ["DJIA","NASDAQ100","SP500"] as const;

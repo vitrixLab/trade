@@ -133,15 +133,17 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
   const queue = account && reviewEntry({ role: "user", entitled,
     needsSetup: !account.display_name, workspaceIds: account.workspaces.map(w => w.workspace_id) });
   const links = [
-    ...(entitled && financeEnabled ? [{ href: "/finance-research-plus", label: "Finance Research+", icon: FlaskConical }] : []),
+    ...(financeEnabled ? [{ href: "/finance-research-plus", label: "Finance Research+", icon: FlaskConical }] : []),
     ...(queue?.href.startsWith("/workspaces/") ? [{ href: queue.href, label: "Pending reviews", icon: ListChecks }] : []),
+    ...(qaDemo ? [{href:"/workspace?status=pending",label:"Pending reviews",icon:ListChecks},
+      {href:"/charts",label:"Paper trading",icon:ChartPie}] : []),
     ...shortcuts,
   ];
   const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
     <div className={`feed-rail ${styles.rail}`}>
       {account?.display_name ? <nav aria-label="Quick links">
-        {links.filter(link => entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
+        {links.filter(link => qaDemo || entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href}><Icon size={18} aria-hidden/>{label}</Link>
         ))}
       </nav> : <>
