@@ -69,13 +69,21 @@ test("a keyboard guest can reach practice and explain a loss on a rising price",
   await page.clock.setFixedTime(new Date("2027-01-05T14:00:00Z"));
   await page.route("https://**/*",route=>route.abort());
   let offline=false;
-  await page.route("**/api/market/collection",route=>!offline ? route.fulfill({json:{currency:"USD",series:[
+  let finishRefresh!:()=>void;
+  const pending=new Promise<void>(resolve=>{finishRefresh=resolve;});
+  await page.route("**/api/market/collection",async route=>{
+    if(offline) { await pending; return route.fulfill({status:503}); }
+    return route.fulfill({json:{currency:"USD",series:[
     {symbol:"XAUUSD",unit:"USD per troy ounce",provider:"Example",observation:{
-      value:"2500",observedAt:"2027-01-05T12:00:00Z"}}]}}) : route.fulfill({status:503}));
+      value:"2500",observedAt:"2027-01-05T12:00:00Z"},lastAttempt:{status:"error",retrievedAt:"2027-01-05T13:00:00Z"}}]}});
+  });
   await page.goto("/");
   await expect(page.getByRole("heading",{name:"Practice trading",level:1})).toBeVisible();
   const start=page.getByRole("link",{name:"Try paper trading",exact:true});
-  await start.focus();
+  for(let i=0;i<30 && !(await start.evaluate(a=>a===document.activeElement));i++) {
+    await page.keyboard.press("Tab");
+  }
+  await expect(start).toBeFocused();
   await page.keyboard.press("Enter");
   const panel=page.locator("#paper-trading");
   await expect(panel).toBeFocused();
@@ -83,13 +91,21 @@ test("a keyboard guest can reach practice and explain a loss on a rising price",
   await page.keyboard.press("Tab");
   const refresh=panel.getByRole("button",{name:"Refresh",exact:true});
   await expect(refresh).toBeFocused();
+  await expect(panel.getByText("Latest retrieval failed")).toBeVisible();
   offline=true;
   await page.keyboard.press("Enter");
+  await expect(panel.getByRole("button",{name:/Checking/})).toBeFocused();
+  finishRefresh();
   await expect(panel.getByText(/Refresh failed/)).toBeVisible();
+  await expect(refresh).toBeFocused();
   await expect(panel.getByText(/Stale quote/)).toBeVisible();
-  await panel.getByRole("button",{name:"Use saved price"}).press("Space");
-  await panel.getByRole("button",{name:"1 oz",exact:true}).press("Space");
-  await panel.getByRole("button",{name:"Open paper trade"}).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button",{name:"Use saved price"})).toBeFocused();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Tab");
+  await expect(panel.getByLabel("Practice quantity")).toBeFocused();
+  await page.keyboard.type("1");
+  await page.keyboard.press("Enter");
   await expect(panel.getByLabel("Exit price")).toBeFocused();
   await page.keyboard.type("2501");
   await page.keyboard.press("Enter");

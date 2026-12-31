@@ -15,6 +15,9 @@ export function Practice({symbol}:{symbol:string}) {
   const {series,loading,failed,refresh}=useCollection();
   const quote=series?.find(row=>row.symbol===symbol);
   const observation=quote?.observation;
+  const attempt=quote?.lastAttempt?.status;
+  const warning=failed?"Refresh failed":attempt==="empty"?"Latest retrieval was empty":
+    attempt==="error"?"Latest retrieval failed":"";
   const reference=observation && units(observation.value)>0 ? observation.value : "";
   const priceInput=useRef<HTMLInputElement>(null);
   const result=useRef<HTMLParagraphElement>(null);
@@ -52,10 +55,11 @@ export function Practice({symbol}:{symbol:string}) {
     {reference && quote && <QuoteFreshness row={quote}/>}
     <div className={"trade-scallops "+s.reference}>
       <div className={s.line}><strong>{symbol==="XAUUSD"?"Gold":unit} / USD</strong>
-        <button className={s.refresh} type="button" onClick={refresh} aria-busy={loading} disabled={loading}><RefreshCw size={15} aria-hidden="true"/>{loading?"Checking…":"Refresh"}</button>
+        <button className={s.refresh} type="button" onClick={()=>{if(!loading) refresh();}} aria-busy={loading} aria-disabled={loading}><RefreshCw size={15} aria-hidden="true"/>{loading?"Checking…":"Refresh"}</button>
       </div>
       {reference && observation ? <>
-        <small>{failed?"Refresh failed · ":""}Saved price · {observation.provider || quote?.provider}</small>
+        <small aria-live="polite" className="empty:hidden">{warning}</small>
+        <small>{attempt==="cached"?"Last closed minute":"Saved price"} · {observation.provider || quote?.provider}</small>
         <b>${reference}</b>
         <small>Observed <time dateTime={observation.observedAt}>{displayTime(observation.observedAt)}</time></small>
         <button className={s.copy} type="button" onClick={()=>{setUsedSaved(true);setPrice(reference);setMessage("");}} aria-live="polite" data-copied={copied}>
