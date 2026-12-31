@@ -166,10 +166,14 @@ export function DemoTicket() {
     } else if(mode==="bot") {
       setResult("Bot draft only. No monitoring or execution.");
     } else if((mode==="bid" && units(price)>limit) || (mode==="ask" && units(price)<limit)) {
-      setResult("Limit not reached. No simulated fill or fee.");
+      const reason=mode==="bid"?"above your maximum buy price":"below your minimum sell price";
+      setResult(`Limit not reached. $${price} is ${reason} of $${limitText}. No simulated fill or fee.`);
     } else {
-      const total=mode==="ask"?"Net proceeds "+money(sample.proceeds):"Total "+money(sample.cost);
-      setResult("Simulated fill. "+total+" including a "+money(sample.fee)+" fee.");
+      const sale=mode==="ask";
+      const total=sale?"Net proceeds "+money(sample.proceeds):"Total "+money(sample.cost);
+      const comparison=mode==="buy"?"":` (${units(price)===limit?"at":sale?"above":"below"} your $${limitText} limit)`;
+      setResult(`Simulated fill. ${sale?"Sold":"Bought"} ${quantity} at $${price} each${comparison}. `+
+        `Gross ${money(sample.gross)} ${sale?"minus":"plus"} ${money(sample.fee)} fee. ${total}.`);
     }
   }
   return <form onSubmit={simulate} onChange={()=>setResult("")}>

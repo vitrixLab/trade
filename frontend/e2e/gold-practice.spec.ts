@@ -63,3 +63,42 @@ test("chart controls, market and paper ticket retain the shared feed layout",asy
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
+
+test("a keyboard guest can reach practice and explain a loss on a rising price",async ({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await page.clock.setFixedTime(new Date("2027-01-05T14:00:00Z"));
+  await page.route("https://**/*",route=>route.abort());
+  let offline=false;
+  await page.route("**/api/market/collection",route=>!offline ? route.fulfill({json:{currency:"USD",series:[
+    {symbol:"XAUUSD",unit:"USD per troy ounce",provider:"Example",observation:{
+      value:"2500",observedAt:"2027-01-05T12:00:00Z"}}]}}) : route.fulfill({status:503}));
+  await page.goto("/");
+  await expect(page.getByRole("heading",{name:"Practice trading",level:1})).toBeVisible();
+  const start=page.getByRole("link",{name:"Try paper trading",exact:true});
+  await start.focus();
+  await page.keyboard.press("Enter");
+  const panel=page.locator("#paper-trading");
+  await expect(panel).toBeFocused();
+  await expect(panel.getByText(/Stale quote/)).toBeVisible();
+  await page.keyboard.press("Tab");
+  const refresh=panel.getByRole("button",{name:"Refresh",exact:true});
+  await expect(refresh).toBeFocused();
+  offline=true;
+  await page.keyboard.press("Enter");
+  await expect(panel.getByText(/Refresh failed/)).toBeVisible();
+  await expect(panel.getByText(/Stale quote/)).toBeVisible();
+  await panel.getByRole("button",{name:"Use saved price"}).press("Space");
+  await panel.getByRole("button",{name:"1 oz",exact:true}).press("Space");
+  await panel.getByRole("button",{name:"Open paper trade"}).press("Enter");
+  await expect(panel.getByLabel("Exit price")).toBeFocused();
+  await page.keyboard.type("2501");
+  await page.keyboard.press("Enter");
+  await expect(panel.getByText(/Closed.*Loss -\$4.00/)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(panel.locator("summary")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(panel.getByText("Before fees $1.00")).toBeVisible();
+  await expect(panel.getByText("Fees $5.00 (entry $2.50, exit $2.50)")).toBeVisible();
+  await expect(panel.getByText("After fees -$4.00")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

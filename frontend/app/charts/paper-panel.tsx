@@ -23,7 +23,7 @@ export async function PaperPanel({symbol,children}:{symbol:string;children:React
         </div>
         <p>Saving a scenario requires a workspace and independent approval.</p>
         <Link className={s.cta} href={access.role==="public"?withDestination("/login",next):"/account"}>
-          <KeyRound aria-hidden="true" size={17}/>{access.role==="public"?"Sign in for paper trading":"View account"}
+          <KeyRound aria-hidden="true" size={17}/>{access.role==="public"?"Sign in for workspace review":"View account"}
         </Link>
       </>}
       <footer><Link href="/terms#paper-trading">Paper rules</Link><Link href="/terms#market-data">Data credits</Link></footer>

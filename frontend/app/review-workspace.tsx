@@ -64,14 +64,19 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
       <main className="frame" id="main">
         <section className="workspace-entry" aria-labelledby="workspace-title">
           <div>
-            <div className="eyebrow"><span className="short-rule" /> {team ? "Team reviews" : "Team workspace demo"}</div>
-            <h1 id="workspace-title">Research <em>workspace</em></h1>
-            <p className="intro">{team ? "Open your team queue or practice with a simulated plan." : "Follow a sample plan from dated evidence to a reviewer’s decision."}</p>
+            <div className="eyebrow"><span className="short-rule" /> {team ? "Team reviews" : "Simulation"}</div>
+            <h1 id="workspace-title">{team ? <>Research <em>workspace</em></> : <>Practice <em>trading</em></>}</h1>
+            <p className="intro">{team ? "Open your team queue or practice with a simulated plan." : "Try a trade without real money. Choose a market, enter example prices and see what you keep after fees."}</p>
             <nav className="entry-actions page-shortcuts" aria-label="Quick links">
-              <Link href={team?.href ?? "/workspace?status=pending"} className="primary-action">
-                {team?.label ?? "Try review demo"} <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-              {team && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
+              {team && <Link href={team.href} className="primary-action">
+                {team.label} <ArrowRight size={17} aria-hidden="true" />
+              </Link>}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Native fragment navigation focuses the panel. Next Link leaves focus on body. */}
+              <a href="/charts#paper-trading" className={team ? "quiet-link gap-2" : "primary-action"}>
+                <ChartCandlestick size={17} aria-hidden="true" /> Try paper trading
+                {!team && <ArrowRight size={17} aria-hidden="true" />}
+              </a>
+              {team?.href !== "/workspace?status=pending" && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
               <JumpLink target="spot-heading" className="quiet-link">Market prices</JumpLink>
               <JumpLink target="list-title" className="quiet-link">Review list</JumpLink>
               <Link href="/market/collection" className="quiet-link">Market feed</Link>

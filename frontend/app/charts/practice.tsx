@@ -1,8 +1,9 @@
 "use client";
 
 import {ArrowDownToLine,ArrowUpRight,Check,LogOut,RefreshCw,Ticket} from "lucide-react";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {useCollection} from "../market-collection";
+import {QuoteFreshness} from "../quote-freshness";
 import {displayTime} from "@/lib/collection";
 import s from "./paper.module.css";
 
@@ -15,6 +16,8 @@ export function Practice({symbol}:{symbol:string}) {
   const quote=series?.find(row=>row.symbol===symbol);
   const observation=quote?.observation;
   const reference=observation && units(observation.value)>0 ? observation.value : "";
+  const priceInput=useRef<HTMLInputElement>(null);
+  const result=useRef<HTMLParagraphElement>(null);
   const [entry,setEntry]=useState<Fill|null>(null);
   const [quantity,setQuantity]=useState("");
   const [price,setPrice]=useState("");
@@ -33,30 +36,35 @@ export function Practice({symbol}:{symbol:string}) {
     setUsedSaved(false);
     if(!entry) {
       setEntry(current);
+      requestAnimationFrame(()=>priceInput.current?.focus());
       setPrice("");
       setMessage("Position open. Enter a price to simulate selling all units.");
     } else {
       setJournal(rows=>[{entry,exit:current,net},...rows]);
       setEntry(null);
+      requestAnimationFrame(()=>result.current?.focus());
       setPrice("");
       setQuantity("");
       setMessage("Closed · "+outcome+" "+money(net)+" after fees");
     }
   }
   return <div className={s.practice}>
+    {reference && quote && <QuoteFreshness row={quote}/>}
     <div className={"trade-scallops "+s.reference}>
       <div className={s.line}><strong>{symbol==="XAUUSD"?"Gold":unit} / USD</strong>
         <button className={s.refresh} type="button" onClick={refresh} aria-busy={loading} disabled={loading}><RefreshCw size={15} aria-hidden="true"/>{loading?"Checking…":"Refresh"}</button>
       </div>
       {reference && observation ? <>
+        <small>{failed?"Refresh failed · ":""}Saved price · {observation.provider || quote?.provider}</small>
         <b>${reference}</b>
-        <small>{failed?"Last saved · ":""}{observation.provider || quote?.provider} · {displayTime(observation.observedAt)}</small>
+        <small>Observed <time dateTime={observation.observedAt}>{displayTime(observation.observedAt)}</time></small>
         <button className={s.copy} type="button" onClick={()=>{setUsedSaved(true);setPrice(reference);setMessage("");}} aria-live="polite" data-copied={copied}>
           {copied?<Check size={17} aria-hidden="true"/>:<ArrowDownToLine size={17} aria-hidden="true"/>}
           {copied?(entry?"Exit price applied":"Entry price applied"):"Use saved price"}
         </button>
       </> : <small>{loading?"Loading saved price…":"Saved price unavailable. Enter an example below."}</small>}
     </div>
+    <small>Practice money only. Your prices determine the result. Reloading, leaving this page or changing pairs clears your position and history.</small>
     <form className={s.practice} onSubmit={e=>{e.preventDefault();submit();}}>
       {entry ? <div className={"trade-scallops "+s.amount}>
         <strong>Open position</strong>
@@ -71,7 +79,7 @@ export function Practice({symbol}:{symbol:string}) {
           onClick={()=>setQuantity(q)}>{q} oz</button>)}
       </div>}
       <label>{entry?"Exit":"Entry"} price (USD)
-        <input inputMode="decimal" placeholder="0.00" required maxLength={18} value={price}
+        <input ref={priceInput} inputMode="decimal" placeholder="0.00" required maxLength={18} value={price}
           onChange={e=>{setUsedSaved(false);setPrice(e.target.value);}}/>
       </label>
       <small>$10,000 entry cap · 0.10% fee each way</small>
@@ -86,15 +94,16 @@ export function Practice({symbol}:{symbol:string}) {
         <ArrowUpRight aria-hidden="true" size={20}/>
       </button>
     </form>
-    <p role="status">{message}</p>
+    <p ref={result} tabIndex={-1} role="status">{message}</p>
     {journal.length>0 && <section className={s.journal} aria-label="Practice history">
       <div className={s.line}><strong>Practice history</strong><b>{money(journal.reduce((total,r)=>total+r.net,BigInt(0)))}</b></div>
       {journal.map((row,i)=><details key={journal.length-i}>
         <summary>{row.entry.quantity} {unit} · {money(row.net)} net</summary>
         <p>Entry ${row.entry.price} → Exit ${row.exit.price}</p>
-        <p>Fees {money(row.entry.fee+row.exit.fee)}</p>
+        <p>Before fees {money(row.exit.gross-row.entry.gross)}</p>
+        <p>Fees {money(row.entry.fee+row.exit.fee)} (entry {money(row.entry.fee)}, exit {money(row.exit.fee)})</p>
+        <p>After fees {money(row.net)}</p>
       </details>)}
     </section>}
-    <small>Solo practice uses your example prices. Leaving this page or changing pairs clears the position and history.</small>
   </div>;
 }
