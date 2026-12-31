@@ -807,6 +807,29 @@ class WorkspacePlansTests(unittest.TestCase):
         self.assertEqual(self.client.get(path).status_code, 403)
         self.assertEqual(self._as("user-reviewer").get(path).status_code, 200)
 
+    def test_manual_demo_grant_survives_until_revoked(self):
+        from app.grants import manage, summary, expiry, MANUAL_DEMO
+        from unittest.mock import patch
+        with self.Session.begin() as db:
+            with self.assertRaises(ValueError):
+                manage(db, "grant", "user-owner", kind="demo")
+            manage(db, "revoke", "user-owner")
+            manage(db, "grant", "user-owner", kind="demo")
+            with patch("app.grants.time.time", return_value=4102444800):
+                self.assertEqual(expiry(db, "user-owner"), MANUAL_DEMO)
+                self.assertEqual(summary(db)["demo"], 1)
+            for kind in ("paid", "invited"):
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", kind=kind)
+        session = self.client.get("/api/v1/auth/session").json()
+        self.assertEqual(session["grant_expires"], session["expires_at"])
+        path = "/api/v1/workspaces/ws-alpha/plans"
+        self.assertEqual(self.client.get(path).status_code, 200)
+        with self.Session.begin() as db:
+            manage(db, "revoke", "user-owner")
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertIsNone(self.client.get("/api/v1/auth/session").json()["grant_expires"])
+
     def test_shared_identities_cannot_receive_grants(self):
         from app.grants import manage, expiry
         with self.Session.begin() as db:
@@ -815,6 +838,8 @@ class WorkspacePlansTests(unittest.TestCase):
                 self.assertIsNone(expiry(db, "user-owner"))
                 with self.assertRaises(ValueError):
                     manage(db, "grant", "user-owner", int(time.time()) + 600)
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", kind="demo")
 
     def test_grant_schema_preparation_is_additive_and_repeatable(self):
         from app.grants import prepare_schema

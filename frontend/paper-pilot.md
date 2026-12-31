@@ -21,7 +21,13 @@ An email change does not transfer reports. Display names never establish ownersh
 
    Use `python -m app.grants preview` for aggregate counts. For each
    owner-approved individual, privately verify the existing account UUID,
-   grant type and UTC expiry. Preview with
+   and grant type. For individual demo testers use
+   `python -m app.grants grant --kind demo` without an expiry. Repeat with
+   `--apply` after checking the preview. Archive access manually with
+   `python -m app.grants revoke --apply`. This preserves account history.
+   Login sessions and bot credentials still expire. Shared sample logins
+   cannot receive individual grants. For paid or invited access specify
+   a UTC expiry. Preview with
    `python -m app.grants grant --kind KIND --until ISO_TIMESTAMP_WITH_OFFSET`
    before repeating with `--apply`. The ID prompt is hidden. Use
    `python -m app.grants inspect` to verify active and denied controls.

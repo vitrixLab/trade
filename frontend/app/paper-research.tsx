@@ -7,11 +7,11 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { withDestination } from "@/lib/access";
 import Link from "next/link";
 import { LivePair, PairFeed } from "./live-pair";
-import { MarketAnalysis } from "./market-analysis";
+import { MarketAnalysis, RunButtons, type RunAction } from "./market-analysis";
 import type { MarketSnapshot } from "@/lib/analysis-market";
 import { chartPairs } from "@/lib/chart-data";
 import { money, type PaperPair, type Scenario } from "@/lib/paper-scenario";
-import { History, Play, Plus } from "lucide-react";
+import { ArrowRight, ChartLine, FlaskConical } from "lucide-react";
 import styles from "./paper-research.module.css";
 
 import { PairIcon, PaperResult } from "./paper-result";
@@ -26,7 +26,7 @@ export type Sample = {
 };
 
 const subscribe = () => () => {};
-function previewRun(sim: Scenario, action: "history" | "reuse" | "refresh", offset: number) {
+function previewRun(sim: Scenario, action: RunAction, offset: number) {
   const { symbol, label, asset, size, closes, levels } = sim;
   const key = "trade:paper-preview:v1" + (symbol === "BTCUSD" ? "" : ":" + symbol);
   const resistance = money(levels[0]);
@@ -80,8 +80,8 @@ export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simul
     <PairFeed key={symbol} symbol={symbol}>
     <LivePair/>
     <div className={styles.actions} role="group" aria-label="Analysis mode">
-      <button aria-pressed={market} onClick={() => setMarket(true)}>Market analysis</button>
-      <button aria-pressed={!market} onClick={() => setMarket(false)}>Simulation</button>
+      <button aria-pressed={market} onClick={() => setMarket(true)}><ChartLine aria-hidden size={17}/>Market analysis</button>
+      <button aria-pressed={!market} onClick={() => setMarket(false)}><FlaskConical aria-hidden size={17}/>Simulation</button>
     </div>
     {market ? <MarketAnalysis key={symbol} simulation={simulation} enabled={enabled}/> : <>
     <div className={`${styles.preview} trade-scallops`}>
@@ -90,11 +90,7 @@ export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simul
     {enabled || local ? <JournalRuns key={demo ? symbol : "live"} simulation={simulation} demo={demo} /> : <>
       <p>{signedIn ? "Pilot access required." :
         <><Link className="underline" href={withDestination("/login", "/research#journal-title")}>Sign in</Link> with the pilot account.</>}</p>
-      <div className={styles.actions}>
-        <button disabled>Saved runs</button>
-        <button disabled>Run or reuse</button>
-        <button disabled>Generate fresh</button>
-      </div>
+      <RunButtons/>
     </>}
     </>}
     </PairFeed>
@@ -106,7 +102,8 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
   const [runs, setRuns] = useState<Sample[]>([]);
   const scope = useRef<string | null>(null);
   const [next, setNext] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState<RunAction | "detail" | null>(null);
+  const busy = loading !== null;
   const [status, setStatus] = useState("");
   function discard() {
     scope.current = null;
@@ -121,12 +118,12 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
     }
     select(sample);
   }
-  async function load(action: "history" | "reuse" | "refresh", offset = 0) {
+  async function load(action: RunAction, offset = 0) {
     if (busy) return;
     const history = action === "history";
     if (action === "refresh" && !window.confirm(demo ? "Save another local example? No credits will be used." :
       "Spend OpenRouter credits to save a new analysis?")) return;
-    setBusy(true);
+    setLoading(offset ? "detail" : action);
     setStatus(demo ? "Loading examples…" : history ? "Loading saved runs…" : "Checking the research API…");
     try {
       if (demo) {
@@ -163,14 +160,10 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
     } catch {
       if (!demo) { setRuns([]); select(null); setNext(null); }
       setStatus(demo ? "Enable browser storage to test local runs." : "Couldn’t verify the result. Check saved runs before generating again.");
-    } finally { setBusy(false); }
+    } finally { setLoading(null); }
   }
   return <>
-    <div className={styles.actions}>
-      <button disabled={busy} onClick={() => load("history")}><History aria-hidden size={17}/>Saved runs</button>
-      <button disabled={busy} onClick={() => load("reuse")}><Play aria-hidden size={16}/>Run or reuse</button>
-      <button disabled={busy} onClick={() => load("refresh")}><Plus aria-hidden size={18}/>Generate fresh</button>
-    </div>
+    <RunButtons load={load} loading={loading}/>
     <small>{demo ? "Free examples · Saved in this tab" :
       "New runs use OpenRouter credits. Review required."}</small>
     <p role="status">{busy ? <Activity label={status}/> : status || (runs.length ? `${runs.length} ${demo ? "sample" : "saved"} run${runs.length === 1 ? "" : "s"}` : "")}</p>
@@ -179,9 +172,9 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
     </div>}
     {runs.map(sample => <button className={styles.run} key={sample.id} onClick={() => show(sample)}>
       <span>{sample.output.title}<time dateTime={sample.generated_at}>{new Date(sample.generated_at).toLocaleString()} · {sample.generation.model}</time></span>
-      <span aria-hidden>→</span>
+      <ArrowRight aria-hidden size={17}/>
     </button>)}
     {selected && <PaperResult simulation={simulation} sample={selected} runs={runs} select={show} demo={demo} close={() => select(null)} />}
-    {next != null && <button disabled={busy} onClick={() => load("history", next)}>Load older runs</button>}
+    {next != null && <button disabled={busy} aria-busy={loading === "detail"} onClick={() => load("history", next)}>Load older runs</button>}
   </>;
 }

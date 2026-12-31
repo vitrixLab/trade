@@ -46,10 +46,16 @@ def individual():
     return (users.c.google_subject != "") & ~users.c.google_subject.startswith("beta:")
 
 
+# Reserved for individual demo accounts only. Never interpret expired paid
+# or invited grants as permanent. Existing non-null SQLite schema is unchanged.
+MANUAL_DEMO = -1
+
+
 def expiry(db, user_id):
     return db.scalar(select(grants.c.expires).join(users).where(
         grants.c.user_id == user_id, individual(), grants.c.revoked_at.is_(None),
-        grants.c.kind.in_(("invited", "paid")), grants.c.expires > int(time.time())))
+        ((grants.c.kind == "demo") & (grants.c.expires == MANUAL_DEMO)) |
+        (grants.c.kind.in_(("invited", "paid")) & (grants.c.expires > int(time.time())))))
 
 
 def manage(db, action, user_id, until=None, kind="invited"):
@@ -62,7 +68,11 @@ def manage(db, action, user_id, until=None, kind="invited"):
     if action == "revoke":
         db.execute(target.where(grants.c.revoked_at.is_(None)).values(revoked_at=int(time.time())))
         return "inactive"
-    if action != "grant" or kind not in ("invited", "paid") or not until or until <= int(time.time()):
+    if action == "grant" and kind == "demo" and until is None:
+        if row and row.kind != "demo" and row.revoked_at is None and row.expires > int(time.time()):
+            raise ValueError("Revoke existing active access before changing to demo")
+        until = MANUAL_DEMO
+    elif action != "grant" or kind not in ("invited", "paid") or not until or until <= int(time.time()):
         raise ValueError("Specify a valid kind and future expiry")
     values = dict(expires=until, kind=kind, revoked_at=None)
     if row:
@@ -79,7 +89,9 @@ def summary(db):
             individual(), grants.c.expires, grants.c.revoked_at, grants.c.kind
     ).select_from(users.outerjoin(grants))):
         reason = ("shared" if not person else "ungranted" if end is None else
-                  "revoked" if revoked is not None else "expired" if end <= now else
+                  "revoked" if revoked is not None else
+                  "demo" if kind == "demo" and end == MANUAL_DEMO else
+                  "expired" if end <= now else
                   "active" if kind in ("invited", "paid") else "invalid")
         counts[reason] += 1
     return dict(counts)
@@ -88,7 +100,7 @@ def summary(db):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "preview", "inspect", "grant", "revoke"))
-    parser.add_argument("--kind", choices=("invited", "paid"), default="invited")
+    parser.add_argument("--kind", choices=("invited", "paid", "demo"), default="invited")
     parser.add_argument("--until", type=datetime.fromisoformat)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
@@ -104,7 +116,9 @@ def main():
         if args.action == "preview":
             print(summary(db))
             return
-        if args.action == "grant" and (not args.until or args.until.utcoffset() is None):
+        if args.kind == "demo" and args.until:
+            parser.error("Demo access is manually revoked. Omit --until.")
+        if args.action == "grant" and args.kind != "demo" and (not args.until or args.until.utcoffset() is None):
             parser.error("--until must include a UTC offset")
         from getpass import getpass
         user_id = getpass("Verified individual user ID: ").strip()

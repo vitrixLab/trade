@@ -156,9 +156,9 @@ export function SpotPrices() {
     <section className="spot-prices" aria-labelledby="spot-heading">
       <header className="spot-heading">
         <h2 id="spot-heading" tabIndex={-1}>Market prices</h2>
-        <button type="button" className="spot-refresh" disabled={loading}
+        <button type="button" className="spot-refresh" disabled={loading} aria-busy={loading}
           onClick={() => setRefreshKey(key => key + 1)} aria-label="Refresh USD prices">
-          <RefreshCw size={15} aria-hidden="true" /> Refresh
+          <RefreshCw size={15} aria-hidden="true" /> {loading ? "Checking" : "Refresh"}
         </button>
       </header>
       <p role="status" className="text-sm text-[var(--muted)]">

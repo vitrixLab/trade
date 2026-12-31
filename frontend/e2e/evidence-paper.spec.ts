@@ -27,7 +27,7 @@ test("guests see a locked exercise and internal terms on both evidence routes",a
     await page.goto(path);
     const panel=page.getByRole("complementary",{name:"Paper trading"});
     for (const name of ["Buy","Bid","Ask","Bot"]) await expect(panel.getByRole("button",{name,exact:true})).toBeDisabled();
-    await expect(panel.getByRole("link",{name:"Sign in for paper trading"})).toHaveAttribute("href","/login?next=%2Fcharts%3Fpair%3DBTCUSD");
+    await expect(panel.getByRole("link",{name:"Sign in for paper trading"})).toHaveAttribute("href","/login?next=%2Fcharts%3Fpair%3D"+(path==="/charts"?"XAUUSD":"BTCUSD"));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await panel.getByRole("link",{name:"Paper rules"}).click();
     await expect(page.locator("#paper-trading")).toBeVisible();

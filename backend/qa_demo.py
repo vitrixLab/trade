@@ -11,14 +11,13 @@ import time
 import uvicorn
 
 
-DEMO_CUTOFF = datetime.fromisoformat("2027-01-09T00:00:00+08:00").timestamp()
-
-
 def demo_deadline(value: str, now: float) -> float:
+    if value == "manual":
+        return float("inf")
     deadline = datetime.fromisoformat(value)
     if deadline.utcoffset() is None:
         raise ValueError("Provide QA_DEMO_UNTIL with a UTC offset")
-    effective = min(deadline.timestamp(), DEMO_CUTOFF)
+    effective = deadline.timestamp()
     if effective <= now:
         raise ValueError("The QA demo window has ended")
     return effective

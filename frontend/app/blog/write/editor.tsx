@@ -97,7 +97,7 @@ export function Editor() {
       <p id="body-limit" className="text-sm">20 to 12,000 characters.</p>
       <p className="text-sm">{hint}</p>
       <button type="button" disabled={busy} onClick={()=>clearDraft("Draft discarded.")}>Discard draft</button>
-      <button aria-disabled={busy} className="rounded-xl bg-[var(--green)] p-3 text-white">Submit for review</button>
+      <button aria-disabled={busy} aria-busy={busy} aria-label="Submit for review" className="primary-action">{busy ? "Submitting..." : "Submit for review"}</button>
     </form>}
     <p role="status" className="my-3">{message}</p>
     {checking && <div aria-busy="true"><Skeleton width="50%" height={20}/></div>}

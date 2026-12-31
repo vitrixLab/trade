@@ -19,7 +19,7 @@ os.environ.update(
 )
 auth = "/api/v1/auth/"
 credentials = {"username": "admin", "password": "admin"}
-cutoff = datetime.fromisoformat("2027-01-08T16:00:00+00:00").timestamp()
+cutoff = datetime.fromisoformat("2030-01-01T00:00:00+00:00").timestamp()
 with (
     patch("time.time", return_value=cutoff - 60) as clock,
     demo_app() as app,

@@ -15,7 +15,7 @@ test('public demo only on the opted-in QA v2 custom domain', () => {
   const env = { VERCEL: '1', VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2',
     QA_DEMO_ENABLED: '1' };
   assert.deepEqual(demoPreview(host, env, Date.parse("2027-01-08T15:59:59Z")), { origin: 'https://' + host, marker: 'public-sample-v2' });
-  assert.equal(demoPreview(host, env, Date.parse("2027-01-08T16:00:00Z")), undefined);
+  assert.ok(demoPreview(host, env, Date.parse("2050-01-01T00:00:00Z")));
   assert.equal(demoPreview('trade-dev.thekeithhopkins.com', env, active), undefined);
   for (const override of [{ QA_DEMO_ENABLED: undefined }, { VERCEL_ENV: 'preview' }, { VERCEL_GIT_COMMIT_REF: 'main' }]) {
     assert.equal(demoPreview(host, { ...env, ...override }, active), undefined);
@@ -42,15 +42,15 @@ for (const [environment, host] of [
   ['production', 'trade.thekeithhopkins.com'],
   ['preview', 'qa-fixture.vercel.app'],
 ]) {
-  test(environment + ' cannot extend sample access beyond January 8 UTC+8', () => {
+  test(environment + ' supports manual shutdown and explicit deadlines', () => {
     const env = { VERCEL: '1', VERCEL_ENV: environment, VERCEL_BRANCH_URL: host,
       VERCEL_GIT_COMMIT_REF: 'qa/fe-localhost-eye-test-v2', QA_DEMO_ENABLED: '1' };
     const end = Date.parse('2027-01-08T16:00:00Z');
-    for (const deadline of [undefined, '2030-01-01T00:00:00Z']) {
+    for (const deadline of [undefined, "manual", "2030-01-01T00:00:00Z"]) {
       const settings = { ...env, QA_DEMO_UNTIL: deadline };
       assert.ok(demoPreview(host, settings, end - 1));
-      assert.equal(demoPreview(host, settings, end), undefined);
-      assert.equal(demoPreview(host, settings, end + 1), undefined);
+      assert.ok(demoPreview(host, settings, end));
+      assert.ok(demoPreview(host, settings, end + 1));
     }
     const early = { ...env, QA_DEMO_UNTIL: '2027-01-01T00:00:00Z' };
     assert.ok(demoPreview(host, early, active - 1));

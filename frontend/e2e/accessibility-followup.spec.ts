@@ -28,7 +28,7 @@ test("comparison and export use matching completed bars in forced colors with en
     const bars = (symbol==="BTCUSD"?[0,1,2]:[0,2]).map(i=>({time:1700000000+i*3600,open:100,high:104,low:98,close:101+i,volume:120}));
     return route.fulfill({json:{symbol,interval:"1h",bars,capturedAt:1700008000000}});
   });
-  await page.goto("/charts");
+  await page.goto("/charts?pair=BTCUSD");
   await page.addStyleTag({content:"html {font-size:200%}"});
   await page.getByRole("button",{name:"Pause updates"}).click();
   await page.getByText("Compare and export").click();

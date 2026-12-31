@@ -1,11 +1,12 @@
 "use client";
+import { CopyLinkButton } from "./post-actions";
 import { ReadingReturn } from "./reading-return";
 import { Skeleton } from "./ui-skeleton";
 
 import { paginate, Pagination } from "./pagination";
 import { NewsImage } from "./news-image";
 import Link from "next/link";
-import { Bookmark, Heart, Link2, Newspaper } from "lucide-react";
+import { Bookmark, Heart, Newspaper } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { NewsStory } from "@/lib/headlines";
 
@@ -34,12 +35,6 @@ export function Actions({url,title,sharePath=url}: {url:string;title:string;shar
     } catch { setMessage("Changes last for this visit."); }
   }
 
-  async function copy() {
-    const link = new URL(sharePath,location.origin).href;
-    try { await navigator.clipboard.writeText(link); setMessage("Link copied"); }
-    catch { setMessage(link); }
-  }
-
   return <>
     <div role="group" aria-label={title} className="mt-3 flex flex-wrap justify-between border-t text-sm font-semibold text-[var(--green)]">
       {["Like","Save"].map((name,i) => {
@@ -50,7 +45,9 @@ export function Actions({url,title,sharePath=url}: {url:string;title:string;shar
           <Icon size={16} fill={active ? "currentColor" : "none"}/>{name}
         </button>;
       })}
-      <button onClick={copy} className="flex min-h-11 items-center gap-1 px-2"><Link2 size={16}/>Copy link</button>
+      <CopyLinkButton key={sharePath} url={() => new URL(sharePath,location.origin).href}
+        report={setMessage} success="Link copied"
+        className="flex min-h-11 items-center gap-1 rounded-lg px-2 hover:bg-green-50"/>
     </div>
     <p aria-live="polite" aria-atomic="true" className="break-all text-sm">{message}</p>
   </>;

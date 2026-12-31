@@ -1,3 +1,4 @@
+import { ArrowRight, History, LoaderCircle, Play, Plus } from "lucide-react";
 import { Activity } from "./chart-loading";
 import { clearMarketMemos, openMarketMemos } from "./market-memos";
 import { useEffect, useRef, useState } from "react";
@@ -6,11 +7,34 @@ import type { Sample } from "./paper-research";
 import { PaperResult } from "./paper-result";
 import styles from "./paper-research.module.css";
 
+const actions = [
+  { key: "history", label: "Saved runs", icon: History },
+  { key: "reuse", label: "Run or reuse", icon: Play },
+  { key: "refresh", label: "Generate fresh", icon: Plus },
+] as const;
+export type RunAction = typeof actions[number]["key"];
+
+export function RunButtons({ load, loading = null }: {
+  load?: (action: RunAction) => void;
+  loading?: RunAction | "detail" | null;
+}) {
+  return <div className={styles.actions}>
+    {actions.map(({ key, label, icon: Icon }) =>
+      <button key={key} type="button" disabled={!load || loading !== null}
+        aria-busy={loading === key} onClick={() => load?.(key)}>
+        {loading === key ? <LoaderCircle className="motion-safe:animate-spin" aria-hidden size={17}/> :
+          <Icon aria-hidden size={17}/>}
+        {label}
+      </button>)}
+  </div>;
+}
+
 export function MarketAnalysis({ simulation, enabled }: { simulation: Scenario; enabled: boolean }) {
   const { symbol, label } = simulation;
   const [runs, setRuns] = useState<Sample[]>([]);
   const [selected, select] = useState<Sample | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState<RunAction | "detail" | null>(null);
+  const busy = loading !== null;
   const [status, setStatus] = useState("");
   const url = "/api/pair-analysis?symbol=" + symbol;
   const pending = useRef<AbortController | null>(null);
@@ -21,12 +45,12 @@ export function MarketAnalysis({ simulation, enabled }: { simulation: Scenario; 
     return () => { cancel(); window.removeEventListener("pagehide", cancel); };
   }, [enabled, symbol]);
 
-  async function load(action: "history" | "reuse" | "refresh", id?: string) {
+  async function load(action: RunAction, id?: string) {
     if (busy || !enabled) return;
     const controller = new AbortController();
     const { signal } = controller;
     pending.current = controller;
-    setBusy(true);
+    setLoading(id !== undefined ? "detail" : action);
     setStatus("");
     let wait: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -75,20 +99,17 @@ export function MarketAnalysis({ simulation, enabled }: { simulation: Scenario; 
       select(null);
       if (signal.aborted) return;
       setStatus("Could not verify the analysis. Check usage before retrying.");
-    } finally { clearTimeout(wait); setBusy(false); }
+    } finally { clearTimeout(wait); setLoading(null); }
   }
 
   return <>
     <p role="status">{busy && status ? <Activity label={status}/> : status}</p>
     {enabled ? <>
-      <div className={styles.actions}>
-        <button disabled={busy} onClick={() => load("history")}>Saved runs</button>
-        <button disabled={busy} onClick={() => load("reuse")}>Run or reuse</button>
-        <button disabled={busy} onClick={() => load("refresh")}>Generate fresh</button>
-      </div>
+      <RunButtons load={load} loading={loading}/>
       <small>New analyses use OpenRouter credits. Reuse opens the last saved report for this pair in this tab and sign-in session, even if prices have changed.</small>
       {runs.map(run => <button key={run.id} className={styles.run} onClick={() => load("history", run.id)} disabled={busy}>
         <span>{run.output.title}<time dateTime={run.generated_at}>{new Date(run.generated_at).toLocaleString()}</time></span>
+        <ArrowRight aria-hidden size={17}/>
       </button>)}
       {selected && <PaperResult simulation={simulation} sample={selected} runs={runs} select={run => load("history", run.id)} demo={false} close={() => select(null)}/>}
     </> : <p>AI scenarios and saved analyses require a configured pilot account. Quote checks are free.</p>}

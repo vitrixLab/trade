@@ -175,7 +175,7 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
           <h2>Closed beta (CBT)</h2>
           <label htmlFor="beta-code">Invite code</label>
           <input id="beta-code" name="code" type="password" autoComplete="off" disabled={busy} required />
-          <button className="primary-action" disabled={busy}>Open test workspace</button>
+          <button className="primary-action" disabled={busy}>Open test workspace <ArrowRight size={16} aria-hidden="true" /></button>
         </form>}
       </section>}
       {view.testAdmin && <form className="account-card account-form" method="post" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
@@ -186,7 +186,7 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
         <label htmlFor="test-password">Password</label>
         <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
         {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens public examples only. Sign out to switch accounts.</p>}
-        <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace</button>
+        <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace <ArrowRight size={16} aria-hidden="true" /></button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
       {busy && <p role="status">Signing you in…</p>}

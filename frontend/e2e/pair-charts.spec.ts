@@ -14,7 +14,7 @@ for (const {symbol} of chartPairs) {
     });
     await page.route("**/www.tradingview-widget.com/**",route=>
       route.fulfill({contentType:"text/html",body:"<p>Embedded chart</p>"}));
-    const picker=symbol==="BTCUSD"?"/charts":"/charts?pair="+symbol;
+    const picker=symbol==="XAUUSD"?"/charts":"/charts?pair="+symbol;
     const detail="/charts/"+symbol.toLowerCase();
     const chart=page.getByRole("region",{name:symbol+" chart",exact:true});
     for (const path of [picker,detail]) {

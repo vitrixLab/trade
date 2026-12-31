@@ -1,5 +1,7 @@
 "use client";
 
+import {Send,CheckCheck} from "lucide-react";
+import {ModeIcon} from "./mode-icon";
 import Link from "next/link";
 import {useEffect,useState,type FormEvent} from "react";
 import s from "./paper.module.css";
@@ -106,7 +108,7 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
       <fieldset disabled={busy}>
         <legend>Propose a scenario</legend>
         <div className={s.actions}>{(Object.keys(modes) as Mode[]).map(action=>
-          <button key={action} type="button" aria-pressed={mode===action} onClick={()=>setMode(action)}>{modes[action]}</button>)}</div>
+          <button key={action} type="button" aria-pressed={mode===action} onClick={()=>setMode(action)}><ModeIcon label={modes[action]}/>{modes[action]}</button>)}</div>
         {mode==="bid" && <p>Simulate buying at the example price if it is at or below your bid limit.</p>}
         {mode==="ask" && <p>Simulate selling at the example price if it is at or above your ask limit. The fee reduces your proceeds.</p>}
         {mode==="bot" && <p>Draft only. No monitoring or execution.</p>}
@@ -116,7 +118,7 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
         <label>Analysis<textarea name="analysis" required minLength={8} maxLength={500} rows={3}/></label>
         <small>$10,000 cap · 0.10% fee</small>
         {record && <small>A new submission replaces the previous exercise.</small>}
-        <button type="submit" className={s.cta}>Submit for review</button>
+        <button type="submit" className={s.cta}><Send size={16} aria-hidden="true"/>Submit for review</button>
         {record && <button type="button" onClick={reload}>Cancel</button>}
       </fieldset>
     </form> : record && !error && <>
@@ -131,7 +133,7 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
       {record.status!=="recorded" && <small>Valid until {new Date(record.expires).toLocaleString()}</small>}
       {record.status!=="recorded" && <button className={s.cta} disabled={busy || !approved}
         onClick={()=>send({plan_id:record.plan_id},true)}>
-        {record.terms.action==="bot"?"Save inactive bot":"Confirm paper replay"}
+        <CheckCheck size={18} aria-hidden="true"/>{record.terms.action==="bot"?"Save inactive bot":"Confirm paper replay"}
       </button>}
       <button disabled={busy} onClick={()=>setEditing(true)}>New analysis</button>
     </>}
