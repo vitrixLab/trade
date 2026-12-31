@@ -41,7 +41,7 @@ function PriceCell({ instrument, feed, quote, status }: {
     <li className="spot-pair">
       <div className="spot-value">
         <span>{feed === "gold" || feed === "crypto" ? (
-          <Link prefetch={false} className="underline underline-offset-4" href={"/evidence/" + instrument.symbol.toLowerCase()}>{instrument.label}</Link>
+          <Link prefetch={false} className="underline underline-offset-4" href={"/charts/" + instrument.symbol.toLowerCase()}>{instrument.label}</Link>
         ) : feed === "stocks" ? instrument.symbol + " · " + instrument.label : instrument.label}</span>
         <strong>{quote ? quotePrice(quote) : status === "Loading…" ? <><Skeleton variant="value" /><span className="sr-only">Loading price</span></> : status}</strong>
       </div>
@@ -89,7 +89,7 @@ function MarketTicker({ title, items, quotes, loading, linkPairs }: TickerData &
                 return (
                   <li key={symbol}>
                     <span>{linkPairs ? (
-                      <Link prefetch={false} tabIndex={copy ? -1 : undefined} className="underline underline-offset-4" href={"/evidence/" + symbol.toLowerCase()}>{label}</Link>
+                      <Link prefetch={false} tabIndex={copy ? -1 : undefined} className="underline underline-offset-4" href={"/charts/" + symbol.toLowerCase()}>{label}</Link>
                     ) : label}</span>
                     <strong>{quote ? quotePrice(quote) : loading && !frozen ? <Skeleton width="6ch"/> : "Unavailable"}</strong>
                     {quote && <small>{quote.source} · <time dateTime={quote.observedAt}>{quoteTime(quote)}</time></small>}

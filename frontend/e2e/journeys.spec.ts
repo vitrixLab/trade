@@ -64,7 +64,7 @@ test("mobile source returns focus and preserves filtered results", async ({page}
   await expect(page).toHaveURL(path+"#BTCUSD");
   await expect(page.locator("#BTCUSD")).toBeFocused();
   await page.getByRole("link",{name:"Chart for BTCUSD"}).click();
-  await expect(page).toHaveURL("/evidence/btcusd?q=BTC&sort=name");
+  await expect(page).toHaveURL("/charts/btcusd?q=BTC&sort=name");
   await page.getByRole("link",{name:"Market feed"}).click();
   await expect(page.locator("#BTCUSD")).toBeFocused();
   series.shift();

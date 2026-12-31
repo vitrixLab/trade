@@ -34,7 +34,7 @@ function Feedback({ id, gold }: { id: string; gold: boolean }) {
     } catch { setMessage("Available until you close this analysis."); }
   }
   async function copy() {
-    const url = location.origin + (gold ? "/evidence/usgold" : "/research");
+    const url = location.origin + (gold ? "/charts/usgold" : "/research");
     try {
       await navigator.clipboard.writeText(url);
       setMessage(gold ? "Evidence link copied." : "Journal link copied. This result stays private.");

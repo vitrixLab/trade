@@ -109,7 +109,7 @@ export default async function SourcePage({ params, searchParams }: {
               <PairLogo symbol={symbol}/>
               <h2 className="text-xl font-semibold">Saved observation</h2>
             </div>
-            <Link href={"/evidence/" + symbol.toLowerCase() + filters} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--green)] px-4 py-3 text-white">
+            <Link href={"/charts/" + symbol.toLowerCase() + filters} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--green)] px-4 py-3 text-white">
               <ChartCandlestick size={18} aria-hidden="true" /> View chart
               <span className="sr-only">for {symbol.slice(0, -3)} / USD</span>
             </Link>

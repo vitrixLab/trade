@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useEffect,useState,type FormEvent} from "react";
 import s from "./paper.module.css";
 
-const modes={buy:"Buy",bid:"Bid",bot:"Bot"};
+const modes={buy:"Buy",bid:"Bid",ask:"Ask",bot:"Bot"};
 type Mode=keyof typeof modes;
 type Terms={action:Mode;price:string;quantity:string;limit:string|null;analysis:string};
 type Snapshot={status:"pending"|"approved"|"recorded"|"expired"|"rejected";plan_id:string;
@@ -107,10 +107,12 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
         <legend>Propose a scenario</legend>
         <div className={s.actions}>{(Object.keys(modes) as Mode[]).map(action=>
           <button key={action} type="button" aria-pressed={mode===action} onClick={()=>setMode(action)}>{modes[action]}</button>)}</div>
+        {mode==="bid" && <p>Simulate buying at the example price if it is at or below your bid limit.</p>}
+        {mode==="ask" && <p>Simulate selling at the example price if it is at or above your ask limit. The fee reduces your proceeds.</p>}
         {mode==="bot" && <p>Draft only. No monitoring or execution.</p>}
         <label>Quantity<input {...amount} name="quantity"/></label>
         <label>Example price (USD)<input {...amount} name="price"/></label>
-        {mode!=="buy" && <label>{mode==="bot"?"Bot threshold":"Bid limit"} (USD)<input {...amount} name="limit"/></label>}
+        {mode!=="buy" && <label>{mode==="bot"?"Bot threshold":mode==="ask"?"Ask limit":"Bid limit"} (USD)<input {...amount} name="limit"/></label>}
         <label>Analysis<textarea name="analysis" required minLength={8} maxLength={500} rows={3}/></label>
         <small>$10,000 cap · 0.10% fee</small>
         {record && <small>A new submission replaces the previous exercise.</small>}
@@ -124,7 +126,7 @@ function Exercise({workspace,symbol}:{workspace:string;symbol:string}) {
         <div>{record.terms.quantity} × ${record.terms.price}</div>
         {record.terms.limit && <div>Limit ${record.terms.limit}</div>}
         <strong>{record.status==="recorded"?"":"Preview · "}{results[record.result]}</strong>
-        <div>Total ${record.total} · Fee ${record.fee}</div>
+        <div>{record.terms.action==="ask"?"Net proceeds":"Total"} ${record.total} · Fee ${record.fee}</div>
       </div>
       {record.status!=="recorded" && <small>Valid until {new Date(record.expires).toLocaleString()}</small>}
       {record.status!=="recorded" && <button className={s.cta} disabled={busy || !approved}

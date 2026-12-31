@@ -37,6 +37,10 @@ class Settings(BaseSettings):
     CELERY_BROKER_URL: str = "redis://localhost:6379/0"
     CELERY_RESULT_BACKEND: str = "redis://localhost:6379/0"
 
+    # Server-to-server membership verification. Never reuse the JWT signing key.
+    PAPER_GRANT_ORIGIN: str | None = None
+    PAPER_GRANT_SECRET: SecretStr | None = None
+
     # AI Providers
     OPENAI_API_KEY: str | None = None
     ANTHROPIC_API_KEY: str | None = None

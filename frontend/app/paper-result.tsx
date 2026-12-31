@@ -85,8 +85,8 @@ export function PaperResult({ simulation, sample, close, demo, runs, select }: {
     <div className={`feed-layout ${s.layout}`}>
       <nav className={`feed-rail ${s.nav}`} aria-label="Research">
         <strong><Star fill="#ffd143"/>AI Analysis</strong>
-        <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
-        <Link href={"/evidence/" + symbol.toLowerCase()}><TrendingUp/>{label} chart</Link>
+        <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
+        <Link href={"/charts/" + symbol.toLowerCase()}><TrendingUp/>{label} chart</Link>
         {runs.length > 1 && <div className={s.recent}>
           <h3>Saved runs</h3>
           {runs.map(run => <button key={run.id} aria-current={run.id === sample.id ? "true" : undefined}
@@ -167,7 +167,7 @@ export function PaperResult({ simulation, sample, close, demo, runs, select }: {
         </section>
         <section className={s.box}>
           <h3><TrendingUp/>Related research</h3>
-          <Link href={"/evidence/" + symbol.toLowerCase()}>{label} chart →</Link>
+          <Link href={"/charts/" + symbol.toLowerCase()}>{label} chart →</Link>
           <div className={s.done}><strong><CheckCircle2/>Analysis complete</strong>
             <time dateTime={sample.generated_at}>{new Date(sample.generated_at).toUTCString()}</time>
           </div>

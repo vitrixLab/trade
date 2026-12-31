@@ -74,7 +74,7 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
               {team && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
               <JumpLink target="spot-heading" className="quiet-link">Market prices</JumpLink>
               <JumpLink target="list-title" className="quiet-link">Review list</JumpLink>
-              <Link href="/market/collection" className="quiet-link">Collection data</Link>
+              <Link href="/market/collection" className="quiet-link">Market feed</Link>
               <Link href="/api-tester" className="quiet-link">API tester</Link>
             </nav>
           </div>
@@ -154,8 +154,8 @@ export function ReviewDetail({ record, paperPilot, signedIn }: {
       <nav className={`feed-rail ${research.nav}`} aria-label="Research navigation">
         <Link href="/"><ArrowLeft/>Overview</Link>
         <Link href="/research" aria-current="page"><Sparkles/>AI research</Link>
-        <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
-        <Link href={"/evidence/" + pair.toLowerCase()}><TrendingUp/>{simulation.label} chart</Link>
+        <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
+        <Link href={"/charts/" + pair.toLowerCase()}><TrendingUp/>{simulation.label} chart</Link>
       </nav>
       <div className={`feed-stream ${research.stream}`}>
         <h1 className="sr-only">AI research</h1>

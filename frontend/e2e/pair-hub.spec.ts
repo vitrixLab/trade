@@ -9,7 +9,7 @@ test("pair hub supports keyboard inspection and a paused nonvisual table", async
   });
   await page.goto("/market/collection");
   await page.getByRole("link",{name:"Pair charts"}).click();
-  await expect(page).toHaveURL("/evidence");
+  await expect(page).toHaveURL("/charts");
   await expect(page.getByRole("option")).toHaveCount(15);
   const plot = page.getByRole("group",{name:/Price and volume/});
   await plot.press("Home");
@@ -19,20 +19,21 @@ test("pair hub supports keyboard inspection and a paused nonvisual table", async
   await page.getByRole("button",{name:"Pause updates"}).click();
   await page.getByRole("button",{name:"Data table"}).click();
   await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("button",{name:"Back to chart",exact:true})).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(4);
   await expect(page.getByRole("button",{name:"Resume updates"})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.getByLabel("Market pair").selectOption("ETHUSD");
-  await page.getByRole("button",{name:"Show",exact:true}).press("Enter");
-  await expect(page).toHaveURL("/evidence?pair=ETHUSD");
+  await page.getByRole("button",{name:"Show chart",exact:true}).press("Enter");
+  await expect(page).toHaveURL("/charts?pair=ETHUSD");
   await expect(page.getByRole("region",{name:"ETHUSD chart"})).toBeVisible();
-  await expect(page.getByRole("link",{name:"Pair details"})).toHaveAttribute("href","/evidence/ethusd");
+  await expect(page.getByRole("link",{name:"Pair details"})).toHaveAttribute("href","/charts/ethusd");
 });
 
 test("gold has a saved-price alternative and unknown pairs are rejected",async ({page,request})=>{
   await page.route("https://www.tradingview-widget.com/**", route=>route.abort());
-  await page.goto("/evidence?pair=XAUUSD");
+  await page.goto("/charts?pair=XAUUSD");
   await expect(page.getByRole("link",{name:"Read saved price and source"})).toHaveAttribute("href","/market/source/xauusd");
-  expect((await request.get("/evidence?pair=UNKNOWN")).status()).toBe(404);
-  expect((await request.get("/evidence/invalid")).status()).toBe(404);
+  expect((await request.get("/charts?pair=UNKNOWN")).status()).toBe(404);
+  expect((await request.get("/charts/invalid")).status()).toBe(404);
 });

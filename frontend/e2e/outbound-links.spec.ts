@@ -24,7 +24,7 @@ test("external links are isolated and internal navigation stays in the same tab"
   if (process.env.FINANCE_RESEARCH_PILOT === "1") await financeLogin(page);
   const root="/finance-research-plus";
   const paths=["/","/research","/terms","/privacy","/blog","/blog/reading-gold",
-    "/market/collection","/evidence/usgold","/evidence/xauusd"];
+    "/market/collection","/charts/usgold","/charts/xauusd"];
   if (process.env.FINANCE_RESEARCH_PILOT==="1") paths.push(root+"/articles",root+"/articles/fomc-20240918",
     root+"/global-markets",root+"/global-markets?view=exchanges",root+"/global-markets?view=dxy");
   await page.route("https://www.tradingview-widget.com/**",r=>r.abort());

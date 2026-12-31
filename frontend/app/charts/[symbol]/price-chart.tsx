@@ -129,7 +129,7 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
     {failed && <p role="alert" className={styles.warning}>History unavailable. {bars.length>0 && "Showing previous bars."} <button onClick={()=>{setPaused(false);setRetry(n=>n+1);}}>Retry</button></p>}
     {bars.length > 0 && <>
       <div className={styles.tools}>
-        <button aria-pressed={table} onClick={()=>setTable(!table)}>{table ? "Show chart" : "Data table"}</button>
+        <button aria-pressed={table} onClick={()=>setTable(!table)}>{table ? "Back to chart" : "Data table"}</button>
         <button onClick={()=>setPaused(!paused)}>{paused ? "Resume updates" : "Pause updates"}</button>
       </div>
       <PaperCheck symbol={symbol} interval={interval}>

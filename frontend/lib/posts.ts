@@ -5,7 +5,7 @@ export const posts = [
       "A headline might quote yesterday’s close while the chart shows a price from this minute. Start by matching the timestamps and checking whether each price is a bid, an ask or a last trade.",
       "Next, check the units. A spot price per troy ounce and the value of a futures contract describe different quantities. Record the source, unit and time together before comparing observations.",
       "Try opening the saved gold observation beside the chart. Which timestamp belongs to the quote, and which tells you when the collector retrieved it? A new retrieval can return an older observation."
-    ], link:"/evidence/xauusd", action:"Check the gold chart",
+    ], link:"/charts/xauusd", action:"Check the gold chart",
     image:{alt:"Gold bullion bars representing spot-market pricing."}
   },
   {
@@ -14,7 +14,7 @@ export const posts = [
       "At 10:47 UTC, an hourly bar that began at 10:00 still has thirteen minutes to run. Its closing value can change with every new trade.",
       "Suppose that bar opened at 100 and the latest trade was 103. At 10:58 another trade arrives at 99. The same candle has gone from a gain of three percent to a loss of one percent.",
       "For a reproducible comparison, pause the chart and note the capture time. Compare intervals that had already ended on both feeds at that time. Keep the forming bar separate in your notes."
-    ],link:"/evidence",action:"Inspect an hourly bar",
+    ],link:"/charts",action:"Inspect an hourly bar",
     image:{alt:"Financial market chart on a trading screen."}
   },
   {
@@ -32,7 +32,7 @@ export const posts = [
       "A quote has two sides. In the synthetic gold sample, the displayed bid is 3,500.990 and the ask is 3,501.010 USD per ounce.",
       "Subtracting the bid from the ask gives a spread of 0.020. The midpoint is 3,501.000. Neither displayed side equals that midpoint.",
       "When documenting a paper replay, record which side the example uses and the time of the observation. That lets a second reader reconstruct the arithmetic without assuming a real fill."
-    ],link:"/evidence/usgold",action:"Inspect the synthetic quote",
+    ],link:"/charts/usgold",action:"Inspect the synthetic quote",
     image:{alt:"Market data dashboard with charts and metrics."}
   },
   {
@@ -41,7 +41,7 @@ export const posts = [
       "Imagine one series contains 09:00, 10:00 and 11:00 UTC. A second series contains only 09:00 and 11:00. Pairing rows by position would put two different hours side by side.",
       "Match the timestamps first. In this example, two intervals line up and the 10:00 observation has no partner. A missing bar tells you nothing about whether its price changed.",
       "Include the interval length and number of matched bars alongside a comparison. Those two details help readers spot differences between snapshots."
-    ],link:"/evidence",action:"Compare two pairs",
+    ],link:"/charts",action:"Explore pair charts",
     image:{alt:"Laptop displaying analytics and data visualizations."}
   },
   {

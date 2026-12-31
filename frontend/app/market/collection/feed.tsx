@@ -52,7 +52,7 @@ function Post({ filters, row, saved, toggle, activity, hot, activityPending }: {
         <h2 id={symbol + "-title"}>{symbol.slice(0,-3)} / USD{hot && <span className={styles.hot}><Flame aria-hidden="true" size={15}/>Hot</span>}</h2>
         <p>{observation?.provider ?? provider} · {kind}</p>
       </div>
-      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/evidence/"+symbol.toLowerCase()+filters} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
+      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/charts/"+symbol.toLowerCase()+filters} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
     </div>
     <Quote row={row}/>
     {warning && <p className={styles.warning}>
@@ -184,7 +184,7 @@ export function CollectionFeed() {
     <div className={styles.sidebar}>
       <Link href="/research"><ArrowLeft />Research</Link>
       <h1>Market data collection</h1>
-      <Link className="mb-2 px-3 underline" href="/evidence">Pair charts</Link>
+      <Link className="mb-2 px-3 underline" href="/charts">Pair charts</Link>
       <Link className="mb-2 px-3 underline" href="/market/source">All sources</Link>
       <div className={styles.filters}>
         <button aria-pressed={!onlySaved} onClick={() => navigate(1,false)}><Newspaper />Feed</button>

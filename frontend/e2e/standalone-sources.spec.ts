@@ -41,7 +41,7 @@ test("estimate and portfolio records retain access checks and local navigation",
 
 for (const [symbol,line] of [["usgold",0],["mgc",1],["mnq",3]] as const) {
   test(symbol+" public sample links to its complete local record",async ({page})=>{
-    const path = "/evidence/"+symbol;
+    const path = "/charts/"+symbol;
     await page.goto(path);
     await checkPage(page);
     await page.getByText("Inspect sample JSON").click();
@@ -50,7 +50,7 @@ for (const [symbol,line] of [["usgold",0],["mgc",1],["mnq",3]] as const) {
     const expected = line ? example("futures-research.sample.jsonl").split("\n")[line-1] : example("usgold-paper.sample.json");
     expect(JSON.parse(await page.locator("main pre").innerText())).toEqual(JSON.parse(expected));
     await checkPage(page);
-    await page.getByRole("link",{name:/Back to .* evidence/}).click();
+    await page.getByRole("link",{name:/Back to .* paper scenario/}).click();
     await expect(page).toHaveURL(path);
   });
 }

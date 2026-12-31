@@ -9,7 +9,7 @@ export const metadata = {
 export default function Page() {
   return <SiteNotice title="Accessibility">
       <section><h2>Navigate with a keyboard</h2>
-        <p>Press Tab to reach Skip to content. On <Link href="/evidence">Pair charts</Link>, choose a market and press Show. On crypto plots, use Left and Right to inspect bars and Home and End to reach the oldest and latest. Use Pause updates and Data table to review numbers at your own pace.</p></section>
+        <p>Press Tab to reach Skip to content. On <Link href="/charts">Pair charts</Link>, choose a market and press Show chart. On crypto plots, use Left and Right to inspect bars and Home and End to reach the oldest and latest. Use Pause updates and Data table to review numbers at your own pace.</p></section>
       <section><h2>Embedded charts</h2>
         <p>Gold and EUR/USD use external chart controls. Use Skip interactive chart or follow the saved price link for a text observation. The saved value may come from a different provider and does not represent a full price history.</p></section>
       <section><h2>Report a barrier</h2>

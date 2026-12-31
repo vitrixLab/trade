@@ -19,7 +19,7 @@ export default async function ApiTesterPage() {
     <SiteHeader current="/api-tester" access={access} />
     <main id="main" className={`feed-layout ${feed.layout}`}>
       <nav className={`feed-rail ${feed.nav}`} aria-label="Tester navigation">
-        <Link href="/workspace"><ArrowLeft/>Plan reviews</Link>
+        <Link href="/workspace"><ArrowLeft/>Review demo</Link>
         <Link href="/api-tester" aria-current="page"><KeyRound/>API tester</Link>
       </nav>
       <div className={`feed-stream ${s.stream}`}>

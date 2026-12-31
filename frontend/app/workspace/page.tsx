@@ -30,7 +30,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
           <nav className="page-shortcuts" aria-label="Quick links">
             <JumpLink target="plan-filters"><ListFilter/>Filter plans</JumpLink>
             <Link href="/research"><Sparkles/>AI research</Link>
-            <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
+            <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
             <Link href="/api-tester"><CodeXml/>API tester</Link>
             <JumpLink target="pilot-terms"><FileText/>Pilot terms</JumpLink>
           </nav>

@@ -62,7 +62,7 @@ test("draft text and choice follow only their demo plan and stage",async ({page,
   await page.goBack();
   await expect(message).toHaveValue("A draft example");
   await page.locator("#plan-detail h2 a").first().click();
-  await expect(page).toHaveURL(/evidence\/usgold/);
+  await expect(page).toHaveURL(/charts\/usgold/);
   await page.goBack();
   await expect(message).toHaveValue("A draft example");
   const other = await context.newPage();

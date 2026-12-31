@@ -265,6 +265,149 @@ class AIResearchEndpointTests(unittest.TestCase):
                 payload={"message": message, "reply": {"response": reply}},
             ))
 
+    def test_personal_bot_requires_live_membership_on_both_services(self):
+        from pydantic import SecretStr
+        from app.db.accounts import metadata, users
+        from app.grants import manage
+
+        client = self._client(authenticated=False)
+        metadata.create_all(self.engine)
+        owner = "00000000-0000-4000-8000-000000000001"
+        until = int(datetime.now(timezone.utc).timestamp()) + 600
+        with self.Session.begin() as db:
+            db.execute(users.insert().values(user_id=owner, google_subject="fixture",
+                                             email="fixture@example.test", display_name="Fixture"))
+            manage(db, "grant", owner, until, "paid")
+        token = jwt.encode(dict(sub="bot", owner_id=owner, role="paper_bot", exp=until),
+                           settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+        headers = {"Authorization": "Bearer " + token, "X-Paper-Owner": owner}
+        service = "https://primary.example.test"
+        verify = "/api/v1/auth/internal/paper-access"
+        path = "/api/v1/ai/paper/mock-trades"
+        memo = "/api/v1/ai/paper/research"
+        body = {"instrument_id": "BTCUSD", "market_context": "Synthetic market observation",
+                "research_question": "Which risks apply to this observation?"}
+
+        def primary(url, **kwargs):
+            self.assertEqual(url, service + verify)
+            self.assertFalse(kwargs["follow_redirects"])
+            self.assertFalse(kwargs["trust_env"])
+            self.assertNotIn("cookie", {k.lower() for k in kwargs["headers"]})
+            response = client.post(verify, headers=kwargs["headers"], json=kwargs["json"])
+            self.assertIn("no-store", response.headers["cache-control"])
+            return response
+
+        def revoke():
+            with self.Session.begin() as db:
+                manage(db, "revoke", owner)
+
+        def delayed(*args, **kwargs):
+            revoke()
+            return _completion(dict(title="Discard", executive_summary="Sample", bull_case="Up",
+                                    base_case="Range", bear_case="Down",
+                                    invalidation_conditions=["Support lost"], confidence="low"))
+
+        with (
+            patch.object(settings, "PAPER_GRANT_ORIGIN", service),
+            patch.object(settings, "PAPER_GRANT_SECRET", SecretStr("test" * 12)),
+            patch("app.core.paper_access.httpx.post", side_effect=primary),
+            patch.object(openrouter, "complete_chat", side_effect=delayed) as generate,
+        ):
+            self.assertEqual(client.post(verify, headers=headers, json={"owner_id": owner}).status_code, 401)
+            self.assertEqual(client.get(path, headers=headers).status_code, 200)
+            self.assertEqual(client.post(path, headers=headers).status_code, 403)
+            self.assertEqual(client.get(path, headers=headers).status_code, 403)
+            self.assertEqual(client.post(path, headers=headers).status_code, 403)
+            self.assertEqual(client.post(memo, headers=headers, json=body).status_code, 403)
+            self.assertEqual(generate.call_count, 1)
+            self.assertEqual(self._records(), [])
+            with self.Session.begin() as db:
+                manage(db, "grant", owner, until, "invited")
+            self.assertEqual(client.get(path, headers=headers).status_code, 200)
+            self.assertEqual(client.post(memo, headers=headers, json=body).status_code, 403)
+            self.assertEqual(generate.call_count, 2)
+            self.assertEqual(self._records(), [])
+
+    def test_membership_outage_or_invalid_response_fails_closed(self):
+        from fastapi import HTTPException
+        from pydantic import SecretStr
+        from app.core.paper_access import check_grant
+
+        with (
+            patch.object(settings, "PAPER_GRANT_ORIGIN", "https://primary.example.test"),
+            patch.object(settings, "PAPER_GRANT_SECRET", SecretStr("fixture" * 8)),
+            patch("app.core.paper_access.httpx.post") as post,
+        ):
+            for result in [httpx.ReadTimeout("offline"), httpx.Response(302), httpx.Response(500),
+                           httpx.Response(200, text="invalid"),
+                           httpx.Response(200, json={"owner_id": "B", "active": True}),
+                           httpx.Response(200, json={"owner_id": "A", "active": 1})]:
+                post.side_effect = [result]
+                with self.assertRaises(HTTPException) as caught:
+                    check_grant("A")
+                self.assertEqual(caught.exception.status_code, 503)
+            post.reset_mock()
+            with patch.object(settings, "PAPER_GRANT_SECRET", None), self.assertRaises(HTTPException):
+                check_grant("A")
+            with patch.object(settings, "PAPER_GRANT_ORIGIN", "http://primary.example.test"), self.assertRaises(HTTPException):
+                check_grant("A")
+            post.assert_not_called()
+
+    @patch("app.api.v1.endpoints.ai_research.check_grant")
+    def test_personal_bot_owner_isolation(self, verify_grant):
+        client = self._client(authenticated=False)
+        path = "/api/v1/ai/paper/mock-trades"
+        memo = "/api/v1/ai/paper/research"
+        a, b = ("00000000-0000-4000-8000-00000000000" + i for i in ("1", "2"))
+        now = int(datetime.now(timezone.utc).timestamp())
+
+        def headers(owner, **extra):
+            claims = dict(sub="shared-bot", role="paper_bot", owner_id=owner, exp=now + 300)
+            claims.update(extra)
+            token = jwt.encode({k: v for k, v in claims.items() if v is not None},
+                               settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+            return {"Authorization": "Bearer " + token, "X-Paper-Owner": owner}
+
+        completion = _completion(dict(
+            title="Synthetic memo", executive_summary="Sample", bull_case="Reclaim",
+            base_case="Range", bear_case="Breakdown", invalidation_conditions=["Lost support"],
+            confidence="low"))
+        body = {"instrument_id": "BTCUSD", "market_context": "Synthetic market observation",
+                "research_question": "Which risks apply to this observation?"}
+        with patch.object(openrouter, "complete_chat", return_value=completion) as generate:
+            for invalid in (headers(a, role="researcher"), headers(a, exp=None), headers(a, owner_id=None),
+                            headers(a, sub=" "), headers("not-an-id"), headers(a, owner_id=b),
+                            {"Authorization": headers(a)["Authorization"]}):
+                self.assertEqual(client.get(path, headers=invalid).status_code, 403)
+                self.assertEqual(client.post(path, headers=invalid).status_code, 403)
+                self.assertEqual(client.post(memo, headers=invalid, json=body).status_code, 403)
+            verify_grant.assert_not_called()
+            legacy = "/api/v1/ai/mock-trades"
+            self.assertEqual(client.get(legacy, headers=headers(a)).status_code, 403)
+            self.assertEqual(client.post("/api/v1/ai/research", headers=headers(a), json=body).status_code, 403)
+            generate.assert_not_called()
+            self.assertEqual(self._records(), [])
+            # Even an old researcher whose subject matches this UUID owns a separate namespace.
+            old = headers(a, role="researcher", sub=a)
+            self.assertEqual(client.post(legacy, headers=old).status_code, 200)
+            self.assertEqual(client.get(path, headers=headers(a)).json()["samples"], [])
+            first = client.post(path, headers=headers(a)).json()["sample"]
+            self.assertEqual(client.post(path + "?cache_only=true", headers=headers(b)).status_code, 404)
+            second = client.post(path, headers=headers(b)).json()["sample"]
+            self.assertNotEqual(first["id"], second["id"])
+            rotated = headers(a, sub="replacement-bot")
+            self.assertEqual(client.post(path, headers=rotated).json(), {"sample": first, "cached": True})
+            self.assertEqual(client.get(path, headers=rotated).json()["samples"], [first])
+            self.assertEqual(client.get(path + "?offset=1", headers=rotated).json()["samples"], [])
+            self.assertEqual(client.get(path, headers=headers(b)).json()["samples"], [second])
+            self.assertEqual(len(client.get(legacy, headers=old).json()["samples"]), 1)
+            self.assertEqual(client.post(memo, headers=rotated, json=body).status_code, 200)
+            self.assertEqual(generate.call_count, 4)
+            record, = self._records("personal_memo")
+            self.assertEqual(record["submitted_by"], a)
+            self.assertEqual(record["payload"]["generation"]["actor"], "replacement-bot")
+            self.assertEqual({r["submitted_by"] for r in self._records("personal_mock_trade")}, {a, b})
+
     def test_mock_trade_cache_history_and_owner_boundary(self):
         path = "/api/v1/ai/mock-trades"
         client = self._client()
@@ -457,6 +600,9 @@ class AIResearchEndpointTests(unittest.TestCase):
         expected.update(("post", "/api/v1/" + route) for route in (
             "transaction-plans", "ai/research", "ai/mock-trades", "ai/signal", "ai/summarize", "ai/chat",
         ))
+        expected.update({("get", "/api/v1/ai/paper/mock-trades"),
+                         ("post", "/api/v1/ai/paper/mock-trades"),
+                         ("post", "/api/v1/ai/paper/research")})
         self.assertEqual(operations, expected)
         with (
             patch.object(settings, "DEBUG", False),

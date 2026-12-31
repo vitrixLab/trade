@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Braces, ChartPie, ClipboardList, FlaskConical, LayoutGrid, ListChecks, LockKeyhole } from "lucide-react";
 import { GoogleSignIn } from "./google-sign-in";
-import { withDestination } from "@/lib/access";
+import { reviewEntry, withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
 import styles from "./profile.module.css";
 
@@ -23,7 +23,7 @@ type Account = { grant_expires?: number; email: string; display_name: string | n
 type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; demo: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
-export function AccountPanel({ page, next, qaDemo = false, clearSample = false }: { page: "login" | "account"; next: string; qaDemo?: boolean; clearSample?: boolean }) {
+export function AccountPanel({ page, next, financeEnabled = false, qaDemo = false, clearSample = false }: { page: "login" | "account"; next: string; financeEnabled?: boolean; qaDemo?: boolean; clearSample?: boolean }) {
   const demoLogin = page === "login" && qaDemo;
   const [view, setView] = useState<View>(demoLogin
     ? { kind: "guest", google: false, testAdmin: true, demo: true, beta: false }
@@ -130,11 +130,18 @@ export function AccountPanel({ page, next, qaDemo = false, clearSample = false }
 
   const account = view.kind === "member" ? view.account : null;
   const entitled = (account?.grant_expires ?? 0) > 0;
+  const queue = account && reviewEntry({ role: "user", entitled,
+    needsSetup: !account.display_name, workspaceIds: account.workspaces.map(w => w.workspace_id) });
+  const links = [
+    ...(entitled && financeEnabled ? [{ href: "/finance-research-plus", label: "Finance Research+", icon: FlaskConical }] : []),
+    ...(queue?.href.startsWith("/workspaces/") ? [{ href: queue.href, label: "Pending reviews", icon: ListChecks }] : []),
+    ...shortcuts,
+  ];
   const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
     <div className={`feed-rail ${styles.rail}`}>
       {account?.display_name ? <nav aria-label="Quick links">
-        {shortcuts.filter(link => entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
+        {links.filter(link => entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href}><Icon size={18} aria-hidden/>{label}</Link>
         ))}
       </nav> : <>
@@ -221,7 +228,7 @@ export function AccountPanel({ page, next, qaDemo = false, clearSample = false }
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
             <div><strong>QA workspace</strong><small>Sample data · Browser session</small></div>
             <Link href="/workspace">Review plans <ArrowRight size={16} aria-hidden/></Link>
-          </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
+          </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
       </section>}
       <p>Bookmarks, reactions and sample review markers stay in this browser after sign-out.</p>
       {busy && <p role="status">Updating your account…</p>}

@@ -147,7 +147,7 @@ export function MarketCollection({ dashboard = false }: { dashboard?: boolean })
             </div>
           );
         })}
-        <Link className={dashboard ? styles.more : "source-link"} href="/market/collection">Collection data <ArrowRight size={15} aria-hidden="true" /></Link>
+        <Link className={dashboard ? styles.more : "source-link"} href="/market/collection">Market feed <ArrowRight size={15} aria-hidden="true" /></Link>
       </div>
     </aside>
   );

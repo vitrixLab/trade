@@ -2,7 +2,8 @@
 import {Activity} from "./chart-loading";
 import { Skeleton } from "./ui-skeleton";
 
-import { useState, useSyncExternalStore } from "react";
+import { memoAccess } from "./market-memos";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { withDestination } from "@/lib/access";
 import Link from "next/link";
 import { LivePair, PairFeed } from "./live-pair";
@@ -103,9 +104,23 @@ export function PaperResearch({ enabled, signedIn, simulation, onPair }: { simul
 function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario }) {
   const [selected, select] = useState<Sample | null>(null);
   const [runs, setRuns] = useState<Sample[]>([]);
+  const scope = useRef<string | null>(null);
   const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  function discard() {
+    scope.current = null;
+    setRuns([]); select(null); setNext(null);
+    setStatus("Session changed or unavailable. Reopen saved runs.");
+  }
+  async function show(sample: Sample) {
+    if (!demo) {
+      try {
+        if ((await memoAccess()).scope !== scope.current) return discard();
+      } catch { return discard(); }
+    }
+    select(sample);
+  }
   async function load(action: "history" | "reuse" | "refresh", offset = 0) {
     if (busy) return;
     const history = action === "history";
@@ -123,8 +138,12 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
         setStatus(history ? "" : result.cached ? "Latest example reused." : "Example saved.");
         return;
       }
+      const current = (await memoAccess()).scope;
+      if (scope.current && current !== scope.current) return discard();
+      scope.current = current;
       const response = await fetch("/api/paper-trades?" + (history ? "offset=" + offset : "action=" + action),
-        { cache: "no-store", ...(!history && { method: "POST", headers: { "X-Paper-Action": "generate" } }) });
+        { cache: "no-store", method: history ? "GET" : "POST",
+          headers: { "X-Memo-Scope": current, ...(!history && { "X-Paper-Action": "generate" }) } });
       if (!response.ok) {
         if ([401, 403].includes(response.status)) {
           setRuns([]); setNext(null); setStatus("Sign in with the pilot account to continue."); return;
@@ -132,6 +151,7 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
         throw new Error();
       }
       const data = await response.json();
+      if ((await memoAccess()).scope !== current) return discard();
       const samples: Sample[] = history ? data.samples : [data.sample];
       if (!Array.isArray(samples) || samples.some(s => !s?.output?.title ||
         !Array.isArray(s.output.invalidation_conditions) || !s.input || !s.generation)) throw new Error();
@@ -141,6 +161,7 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
       setStatus(history ? (samples.length ? "" : "No saved runs yet.") :
         data.cached ? "Reused a saved run. No new charge." : "New analysis saved.");
     } catch {
+      if (!demo) { setRuns([]); select(null); setNext(null); }
       setStatus(demo ? "Enable browser storage to test local runs." : "Couldn’t verify the result. Check saved runs before generating again.");
     } finally { setBusy(false); }
   }
@@ -156,11 +177,11 @@ function JournalRuns({ demo, simulation }: { demo: boolean; simulation: Scenario
     {busy && !runs.length && <div aria-busy="true" className={styles.run}>
       <div className="grid flex-1 gap-2 py-1"><Skeleton width="80%"/><Skeleton width="55%"/></div>
     </div>}
-    {runs.map(sample => <button className={styles.run} key={sample.id} onClick={() => select(sample)}>
+    {runs.map(sample => <button className={styles.run} key={sample.id} onClick={() => show(sample)}>
       <span>{sample.output.title}<time dateTime={sample.generated_at}>{new Date(sample.generated_at).toLocaleString()} · {sample.generation.model}</time></span>
       <span aria-hidden>→</span>
     </button>)}
-    {selected && <PaperResult simulation={simulation} sample={selected} runs={runs} select={select} demo={demo} close={() => select(null)} />}
+    {selected && <PaperResult simulation={simulation} sample={selected} runs={runs} select={show} demo={demo} close={() => select(null)} />}
     {next != null && <button disabled={busy} onClick={() => load("history", next)}>Load older runs</button>}
   </>;
 }

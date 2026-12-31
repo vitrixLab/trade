@@ -16,9 +16,9 @@ export function GoldEvidence({ plan }: { plan: DemoPlan }) {
   return <main id="main" className={`feed-layout ${feed.layout}`}>
     <nav className={`feed-rail ${feed.nav}`} aria-label="Evidence navigation">
       <Link href="/"><ArrowLeft/>Overview</Link>
-      <Link href="/evidence/usgold" aria-current="page"><Layers/>Gold evidence</Link>
+      <Link href="/charts/usgold" aria-current="page"><Layers/>USGOLD paper scenario</Link>
       <Link href="/research"><Sparkles/>AI research</Link>
-      <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
+      <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
     </nav>
     <div className={`feed-stream ${s.stream}`}>
       <article className={`feed-card ${s.post}`} aria-labelledby="gold-title">
@@ -46,7 +46,7 @@ export function GoldEvidence({ plan }: { plan: DemoPlan }) {
       <section className={s.pairs}>
         <h2><ChartCandlestick/>USD market pairs</h2>
         <div>{chartPairs.map(pair => <Link key={pair.symbol} prefetch={false}
-          href={"/evidence/"+pair.symbol.toLowerCase()}>{pair.label}</Link>)}</div>
+          href={"/charts/"+pair.symbol.toLowerCase()}>{pair.label}</Link>)}</div>
       </section>
       <details className={s.raw}>
         <summary>Inspect sample JSON</summary>
@@ -62,15 +62,15 @@ export function GoldEvidence({ plan }: { plan: DemoPlan }) {
       </section>
       <section>
         <h2><Scale/>Synthetic samples</h2>
-        {demoPlans.map(({evidence}) => <Link key={evidence.symbol} href={"/evidence/"+evidence.symbol.toLowerCase()}
+        {demoPlans.map(({evidence}) => <Link key={evidence.symbol} href={"/charts/"+evidence.symbol.toLowerCase()}
           aria-current={evidence.symbol === sample.symbol ? "page" : undefined}>
           <strong>{evidence.symbol}</strong><span aria-hidden="true">{evidence.name}</span>
         </Link>)}
       </section>
       <section>
         <h2><TrendingUp/>Related tools</h2>
-        <Link href="/evidence"><ChartCandlestick/>Pair charts</Link>
-        <Link href="/evidence/xauusd"><TrendingUp/>XAU / USD market chart</Link>
+        <Link href="/charts"><ChartCandlestick/>Pair charts</Link>
+        <Link href="/charts/xauusd"><TrendingUp/>XAU / USD market chart</Link>
         <Link href="/api-tester"><CodeXml/>API tester</Link>
       </section>
     </aside>

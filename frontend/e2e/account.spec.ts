@@ -131,13 +131,20 @@ test("account quick links support narrow screens and keyboard navigation", async
   await page.goto("/account");
   const shortcuts = page.getByRole("navigation", { name: "Quick links" });
   await expect(shortcuts).toBeVisible();
-  await expect(shortcuts.getByRole("link")).toHaveCount(6);
+  const pending = shortcuts.getByRole("link", { name: "Pending reviews" });
+  await expect(pending).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews\?status=pending$/);
+  const finance = shortcuts.getByRole("link", { name: "Finance Research+" });
+  const hasFinance = await page.locator("header nav").getByRole("link", { name: "Finance Research+" }).count();
+  await expect(finance).toHaveCount(hasFinance);
+  await expect(shortcuts.getByRole("link")).toHaveCount(7 + hasFinance);
   const reviews = page.getByRole("link", { name: "Review plans for Member workspace" });
   await expect(reviews).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews$/);
   expect((await reviews.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
   for (const [label, path] of [
+    ...(hasFinance ? [["Finance Research+", "/finance-research-plus"]] : []),
+    ["Pending reviews", (await pending.getAttribute("href"))!],
     ["Portfolio", "/dashboard"], ["Transaction plans", "/approvals"],
     ["AI research", "/research"], ["Public review demo", "/workspace"],
     ["API tester", "/api-tester"], ["Overview", "/"],

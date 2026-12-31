@@ -18,8 +18,8 @@ export default async function EvidenceSource({params}:Props) {
   const data = records.get(symbol);
   const sample = demoPlans.find(plan=>plan.evidence.symbol.toLowerCase()===symbol)?.evidence;
   if (!sample || !data) notFound();
-  return <SampleRecord access={await readAccess()} parent={"/evidence/"+symbol}
-    back={"Back to "+sample.symbol+" evidence"} title={sample.name} data={data}
+  return <SampleRecord access={await readAccess()} parent={"/charts/"+symbol}
+    back={"Back to "+sample.symbol+" paper scenario"} title={sample.name} data={data}
     summary={"Simulated observation at "+sample.observedAt.replace("T"," ").replace("Z"," UTC")+". "+sample.source+"."}
     measures={sample.measures}/>;
 }

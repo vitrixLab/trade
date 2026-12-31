@@ -18,7 +18,7 @@ export default async function PairCharts({searchParams}: {
   if (!market) notFound();
   const {symbol, label} = market;
   return <>
-    <SiteHeader current="/evidence" access={await readAccess()} />
+    <SiteHeader current="/charts" access={await readAccess()} />
     <main id="main" className="feed-layout">
       <div className="feed-rail">
         <Link className="inline-block py-3 underline" href="/market/collection">← Market feed</Link>
@@ -34,7 +34,7 @@ export default async function PairCharts({searchParams}: {
       <div className="feed-stream">
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-2xl font-semibold">{label}</h2>
-          <Link className="inline-block py-3 text-sm underline" href={"/evidence/"+symbol.toLowerCase()}>Pair details →</Link>
+          <Link className="inline-block py-3 text-sm underline" href={"/charts/"+symbol.toLowerCase()}>Pair details →</Link>
         </header>
         <PairChart symbol={symbol}/>
       </div>

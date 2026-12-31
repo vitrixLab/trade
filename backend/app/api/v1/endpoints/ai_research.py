@@ -9,7 +9,7 @@ import json
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -32,7 +32,8 @@ from app.ai.research import (
     with_disclaimer,
 )
 from app.core.config import settings
-from app.core.security import require_researcher
+from app.core.paper_access import check_grant
+from app.core.security import get_current_user, require_researcher
 from app.db.research import research_records, save_record
 from app.db.session import get_db
 from app.schemas.ai_research import (
@@ -53,6 +54,47 @@ from app.strategies.baseline import (
 from app.strategies.cost_model import DEFAULT_COST_MODEL
 
 router = APIRouter()
+
+
+def require_paper_bot(
+    x_paper_owner: str | None = Header(None),
+    user: dict = Depends(get_current_user),
+):
+    """A signed, expiring delegation for one account, never a browser-supplied owner."""
+    owner = user.get("owner_id")
+    actor = user.get("sub")
+    try:
+        valid_owner = isinstance(owner, str) and str(uuid.UUID(owner)) == owner
+    except ValueError:
+        valid_owner = False
+    if (user.get("role") != "paper_bot" or not valid_owner or owner != x_paper_owner
+            or not isinstance(actor, str) or not actor.strip()
+            or type(user.get("exp")) is not int
+            or user["exp"] <= datetime.now(timezone.utc).timestamp()):
+        raise HTTPException(403, "Account delegation required.")
+    check_grant(owner)
+    return user
+
+
+def _save_memo(db, record_id, kind, user, payload, conversation_id=None):
+    # Keep legacy records in their original namespace. An actor may serve many
+    # accounts, so only the signed owner is used for storage and cache lookup.
+    if user.get("role") == "paper_bot":
+        # A provider call may have outlived the grant or the delegation.
+        if user["exp"] <= datetime.now(timezone.utc).timestamp():
+            raise HTTPException(403, "Account delegation expired.")
+        check_grant(user["owner_id"])
+        kind = "personal_" + kind
+        payload = {**payload, "generation": {**payload["generation"], "actor": user["sub"]}}
+        user = {"sub": user["owner_id"]}
+    save_record(db, record_id, kind, user, payload, conversation_id=conversation_id)
+
+
+def _public_sample(sample, user):
+    if user.get("role") != "paper_bot":
+        return sample
+    generation = {k: v for k, v in sample["generation"].items() if k != "actor"}
+    return {**sample, "generation": generation}
 
 
 def _complete(user, messages):
@@ -131,20 +173,30 @@ def generate_research_memo(
         not_financial_advice=True,
         human_review_required=True,
     )
-    save_record(db, memo_id, "memo", user, {
+    _save_memo(db, memo_id, "memo", user, {
         **memo.model_dump(mode="json"),
         "generation": generation_metadata(completion),
     })
     return memo
 
 
+@router.post("/ai/paper/research", response_model=ResearchMemoResponse)
+def personal_memo(
+    request: ResearchMemoRequest,
+    bot: dict = Depends(require_paper_bot),
+    db: Session = Depends(get_db),
+):
+    return generate_research_memo(request, bot, db)
+
+
 def _sample_query(user):
-    subject = user.get("sub")
+    personal = user.get("role") == "paper_bot"
+    subject = user.get("owner_id" if personal else "sub")
     if not isinstance(subject, str) or not subject.strip():
         raise HTTPException(403, "Researcher identity required.")
     records = research_records.c
     return select(records.payload).where(
-        records.kind == "mock_trade",
+        records.kind == ("personal_mock_trade" if personal else "mock_trade"),
         records.submitted_by == subject,
     ).order_by(records.created_at.desc(), records.record_id.desc())
 
@@ -172,7 +224,7 @@ def run_mock_trade(
         with db.begin():
             previous = db.scalar(query.where(research_records.c.conversation_id == key).limit(1))
         if previous is not None:
-            return {"cached": True, "sample": previous}
+            return {"cached": True, "sample": _public_sample(previous, user)}
         if cache_only:
             raise HTTPException(404, "No matching sample.")
 
@@ -192,8 +244,28 @@ def run_mock_trade(
         "human_review_required": True,
         "not_financial_advice": True,
     }
-    save_record(db, sample_id, "mock_trade", user, sample, conversation_id=key)
+    _save_memo(db, sample_id, "mock_trade", user, sample, conversation_id=key)
     return {"cached": False, "sample": sample}
+
+
+@router.post("/ai/paper/mock-trades")
+def personal_mock_trade(
+    refresh: bool = False,
+    cache_only: bool = False,
+    bot: dict = Depends(require_paper_bot),
+    db: Session = Depends(get_db),
+):
+    return run_mock_trade(refresh, cache_only, bot, db)
+
+
+@router.get("/ai/paper/mock-trades")
+def personal_mock_history(
+    limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
+    bot: dict = Depends(require_paper_bot),
+    db: Session = Depends(get_db),
+):
+    return mock_trade_history(limit, offset, bot, db)
 
 
 @router.get("/ai/mock-trades", summary="Read your saved paper trade inputs and outputs, newest first")
@@ -204,7 +276,7 @@ def mock_trade_history(
     db: Session = Depends(get_db),
 ):
     rows = db.scalars(_sample_query(user).limit(limit + 1).offset(offset)).all()
-    return {"samples": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+    return {"samples": [_public_sample(row, user) for row in rows[:limit]], "next_offset": offset + limit if len(rows) > limit else None}
 
 
 @router.post(

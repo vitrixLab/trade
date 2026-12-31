@@ -212,12 +212,14 @@ class WorkspacePlansTests(unittest.TestCase):
         other = self._as("user-analyst")
         terms = dict(action="buy", price="45000", quantity="0.01", analysis="Test the prior close.")
         for bad in [dict(quantity="0"), dict(price="NaN"), dict(quantity="1"),
-                    dict(action="bot"), dict(approved=True), dict(limit="2")]:
+                    dict(action="bot"), dict(action="ask"), dict(approved=True), dict(limit="2")]:
             self.assertEqual(self._post(self.client, path, terms | bad).status_code, 422)
         self.assertEqual(self._post(reviewer, path, terms).status_code, 403)
         self.assertEqual(self.client.get(path.replace("ws-alpha", "other")).status_code, 404)
         for action, limit, result in [("buy", None, "filled"), ("bid", "44000", "unfilled"),
-                                       ("bid", "46000", "filled"), ("bot", "44000", "bot_draft")]:
+                                       ("bid", "45000", "filled"), ("bid", "46000", "filled"),
+                                       ("ask", "44000", "filled"), ("ask", "45000", "filled"),
+                                       ("ask", "46000", "unfilled"), ("bot", "44000", "bot_draft")]:
             proposed = self._post(self.client, path, terms | dict(action=action, limit=limit))
             self.assertEqual(proposed.status_code, 201, proposed.text)
             pid = proposed.json()["plan_id"]
@@ -236,7 +238,9 @@ class WorkspacePlansTests(unittest.TestCase):
             replay = self._post(self.client, confirm, body)
             self.assertEqual(replay.status_code, 200, replay.text)
             self.assertEqual(replay.json()["result"], result)
-            self.assertEqual(replay.json()["total"], "450.45" if result=="filled" else "0.00")
+            filled_total = "449.55" if action == "ask" else "450.45"
+            self.assertEqual(replay.json()["total"], filled_total if result == "filled" else "0.00")
+            self.assertEqual(replay.json()["fee"], "0.45" if result == "filled" else "0.00")
             self.assertEqual(self._post(self.client, confirm, body).status_code, 409)
             self.assertEqual(self.client.get(path).json()["status"], "recorded")
 
@@ -787,7 +791,7 @@ class WorkspacePlansTests(unittest.TestCase):
             self.assertEqual(summary(db)["revoked"], 1)
         self.assertEqual(self.client.get(path).status_code, 403)
         self.assertEqual(self._post(self.client, "/api/v1/workspaces/ws-alpha/invitations",
-                                   json={"invited_email":"nobody@example.test","role":"reviewer"}).status_code, 403)
+                                   json={"invited_email":"nobody@example.test","role":"reviewer"}).status_code, 404)
         self.assertIsNone(self.client.get("/api/v1/auth/session").json()["grant_expires"])
         with self.Session.begin() as db:
             db.execute(app_grants.delete().where(app_grants.c.user_id == "user-owner"))
@@ -812,109 +816,26 @@ class WorkspacePlansTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     manage(db, "grant", "user-owner", int(time.time()) + 600)
 
-    def test_single_claim_and_similar_identity(self):
-        from threading import Barrier
+    def test_workspace_invites_retired_without_changing_records(self):
+        from app.db.accounts import app_grants
+        path = "/api/v1/workspaces/ws-alpha/invitations"
         with self.Session.begin() as db:
-            db.execute(update(users).where(users.c.user_id == "user-viewer").values(email="invitee+other@example.test"))
             db.execute(insert(workspace_invitations).values(
-                invitation_id="competing", workspace_id="ws-alpha", invited_email="invitee@example.test",
-                role="reviewer", token="single-use", expires=int(time.time()) + 3600, created_by="user-owner"))
-        path = "/api/v1/workspaces/ws-alpha/invitations/single-use/accept"
-        self.assertEqual(self._post(self._as("user-viewer"), path).status_code, 403)
-        clients = [self._as(uid) for uid in ("user-invitee","user-invitee","user-viewer")]
-        barrier = Barrier(3)
-        def attempt(client):
-            barrier.wait(timeout=10)
-            return self._post(client, path).status_code
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            results = list(pool.map(attempt, clients))
-        self.assertEqual(sorted(results[:2]), [200, 404])
-        self.assertIn(results[2], (403, 404))
+                invitation_id="legacy", workspace_id="ws-alpha", invited_email="invitee@example.test",
+                role="reviewer", token="legacy", expires=int(time.time()) + 3600, created_by="user-owner"))
+            memberships = set(db.execute(select(members)).all())
+            grants = set(db.execute(select(app_grants)).all())
+            invites = db.execute(select(workspace_invitations)).all()
+        for role in ("owner", "analyst"):
+            self.assertEqual(self._post(self._as("user-" + role), path, json={
+                "invited_email": "invitee@example.test", "role": "reviewer"}).status_code, 404)
+        for token in ("legacy", "unknown"):
+            self.assertEqual(self._post(self._as("user-invitee"), path + "/" + token + "/accept").status_code, 404)
         with self.Session() as db:
-            self.assertIsNotNone(db.scalar(select(workspace_invitations.c.consumed_at).where(
-                workspace_invitations.c.token == "single-use")))
-            self.assertEqual(db.scalars(select(members.c.role).where(
-                members.c.user_id == "user-invitee")).all(), ["reviewer"])
-
-    # ---------------------------------------------------------------- invite
-
-    def test_invite_owner(self):
-        response = self._post(
-            self.client,
-            "/api/v1/workspaces/ws-alpha/invitations",
-            json={"invited_email": "new@example.test", "role": "reviewer"},
-        )
-        self.assertEqual(response.status_code, 201, response.text)
-        body = response.json()
-        self.assertEqual(body["role"], "reviewer")
-        self.assertEqual(body["invited_email"], "new@example.test")
-        return body["invitation_id"]
-
-    def test_invite_analyst_forbidden(self):
-        analyst = self._as("user-analyst")
-        response = self._post(
-            analyst,
-            "/api/v1/workspaces/ws-alpha/invitations",
-            json={"invited_email": "new@example.test", "role": "reviewer"},
-        )
-        self.assertEqual(response.status_code, 403)
-
-    # ---------------------------------------------------------------- accept invitation
-
-    def test_accept_invitation_grants_membership(self):
-        with self.Session() as db:
-            token = "accept-me-token"
-            db.execute(
-                insert(workspace_invitations).values(
-                    invitation_id="inv-accept",
-                    workspace_id="ws-alpha",
-                    invited_email="invitee@example.test",
-                    role="reviewer",
-                    token=token,
-                    expires=int(time.time()) + 3600,
-                    created_by="user-owner",
-                )
-            )
-            db.commit()
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        body = response.json()
-        self.assertEqual(body["role"], "reviewer")
-        self.assertEqual(body["status"], "active")
-
-    def test_accept_wrong_email_forbidden(self):
-        with self.Session() as db:
-            token = "accept-wrong-token"
-            db.execute(
-                insert(workspace_invitations).values(
-                    invitation_id="inv-accept-wrong",
-                    workspace_id="ws-alpha",
-                    invited_email="other@example.test",
-                    role="reviewer",
-                    token=token,
-                    expires=int(time.time()) + 3600,
-                    created_by="user-owner",
-                )
-            )
-            db.commit()
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_accept_unknown_token_404(self):
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            "/api/v1/workspaces/ws-alpha/invitations/no-such-token/accept",
-        )
-        self.assertEqual(response.status_code, 404)
+            self.assertEqual(set(db.execute(select(members)).all()), memberships)
+            self.assertEqual(set(db.execute(select(app_grants)).all()), grants)
+            self.assertEqual(db.execute(select(workspace_invitations)).all(), invites)
+        self.assertFalse(any("/invitations" in route for route in app.openapi()["paths"]))
 
     # ---------------------------------------------------------------- evidence
 

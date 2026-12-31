@@ -3,7 +3,7 @@ import Link from "next/link";
 import { formatDemoTime, type DemoPlan } from "@/lib/demo-plans";
 
 export function EvidenceCard({ evidence }: { evidence: DemoPlan["evidence"] }) {
-  const href = "/evidence/" + evidence.symbol.toLowerCase();
+  const href = "/charts/" + evidence.symbol.toLowerCase();
   return (
     <section className="evidence-card" aria-label="Synthetic evidence">
       <header><span><Layers size={15} aria-hidden="true" /> Synthetic evidence</span><span>{evidence.symbol}</span></header>

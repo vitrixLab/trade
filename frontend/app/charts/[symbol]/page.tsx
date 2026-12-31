@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: Props) {
   const symbol = (await params).symbol.toUpperCase();
   const sample = demoPlans.find(plan => plan.evidence.symbol === symbol)?.evidence;
   return {
-    title: symbol + " evidence — Trade Analysis",
+    title: (sample ? symbol + " paper scenario" : (pairs.find(pair => pair.symbol === symbol)?.label ?? symbol) + " chart and details") + " — Trade Analysis",
     description: sample
       ? `Review the synthetic ${sample.name} sample and the evidence behind its practice trade plan.`
       : `Explore the ${symbol} chart and check the source of its market observations.`,
@@ -33,18 +33,18 @@ export default async function EvidencePage({ params, searchParams }: Props) {
   if (!plan && !pair) notFound();
   const sample = plan?.evidence;
   if (plan && sample?.symbol === "USGOLD") return <>
-    <SiteHeader current={"/evidence/" + symbol} access={await readAccess()} />
+    <SiteHeader current={"/charts/" + symbol} access={await readAccess()} />
     <GoldEvidence plan={plan}/>
   </>;
   return <>
-    <SiteHeader current={"/evidence/" + symbol} access={await readAccess()} />
+    <SiteHeader current={"/charts/" + symbol} access={await readAccess()} />
     <main id="main" className="feed-layout">
       <div className="feed-rail">
       <p className="text-sm font-semibold uppercase tracking-widest text-[var(--green)]">
         {sample ? "Synthetic evidence" : "Market quote"} · {sample?.symbol ?? pair?.symbol}
       </p>
       <h1 className="my-4 text-5xl sm:text-6xl" style={{fontFamily:"var(--display)"}}>{sample?.name ?? pair?.label}</h1>
-      <Link className="mr-4 inline-block py-3 underline" href={pair ? "/evidence?pair="+pair.symbol : "/evidence"}>Pair charts</Link>
+      <Link className="mr-4 inline-block py-3 underline" href={pair ? "/charts?pair="+pair.symbol : "/charts"}>Pair charts</Link>
       {pair && <>
         <Link className="inline-block py-3 underline" href={"/market/collection" + filters + (pair ? "#" + pair.symbol : "")}>Market feed</Link>
         {pair.symbol !== "EURUSD" && <PairQuote key={pair.symbol} symbol={pair.symbol} />}
@@ -85,7 +85,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
         <h2 className="mb-3 font-semibold">{group.title}</h2>
         <ul className="flex flex-wrap gap-2">{group.items.map(item => {
           const slug = item.symbol.toLowerCase();
-          return <li key={slug}><Link href={"/evidence/"+slug} prefetch={false}
+          return <li key={slug}><Link href={"/charts/"+slug} prefetch={false}
             aria-current={slug === symbol ? "page" : undefined}
             className="inline-block rounded-full border border-[var(--line)] px-4 py-3 text-sm aria-[current=page]:bg-[#dae7d8] hover:underline">
             {"label" in item ? item.label : item.symbol}

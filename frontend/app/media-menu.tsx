@@ -112,15 +112,15 @@ function Dropdown({id,label,current,children}:{
 
 const researchLinks = [
   ["/research", "Research overview", BookOpen],
-  ["/market/collection", "Market Collection", Newspaper],
-  ["/evidence", "Pair Charts", ChartCandlestick],
-  ["/evidence/usgold", "USGOLD paper scenario", FlaskConical],
+  ["/market/collection", "Market feed", Newspaper],
+  ["/charts", "Pair charts", ChartCandlestick],
+  ["/charts/usgold", "USGOLD paper scenario", FlaskConical],
   ["/api-tester", "API Tester", Braces],
 ] as const;
 
 export function ResearchMenu({current}:{current:string}) {
-  return <Dropdown id="research-panel" label="AI Research"
-    current={researchLinks.some(([path])=>current===path) || current.startsWith("/evidence/") || current.startsWith("/market/")}>
+  return <Dropdown id="research-panel" label="AI research"
+    current={researchLinks.some(([path])=>current===path) || current.startsWith("/charts/") || current.startsWith("/market/")}>
     {["Markets","Research tools"].map((heading,index)=>
       <section key={heading} aria-label={heading}>
         <h2 className={styles.category}>{heading}</h2>

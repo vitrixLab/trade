@@ -11,7 +11,7 @@ export default function Page() {
       <section><h2>Research and simulation</h2>
         <p>Use this preview to study markets and review sample plans. Prices may be delayed or incomplete. A simulated decision does not submit an order. Check price, timestamp and provider independently before relying on a result.</p></section>
       <section id="paper-trading" className="scroll-mt-24"><h2>Paper trading</h2>
-        <p>Each exercise uses a price you enter. A buy uses that price. A bid fills only if the example price is at or below your limit. Unfilled bids expire immediately. The simulation assumes exact fills, a 0.10% fee and a separate $10,000 cap per exercise.</p>
+        <p>Each exercise uses a price you enter. A buy uses that price. A bid simulates buying when the example price is at or below your limit. An ask simulates selling when the example price is at or above your limit. The fee increases the purchase cost or reduces sale proceeds. Unfilled bids and asks expire immediately without a fee. The simulation assumes exact fills, a 0.10% fee and a separate $10,000 cap per exercise.</p>
         <p>Only the author can replay the latest version once, after a different reviewer approves it and within 24 hours of submission. Your workspace retains the analysis, decision and replay record. Bot drafts remain inactive. No broker connection, live order or background monitoring is provided.</p>
       </section>
       <section><h2>Accounts and responsible use</h2>

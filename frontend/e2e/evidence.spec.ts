@@ -13,7 +13,7 @@ test("review synthetic instruments and USD pairs on mobile", async ({ page }) =>
     const link = page.getByRole("link", { name: "US spot gold", exact: true });
     await link.focus();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL("/evidence/usgold");
+    await expect(page).toHaveURL("/charts/usgold");
     await expectScallops(page.getByRole("region", { name: "Paper replay" }), "paper");
     await expect(page.getByText("$3,500.990", {exact:true})).toBeVisible();
     await page.locator("summary").click();
@@ -22,7 +22,7 @@ test("review synthetic instruments and USD pairs on mobile", async ({ page }) =>
   }
   for (const symbol of ["MNQ","MGC"]) {
     await page.getByRole("link", { name: symbol, exact: true }).click();
-    await expect(page).toHaveURL("/evidence/"+symbol.toLowerCase());
+    await expect(page).toHaveURL("/charts/"+symbol.toLowerCase());
     await expect(page.getByText("Volume · contracts")).toBeVisible();
   }
   await page.route("**/api/market/prices", route => route.fulfill({json:{quotes:[
@@ -38,7 +38,7 @@ test("review synthetic instruments and USD pairs on mobile", async ({ page }) =>
 });
 
 test("gold replay shows its spread and keeps feedback local", async ({ page }) => {
-  await page.goto("/evidence/usgold");
+  await page.goto("/charts/usgold");
   const replay = page.getByRole("region", { name: "Paper replay" });
   await expect(replay.getByText("$0.02", { exact: true })).toBeVisible();
   await expect(replay.getByText("$3,501.00", { exact: true })).toBeVisible();
@@ -57,7 +57,7 @@ test("gold replay shows its spread and keeps feedback local", async ({ page }) =
 
 test("paper replay prices fit beside the rail on a narrow tablet", async ({ page }) => {
   await page.setViewportSize({width: 768, height: 1024});
-  await page.goto("/evidence/usgold");
+  await page.goto("/charts/usgold");
   const values = page.getByRole("region", {name: "Paper replay"}).locator("dd");
   await expect(values).toHaveCount(2);
   await page.evaluate(() => document.fonts.ready);
@@ -77,7 +77,7 @@ test("paper checks follow the pair and leave the market chart unpatterned", asyn
     return route.fulfill({json: {symbol: searchParams.get("symbol"), interval: searchParams.get("interval"),
       bars, capturedAt: 1700008000000}});
   });
-  await page.goto("/evidence?pair=BTCUSD");
+  await page.goto("/charts?pair=BTCUSD");
   const chart = page.getByRole("region", {name: "BTCUSD chart"});
   await expect(chart).toHaveCSS("background-image", "none");
   await expect(chart.getByRole("region", {name: "Paper check · BTCUSD · 1h"})).toBeVisible();
@@ -95,7 +95,7 @@ test("paper checks follow the pair and leave the market chart unpatterned", asyn
   await expect(check.getByText("Compare and export")).toHaveCount(0);
 
   await page.route("https://www.tradingview-widget.com/**", route => route.abort());
-  await page.goto("/evidence/eurusd");
+  await page.goto("/charts/eurusd");
   const forex = page.getByRole("region", {name: "Paper check · EURUSD"});
   await expectScallops(forex, "paper");
   await expect(forex.getByRole("link")).toHaveAttribute("href", "/market/source/eurusd");
@@ -104,6 +104,6 @@ test("paper checks follow the pair and leave the market chart unpatterned", asyn
 test("overview pair labels point to their own quotes", async ({ page }) => {
   await page.goto("/");
   for (const [name, slug] of [["XAU / USD spot", "xauusd"], ["BTC / USD", "btcusd"], ["BNB / USD", "bnbusd"]]) {
-    await expect(page.getByRole("link", {name, exact:true})).toHaveAttribute("href", "/evidence/" + slug);
+    await expect(page.getByRole("link", {name, exact:true})).toHaveAttribute("href", "/charts/" + slug);
   }
 });

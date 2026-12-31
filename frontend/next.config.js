@@ -6,6 +6,9 @@ const config = {
     "/api/news": ["./.news-photo-key"],
     "/api/news-photo/**/*": ["./.news-photo-key"],
   },
+  async redirects() {
+    return [{ source: "/evidence/:path*", destination: "/charts/:path*", permanent: true }];
+  },
   async rewrites() {
     const { backendOrigin, aiBackendOrigin } = await import("./lib/backend-origin.mjs");
     const { demoCookie, demoPreview } = await import("./lib/qa-demo.mjs");

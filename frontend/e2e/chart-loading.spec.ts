@@ -9,7 +9,7 @@ test("chart skeleton follows the request and clears on failure",async ({page})=>
     await gate;
     await route.fulfill({status:503});
   });
-  await page.goto("/evidence/btcusd");
+  await page.goto("/charts/btcusd");
   await expect(page.getByText("Fetching price history")).toBeVisible();
   release();
   await expect(page.getByText(/History unavailable/)).toBeVisible();
@@ -23,7 +23,7 @@ test("embedded chart releases its placeholder on frame load",async ({page})=>{
     await gate;
     await route.fulfill({contentType:"text/html",body:"<p>Chart frame</p>"});
   });
-  await page.goto("/evidence/eurusd",{waitUntil:"domcontentloaded"});
+  await page.goto("/charts/eurusd",{waitUntil:"domcontentloaded"});
   await expect(page.getByText("Loading TradingView chart")).toBeVisible();
   release();
   await expect(page.frameLocator("iframe").getByText("Chart frame")).toBeVisible();
