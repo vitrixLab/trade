@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer, request as forward } from "node:http";
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext } from "@playwright/test";
 
 // Only the local process receives the simulated Vercel host and origin.
 const base = "http://127.0.0.1:13004";
@@ -105,10 +105,16 @@ test("QA sessions open sample pages without real workspaces or paid API access",
   expect(logout.headers()["set-cookie"]).toMatch(/Max-Age=0/i);
 });
 
-test("the QA form keeps both fields in the browser and signs out across tabs", async ({ page, context }) => {
-  const writes: [string, string | null][] = [];
+async function withPreview(context: BrowserContext, run: (origin: string) => Promise<void>, individual = false) {
   // Keep the browser on loopback through every redirect, including the second tab's reload.
   const server = createServer((req, res) => {
+    if (individual && req.url?.startsWith("/api/v1/auth/")) {
+      if (req.headers.cookie?.includes("__Host-trade_qa_demo=")) return res.writeHead(403).end();
+      if (req.url === "/api/v1/auth/session") return res.writeHead(401).end();
+      if (req.url === "/api/v1/auth/methods") {
+        return res.writeHead(200, {"Content-Type":"application/json"}).end(JSON.stringify({beta:true}));
+      }
+    }
     if (req.url === "/api/v1/auth/methods") return res.writeHead(503).end();
     const upstream = forward({
       hostname: "127.0.0.1", port: 13004, path: req.url, method: req.method,
@@ -126,10 +132,20 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
   if (!address || typeof address === "string") throw new Error("Expected an isolated TCP port");
   const origin = "http://127.0.0.1:" + address.port;
   await context.route("**/*", route=>new URL(route.request().url()).origin===origin ? route.continue() : route.abort());
+  try {
+    await run(origin);
+  } finally {
+    server.close();
+    server.closeAllConnections();
+  }
+}
+
+test("the QA form keeps both fields in the browser and signs out across tabs", async ({ page, context }) => {
+  const writes: [string, string | null][] = [];
   context.on("request", req => {
     if (req.method() !== "GET") writes.push([req.method() + " " + new URL(req.url()).pathname, req.postData()]);
   });
-  try {
+  await withPreview(context, async origin => {
     await page.setViewportSize({ width: 360, height: 820 });
     await page.goto(origin + "/login?next=%2Fdashboard");
     const form = page.getByRole("form", { name: "QA test account" });
@@ -196,8 +212,57 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
     await expect(account.getByRole("form", { name: "QA test account" })).toBeVisible();
     await expect(form).toBeVisible();
     expect(writes).toEqual([["POST /api/qa-demo", null], ["DELETE /api/qa-demo", null]]);
-  } finally {
-    server.close();
-    server.closeAllConnections();
-  }
+  });
+});
+
+test("individual sign-in clears an active demo before loading account methods and keeps the destination", async ({page, context}) => {
+  await withPreview(context, async origin => {
+    await page.goto(origin + "/login");
+    await expect(page.getByRole("form", {name:"QA test account"})).toBeVisible();
+    expect(await page.evaluate(async () => (await fetch("/api/qa-demo", {method:"POST"})).status)).toBe(200);
+    expect(await page.evaluate(async () => (await fetch("/api/qa-demo")).status)).toBe(200);
+    const peer = await context.newPage();
+    await peer.goto(origin + "/login");
+    await expect(peer).toHaveURL(origin + "/account");
+    await expect(peer.getByText("QA workspace")).toBeVisible();
+    const member = origin + "/login?member=1&next=%2Fdashboard";
+    const removals: number[] = [];
+    page.on("response", response => {
+      if (response.url() === origin + "/api/qa-demo" && response.request().method() === "DELETE") {
+        removals.push(response.status());
+      }
+    });
+    await page.goto(member);
+    await expect(page).toHaveURL(member);
+    await expect(page.getByRole("form", {name:"Closed beta"})).toBeVisible();
+    await expect(peer).toHaveURL(origin + "/login");
+    await expect(page.getByRole("banner").getByRole("link", {name:"Portfolio"})).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("form", {name:"Closed beta"})).toBeVisible();
+    expect(removals).toEqual([204]);
+    await expect(page.getByRole("form", {name:"QA test account"})).toHaveCount(0);
+    expect(await page.evaluate(async () => (await fetch("/api/qa-demo")).status)).toBe(401);
+    await expect(page).toHaveURL(member);
+  }, true);
+});
+
+test("account switch waits for successful demo removal before individual requests", async ({page,context}) => {
+  await withPreview(context, async origin => {
+    await page.goto(origin + "/login");
+    expect(await page.evaluate(async () => (await fetch("/api/qa-demo", {method:"POST"})).status)).toBe(200);
+    await page.goto(origin + "/account");
+    const link = page.getByRole("link", {name:"Sign in with an individual account"});
+    await expect(link).toHaveAttribute("href", "/login?member=1");
+    const auth: string[] = [];
+    page.on("request", request => {
+      if (request.url().startsWith(origin + "/api/v1/auth/")) auth.push(request.url());
+    });
+    await page.route("**/api/qa-demo", route => route.fulfill({status:503}), {times:1});
+    await link.click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText("unavailable");
+    expect(auth).toEqual([]);
+    await page.getByRole("button", {name:"Retry"}).click();
+    await expect(page.getByRole("form", {name:"Closed beta"})).toBeVisible();
+    await expect(page).toHaveURL(origin + "/login?member=1");
+  }, true);
 });

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Braces, ChartPie, ClipboardList, FlaskConical, LayoutGrid, ListChecks, LockKeyhole } from "lucide-react";
 import { GoogleSignIn } from "./google-sign-in";
-import { reviewEntry, withDestination } from "@/lib/access";
+import { individualLogin, reviewEntry, withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
 import styles from "./profile.module.css";
 
@@ -40,7 +40,9 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
       try {
         if (clearSample) {
           const cleared = await fetch("/api/qa-demo", {method:"DELETE", signal:controller.signal});
-          if (!cleared.ok && cleared.status !== 404) throw new Error();
+          if (controller.signal.aborted) return;
+          if (cleared.status !== 204) throw new Error();
+          notifyAccessChange();
         }
         // The server already checked the guest on the protected QA login page.
         const response = demoLogin ? null : await fetch(qaDemo ? "/api/qa-demo" : "/api/v1/auth/session",
@@ -187,7 +189,7 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
         <input id="test-username" name={qaDemo ? undefined : "username"} autoComplete={qaDemo ? "off" : "username"} disabled={busy} required />
         <label htmlFor="test-password">Password</label>
         <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
-        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens public examples only. Sign out to switch accounts.</p>}
+        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens public examples only. Choose individual sign-in to leave the sample workspace.</p>}
         <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace <ArrowRight size={16} aria-hidden="true" /></button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
@@ -201,6 +203,9 @@ export function AccountPanel({ page, next, financeEnabled = false, qaDemo = fals
         </div>
         {signOut}
       </header>
+      {qaDemo && <Link prefetch={false} className="account-demo-link" href={individualLogin(next)}>
+        Sign in with an individual account <ArrowRight size={16} aria-hidden="true" />
+      </Link>}
       {!entitled && !qaDemo && <p>Personal access is required for member pages. Signing in or creating a workspace does not grant access.</p>}
       {account.display_name === null && !settingUp && <section className="account-card">
         <h2>Your first workspace</h2>

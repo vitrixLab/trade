@@ -57,3 +57,8 @@ export function returnPath(value: unknown) {
 export function withDestination(path: "/login" | "/account", next: string) {
   return next === "/account" ? path : path + "?next=" + encodeURIComponent(returnPath(next));
 }
+
+export function individualLogin(next: string) {
+  const path = withDestination("/login", returnPath(next));
+  return path + (path.includes("?") ? "&" : "?") + "member=1";
+}
