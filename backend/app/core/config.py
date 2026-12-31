@@ -39,6 +39,7 @@ class Settings(BaseSettings):
 
     # Server-to-server membership verification. Never reuse the JWT signing key.
     PAPER_GRANT_ORIGIN: str | None = None
+    PAPER_GRANT_PROXY: str | None = None
     PAPER_GRANT_SECRET: SecretStr | None = None
 
     # AI Providers

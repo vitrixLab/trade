@@ -10,6 +10,23 @@ An email change does not transfer reports. Display names never establish ownersh
 1. Validate the account and AI services together on an isolated copy first.
    The account service must provide the UUID and the AI service must support
    the three personal operations under `/api/v1/ai/paper/`.
+
+   On the primary service, use the candidate backend and the verified
+   account database settings. Rehearse on a restored copy before changing
+   live storage. Run `python -m app.grants prepare` to check for the grant
+   table. A missing table can be added with `python -m app.grants prepare --apply`.
+   This operation only creates `app_grants`. It never grants access. Check
+   twice for a ready result, compare existing rows and test restoring the
+   backup. The broader site initializer can also migrate unrelated plan data.
+
+   Use `python -m app.grants preview` for aggregate counts. For each
+   owner-approved individual, privately verify the existing account UUID,
+   grant type and UTC expiry. Preview with
+   `python -m app.grants grant --kind KIND --until ISO_TIMESTAMP_WITH_OFFSET`
+   before repeating with `--apply`. The ID prompt is hidden. Use
+   `python -m app.grants inspect` to verify active and denied controls.
+   Do not reinstate expired or revoked grants without explicit approval.
+   Keep the previous release serving until those checks pass.
 2. Set `PAPER_GRANT_ORIGIN` on the AI service to the exact primary HTTPS
    origin with no trailing slash. Local development may use loopback HTTP.
    Set the same independent, randomly generated `PAPER_GRANT_SECRET` on
@@ -19,6 +36,17 @@ An email change does not transfer reports. Display names never establish ownersh
    `/api/v1/auth/internal/paper-access` for each personal operation and
    again before saving provider results. It refuses access if verification
    fails. Missing configuration or an outage blocks private bot operations.
+
+   If the AI worker requires a proxy, set `PAPER_GRANT_PROXY` to its trusted
+   HTTP or HTTPS proxy origin with an explicit port. Leave the variable
+   unset for a direct connection. Proxy URLs cannot include credentials.
+   Only HTTPS destinations can use this proxy. Verification ignores ambient
+   proxy variables, refuses redirects and never retries a failed proxy
+   request directly. Check the actual worker with an approved active account
+   and an inactive control using read-only history requests. Expect 200 and
+   403 respectively. A 503 means verification is unavailable. Do not log
+   headers or response bodies. A console check alone cannot verify worker
+   routing.
 3. For each approved account, use the trusted AI signing environment to issue
    a separate short-lived JWT with role `paper_bot`, a nonempty `sub` naming
    the service actor, a canonical UUID string `owner_id` equal to the verified

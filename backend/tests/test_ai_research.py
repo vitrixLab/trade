@@ -292,6 +292,7 @@ class AIResearchEndpointTests(unittest.TestCase):
             self.assertEqual(url, service + verify)
             self.assertFalse(kwargs["follow_redirects"])
             self.assertFalse(kwargs["trust_env"])
+            self.assertIsNone(kwargs["proxy"])
             self.assertNotIn("cookie", {k.lower() for k in kwargs["headers"]})
             response = client.post(verify, headers=kwargs["headers"], json=kwargs["json"])
             self.assertIn("no-store", response.headers["cache-control"])
@@ -309,6 +310,7 @@ class AIResearchEndpointTests(unittest.TestCase):
 
         with (
             patch.object(settings, "PAPER_GRANT_ORIGIN", service),
+            patch.object(settings, "PAPER_GRANT_PROXY", None),
             patch.object(settings, "PAPER_GRANT_SECRET", SecretStr("test" * 12)),
             patch("app.core.paper_access.httpx.post", side_effect=primary),
             patch.object(openrouter, "complete_chat", side_effect=delayed) as generate,
@@ -331,6 +333,40 @@ class AIResearchEndpointTests(unittest.TestCase):
             self.assertEqual(client.post(memo, headers=headers, json=body).status_code, 403)
             self.assertEqual(generate.call_count, 2)
             self.assertEqual(self._records(), [])
+
+    def test_grant_proxy_requires_explicit_configuration_and_never_retries_direct(self):
+        from fastapi import HTTPException
+        from pydantic import SecretStr
+        from app.core.paper_access import check_grant
+
+        target = "https://primary.example.test"
+        proxy = "http://proxy.example.test:3128"
+        with (
+            patch.object(settings, "PAPER_GRANT_ORIGIN", target),
+            patch.object(settings, "PAPER_GRANT_SECRET", SecretStr("fixture" * 8)),
+            patch.object(settings, "PAPER_GRANT_PROXY", proxy),
+            patch("app.core.paper_access.httpx.post") as post,
+        ):
+            post.return_value = httpx.Response(200, json={"owner_id": "A", "active": True})
+            check_grant("A")
+            self.assertEqual(post.call_args.args[0], target + "/api/v1/auth/internal/paper-access")
+            self.assertEqual(post.call_args.kwargs["proxy"], proxy)
+            self.assertFalse(post.call_args.kwargs["trust_env"])
+            self.assertFalse(post.call_args.kwargs["follow_redirects"])
+            post.reset_mock()
+            post.side_effect = httpx.ProxyError("offline")
+            with self.assertRaises(HTTPException) as caught:
+                check_grant("A")
+            self.assertEqual(caught.exception.status_code, 503)
+            post.assert_called_once()
+            post.reset_mock()
+            for invalid in ("", "http://user@proxy.test:80", "http://proxy.test:81/path",
+                            "http://proxy.test:99999", "socks5://proxy.test:1080"):
+                with patch.object(settings, "PAPER_GRANT_PROXY", invalid), self.assertRaises(HTTPException):
+                    check_grant("A")
+            with patch.object(settings, "PAPER_GRANT_ORIGIN", "http://127.0.0.1:8999"), self.assertRaises(HTTPException):
+                check_grant("A")
+            post.assert_not_called()
 
     def test_membership_outage_or_invalid_response_fails_closed(self):
         from fastapi import HTTPException

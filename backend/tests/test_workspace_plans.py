@@ -816,6 +816,74 @@ class WorkspacePlansTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     manage(db, "grant", "user-owner", int(time.time()) + 600)
 
+    def test_grant_schema_preparation_is_additive_and_repeatable(self):
+        from app.grants import prepare_schema
+        from app.db.accounts import app_grants
+        from sqlalchemy import inspect
+        with self.engine.begin() as connection:
+            original = connection.execute(select(app_grants)).all()
+            self.assertEqual(prepare_schema(connection, apply=True), "ready")
+            self.assertEqual(connection.execute(select(app_grants)).all(), original)
+        # Simulate the pre-grant release in a second disposable database.
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+            users.create(connection)
+            connection.execute(insert(users).values(user_id="local", google_subject="individual",
+                                                    email="local@example.test"))
+            self.assertEqual(prepare_schema(connection), "missing")
+            self.assertEqual(inspect(connection).get_table_names(), ["users"])
+            for _ in range(2):
+                self.assertEqual(prepare_schema(connection, apply=True), "ready")
+            self.assertEqual(inspect(connection).get_table_names(), ["app_grants", "users"])
+            self.assertEqual(connection.scalar(select(users.c.user_id)), "local")
+            self.assertEqual(connection.execute(select(app_grants)).all(), [])
+
+    def test_grant_preparation_refuses_incompatible_accounts_without_ddl(self):
+        from app.grants import prepare_schema
+        from sqlalchemy import inspect
+        sql = ("CREATE TABLE users (user_id VARCHAR(36) NOT NULL PRIMARY KEY, "
+               "google_subject VARCHAR(255) NOT NULL UNIQUE, email VARCHAR(320) NOT NULL, "
+               "display_name VARCHAR(80))")
+        for wrong in (sql.replace("VARCHAR(36)", "INTEGER"), sql.replace(" UNIQUE", ""),
+                      sql.replace("VARCHAR(255)", "INTEGER"), sql.replace(" NOT NULL UNIQUE", " UNIQUE"),
+                      sql.replace("VARCHAR(320) NOT NULL", "VARCHAR(320)")):
+            with self.subTest(schema=wrong):
+                legacy = create_engine("sqlite://")
+                self.addCleanup(legacy.dispose)
+                with legacy.begin() as connection:
+                    connection.execute(text(wrong))
+                    with self.assertRaises(ValueError):
+                        prepare_schema(connection, apply=True)
+                    self.assertEqual(inspect(connection).get_table_names(), ["users"])
+
+    def test_grant_preparation_refuses_narrow_grant_columns(self):
+        from app.grants import prepare_schema
+        from app.db.accounts import app_grants
+        from sqlalchemy.schema import CreateTable
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            users.create(connection)
+            ddl = str(CreateTable(app_grants).compile(dialect=legacy.dialect))
+            connection.execute(text(ddl.replace("VARCHAR(12)", "VARCHAR(3)")))
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+
+    def test_grant_schema_rejects_incompatible_existing_table(self):
+        from app.grants import prepare_schema
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            users.create(connection)
+            connection.execute(text("CREATE TABLE app_grants (legacy INTEGER)"))
+            connection.execute(text("INSERT INTO app_grants VALUES (7)"))
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+            self.assertEqual(connection.scalar(text("SELECT legacy FROM app_grants")), 7)
+
     def test_workspace_invites_retired_without_changing_records(self):
         from app.db.accounts import app_grants
         path = "/api/v1/workspaces/ws-alpha/invitations"

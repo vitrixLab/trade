@@ -4,10 +4,42 @@ from collections import Counter
 from datetime import datetime
 import time
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import insert, inspect, select, update
 from sqlalchemy.orm import Session
 
 from app.db.accounts import app_grants as grants, engine, users
+
+
+def _matches_table(schema, table):
+    columns = {column["name"]: column for column in schema.get_columns(table.name)}
+    dialect = schema.bind.dialect
+    return (
+        set(columns) == set(table.c.keys())
+        and schema.get_pk_constraint(table.name)["constrained_columns"] == ["user_id"]
+        and all(columns[c.name]["nullable"] == c.nullable and
+                columns[c.name]["type"].compile(dialect=dialect) == c.type.compile(dialect=dialect)
+                for c in table.c)
+    )
+
+
+def prepare_schema(connection, *, apply=False):
+    """Only add the personal grant table to an existing account database."""
+    schema = inspect(connection)
+    tables = set(schema.get_table_names())
+    if (users.name not in tables or not _matches_table(schema, users)
+            or not any(key["column_names"] == ["google_subject"]
+                       for key in schema.get_unique_constraints(users.name))):
+        raise ValueError("Incompatible account schema. Verify the database before continuing.")
+    if grants.name not in tables:
+        if not apply:
+            return "missing"
+        grants.create(connection, checkfirst=True)
+        schema = inspect(connection)
+    if (not _matches_table(schema, grants)
+            or not any(fk["constrained_columns"] == ["user_id"] and fk["referred_table"] == users.name
+                       and fk["referred_columns"] == ["user_id"] for fk in schema.get_foreign_keys(grants.name))):
+        raise ValueError("Incompatible grant schema. No automatic repair.")
+    return "ready"
 
 
 def individual():
@@ -55,11 +87,19 @@ def summary(db):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("preview", "inspect", "grant", "revoke"))
+    parser.add_argument("action", choices=("prepare", "preview", "inspect", "grant", "revoke"))
     parser.add_argument("--kind", choices=("invited", "paid"), default="invited")
     parser.add_argument("--until", type=datetime.fromisoformat)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    if args.action == "prepare":
+        from pathlib import Path
+        if engine.dialect.name == "sqlite" and not Path(engine.url.database or "").is_file():
+            parser.error("Expected an existing account database file")
+        with engine.begin() as connection:
+            result = prepare_schema(connection, apply=args.apply)
+        print("Grant schema", result)
+        return
     with Session(engine) as db:
         if args.action == "preview":
             print(summary(db))

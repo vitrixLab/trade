@@ -27,10 +27,19 @@ def check_grant(owner: str) -> None:
         if (not url.hostname or url.username is not None or url.password is not None
                 or url.path or url.query or url.fragment or (url.scheme != "https" and not local)):
             raise unavailable
+        # Never inherit ambient proxy credentials or proxy plaintext test traffic.
+        proxy = settings.PAPER_GRANT_PROXY
+        if proxy is not None:
+            endpoint = urlsplit(proxy)
+            if (url.scheme != "https" or endpoint.scheme not in {"http", "https"}
+                    or not endpoint.hostname or not endpoint.port or endpoint.username is not None
+                    or endpoint.path not in ("", "/") or endpoint.query or endpoint.fragment
+                    or any(c.isspace() for c in proxy)):
+                raise unavailable
         response = httpx.post(
             origin + "/api/v1/auth/internal/paper-access",
             headers={"Authorization": "Bearer " + grant_secret(), "Cache-Control": "no-store"},
-            json={"owner_id": owner}, timeout=3.0, follow_redirects=False, trust_env=False,
+            json={"owner_id": owner}, timeout=3.0, follow_redirects=False, trust_env=False, proxy=proxy,
         )
         if response.status_code == 403:
             raise HTTPException(403, "Individual access required.")
