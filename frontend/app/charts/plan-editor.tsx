@@ -1,4 +1,4 @@
-import {useId,useRef,useState} from "react";
+import {useId,useLayoutEffect,useRef,useState} from "react";
 import {Check,CornerDownRight,PencilLine} from "lucide-react";
 import type {Plan} from "./order-journal";
 import {units} from "./practice-math";
@@ -52,12 +52,20 @@ export function PlanEditor({plans,positionId,symbol,disabled,onUse,targetApplied
   const lock=useRef(false);
   const request=useRef<Plan|null>(null);
   const errorId=useId();
+  const editing=draft!==null;
+  const restoreFocus=useRef(false);
+  useLayoutEffect(()=>{
+    if(editing) target.current?.focus();
+    else if(restoreFocus.current) {
+      edit.current?.focus();
+      restoreFocus.current=false;
+    }
+  },[editing]);
 
   function begin() {
     onEdit(true);
     setNotice("");
     setDraft({previousId:latest?.id??null,target:latest?.target??"",stop:latest?.stop??"",notes:latest?.notes??""});
-    requestAnimationFrame(()=>target.current?.focus());
   }
 
   function finish() {
@@ -65,7 +73,7 @@ export function PlanEditor({plans,positionId,symbol,disabled,onUse,targetApplied
     request.current=null;
     setDraft(null);
     setError("");
-    requestAnimationFrame(()=>edit.current?.focus());
+    restoreFocus.current=true;
   }
 
   function change(field:"target"|"stop"|"notes",value:string) {
@@ -121,12 +129,11 @@ export function PlanEditor({plans,positionId,symbol,disabled,onUse,targetApplied
   return <section aria-label="Exit plan" className={"trade-scallops "+s.plan}>
     <strong>Exit plan</strong>
     <small>For reference only. You close the trade manually.</small>
-    {draft ? <div className={s.fields} aria-busy={busy} onKeyDown={event=>{
+    {draft ? <form className={s.fields} aria-busy={busy} onSubmit={event=>{
+      event.preventDefault();
+      void commit();
+    }} onKeyDown={event=>{
       if(event.nativeEvent.isComposing) return;
-      if(event.key==="Enter" && event.target instanceof HTMLInputElement) {
-        event.preventDefault();
-        void commit();
-      }
       if(event.key==="Escape" && !lock.current) {
         event.preventDefault();
         finish();
@@ -145,11 +152,11 @@ export function PlanEditor({plans,positionId,symbol,disabled,onUse,targetApplied
       </label>
       <small>{draft.notes.length} / 300 characters</small>
       {error && <p id={errorId} role="alert">{error}</p>}
-      <button type="button" className={s.save} disabled={busy || disabled} onClick={commit}>
+      <button type="submit" className={s.save} disabled={busy || disabled}>
         <Check size={16} aria-hidden="true"/>{busy?"Saving…":"Save plan"}
       </button>
       <button type="button" disabled={busy} onClick={finish}>Cancel</button>
-    </div> : <>
+    </form> : <>
       {latest && <Values plan={latest}/>}
       <button type="button" ref={edit} disabled={disabled} onClick={begin}>
         <PencilLine size={16} aria-hidden="true"/>Edit plan

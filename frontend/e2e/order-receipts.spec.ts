@@ -169,11 +169,16 @@ test("plan edits preserve receipts, survive reload and never close a position au
   const stop=editor.getByLabel("Stop price");
   await area.getByLabel("Exit price").fill("3600");
   await edit.click();
+  await expect(target).toBeFocused();
   await expect(area.getByRole("button",{name:"Close paper trade"})).toBeDisabled();
   await target.fill("3700");
   await stop.fill("3750");
-  await stop.press("Enter");
+  await expect(stop).toBeFocused();
+  await expect(target).toHaveValue("3700");
+  await expect(stop).toHaveValue("3750");
+  await page.keyboard.press("Enter");
   await expect(editor.getByRole("alert")).toContainText("below");
+  await expect(stop).toBeFocused();
   await stop.fill("3500");
   await editor.getByLabel("Notes").fill("First plan");
   await editor.getByRole("button",{name:"Save plan"}).click();
