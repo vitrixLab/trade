@@ -37,12 +37,12 @@ Use sample data only.
    a trailing slash. Register it as an authorized JavaScript origin for the
    Google web client and set GOOGLE_CLIENT_ID on the API.
 2. Set QA_DEMO_PASSWORD to admin in the disposable service environment.
-   Set QA_DEMO_UNTIL to the agreed ISO 8601 deadline including +08:00 for Taipei.
+   Set QA_DEMO_UNTIL=manual for manual shutdown, or supply an ISO 8601 deadline with a UTC offset.
 3. From backend run python qa_demo.py. Proxy the private HTTPS QA API to
    127.0.0.1:18530 with upstream Host 127.0.0.1 and preserve Origin.
    Set BACKEND_ORIGIN to that HTTPS QA API origin before building the QA frontend.
 4. Verify both sign-in options on /account. Google users get separate accounts.
-   All workspaces disappear on restart. The deadline disables the shared
+   All workspaces disappear on restart. An optional deadline disables the shared
    account and its sessions. Google remains available while the service runs.
 5. After the demo stop the service, remove the temporary environment and
    restore the previous QA deployment. Remove the temporary Google origin.

@@ -77,7 +77,7 @@ test("the team workspace is reachable on a phone and shows dated evidence", asyn
   await page.getByRole("link", { name: "Review demo", exact: true }).click();
   await page.getByRole("link", { name: /MGC Micro Gold bar check/ }).click();
   const detail = page.getByRole("article", { name: "Micro Gold bar check" });
-  await expect(detail.getByRole("link", { name: "Futures replay bars" })).toHaveAttribute("href", "/evidence/mgc");
+  await expect(detail.getByRole("link", { name: "Futures replay bars" })).toHaveAttribute("href", "/charts/mgc");
   await expect(detail.locator('time[datetime="2025-12-02T15:01:00Z"]')).toBeVisible();
   await expect(detail.getByText("Approved", { exact: true }).first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

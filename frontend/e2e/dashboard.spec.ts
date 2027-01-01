@@ -1,3 +1,4 @@
+import { financeLogin, installGoogleFixture } from "./finance-login";
 import { expect, test, type Page } from "@playwright/test";
 
 function reviewToggle(page: Page) {
@@ -5,12 +6,8 @@ function reviewToggle(page: Page) {
 }
 
 async function signInToDashboard(page: Page) {
+  await financeLogin(page);
   await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard$/);
-  const form = page.getByRole("form", { name: "Local test account" });
-  await form.getByLabel("Username").fill("admin");
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button", { name: "Sign in to test workspace" }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15000 });
 }
 
@@ -210,9 +207,14 @@ test("the mobile title keeps its line count when Instrument Serif loads", async 
 });
 
 test("sample portfolio stays protected and opens in the dashboard tab", async ({page}) => {
+  // Use the challenge on the login page instead of issuing a competing API challenge.
+  await installGoogleFixture(page);
   await page.goto("/dashboard/sample");
   await expect(page).toHaveURL(/login\?next=%2Fdashboard%2Fsample$/);
-  await signInToDashboard(page);
+  await page.getByRole("button", {name:"Use test Google account"}).click();
+  await expect(page).toHaveURL("/dashboard/sample");
+  await page.getByRole("link",{name:"Back to portfolio"}).click();
+  await expect(page).toHaveURL("/dashboard");
   await page.setViewportSize({width:360,height:800});
   await page.getByRole("link",{name:"Sample portfolio snapshot"}).click();
   await expect(page).toHaveURL("/dashboard/sample");
@@ -230,6 +232,6 @@ test("sample portfolio stays protected and opens in the dashboard tab", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await balance.evaluate(el => el.children[0].getBoundingClientRect().top === el.children[1].getBoundingClientRect().top)).toBe(width >= 640);
   }
-  await page.getByRole("link",{name:"Back to dashboard"}).click();
+  await page.getByRole("link",{name:"Back to portfolio"}).click();
   await expect(page).toHaveURL("/dashboard");
 });

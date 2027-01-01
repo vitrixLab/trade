@@ -1,4 +1,4 @@
-import { sign } from "node:crypto";
+import { financeLogin, installGoogleFixture } from "./finance-login";
 import { test, expect } from "@playwright/test";
 
 test("Google and CBT share one sign-in card on mobile", async ({ page }) => {
@@ -33,28 +33,7 @@ test("closed beta remains available when Google cannot load", async ({ page }) =
 });
 
 test("a Google user creates one workspace, signs out, and returns to it", async ({ page }) => {
-  await page.exposeFunction("signedGoogleFixture", (clientId: string, nonce: string) => {
-    const now = Math.floor(Date.now() / 1000);
-    const encode = (data: object) => Buffer.from(JSON.stringify(data)).toString("base64url");
-    const head = encode({ alg: "RS256", kid: "local-fixture" });
-    const body = encode({ iss: "https://accounts.google.com", aud: clientId, sub: "fixture-user",
-      email: "analyst@example.test", email_verified: true, nonce, iat: now, exp: now + 120 });
-    const signature = sign("RSA-SHA256", Buffer.from(head + "." + body), process.env.TRADE_E2E_SIGNING_KEY!);
-    return [head, body, signature.toString("base64url")].join(".");
-  });
-  await page.route("https://accounts.google.com/gsi/client", route => route.fulfill({
-    contentType: "application/javascript",
-    body: `let config;
-      window.google = {accounts: {id: {
-        initialize(options) { config = options; },
-        renderButton(element) {
-          const button = document.createElement('button');
-          button.textContent = 'Use test Google account';
-          button.onclick = async () => config.callback({credential: await window.signedGoogleFixture(config.client_id,config.nonce)});
-          element.append(button);
-        }
-      }}};`,
-  }));
+  await installGoogleFixture(page, "fixture-user");
   const nav = page.getByRole("navigation", { name: "Workspace" });
   await page.goto("/");
   await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
@@ -88,6 +67,9 @@ test("a Google user creates one workspace, signs out, and returns to it", async 
   await expect(google).toBeVisible();
   await expect(otherTab).toHaveURL(/\/login\?next=%2Fapprovals/);
   await otherTab.close();
+  // Both tabs requested a browser-scoped Google nonce after logout.
+  // Start a fresh challenge after closing the second login page.
+  await page.reload();
   expect((await page.request.get("/api/v1/auth/session")).status()).toBe(401);
   await google.click();
   await expect(page.getByText("Magnolia Research", { exact: true })).toBeVisible();
@@ -121,7 +103,8 @@ test("the local admin logs in without Google and returns to the same owned works
   await expect(page.getByText("Incorrect username or password.")).toBeVisible();
   await form.getByLabel("Password").fill("admin");
   await login.click();
-  await expect(page).toHaveURL(/\/approvals$/);
+  await expect(page).toHaveURL(/\/account\?next=%2Fapprovals$/);
+  await expect(page.getByText(/Personal access is required/)).toBeVisible();
   const demo = page.locator("header nav").getByRole("link", { name: "Review demo", exact: true });
   await expect(demo).toHaveCount(0);
   await page.getByRole("link", { name: "Account", exact: true }).click();
@@ -144,21 +127,24 @@ test("the local admin logs in without Google and returns to the same owned works
 
 test("account quick links support narrow screens and keyboard navigation", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
+  await financeLogin(page);
   await page.goto("/account");
-  const form = page.getByRole("form", { name: "Local test account" });
   const shortcuts = page.getByRole("navigation", { name: "Quick links" });
-  await form.getByLabel("Username").fill("admin");
-  await expect(shortcuts).toHaveCount(0);
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button").click();
   await expect(shortcuts).toBeVisible();
-  await expect(shortcuts.getByRole("link")).toHaveCount(6);
-  const reviews = page.getByRole("link", { name: "Review plans for Admin test workspace" });
+  const pending = shortcuts.getByRole("link", { name: "Pending reviews" });
+  await expect(pending).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews\?status=pending$/);
+  const finance = shortcuts.getByRole("link", { name: "Finance Research+" });
+  const hasFinance = await page.locator("header nav").getByRole("link", { name: "Finance Research+" }).count();
+  await expect(finance).toHaveCount(hasFinance);
+  await expect(shortcuts.getByRole("link")).toHaveCount(7 + hasFinance);
+  const reviews = page.getByRole("link", { name: "Review plans for Member workspace" });
   await expect(reviews).toHaveAttribute("href", /^\/workspaces\/[^/]+\/reviews$/);
   expect((await reviews.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.getByRole("link", { name: "Skip to content" }).focus();
   await page.keyboard.press("Enter");
   for (const [label, path] of [
+    ...(hasFinance ? [["Finance Research+", "/finance-research-plus"]] : []),
+    ["Pending reviews", (await pending.getAttribute("href"))!],
     ["Portfolio", "/dashboard"], ["Transaction plans", "/approvals"],
     ["AI research", "/research"], ["Public review demo", "/workspace"],
     ["API tester", "/api-tester"], ["Overview", "/"],
@@ -182,3 +168,53 @@ test("account quick links support narrow screens and keyboard navigation", async
   await expect(status.getByRole("link",{name:"Decided plans"})).toHaveAttribute("aria-current","page");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test("an ungranted Google user cannot unlock member routes by completing setup", async ({page}) => {
+  await financeLogin(page, "fixture-no-grant");
+  const setup = await page.request.post("/api/v1/auth/onboarding", {
+    headers: { Origin: "http://127.0.0.1:13000" },
+    data: {display_name: "Guest", workspace_name: "Private sample"},
+  });
+  expect(setup.ok()).toBeTruthy();
+  const session = await (await page.request.get("/api/v1/auth/session")).json();
+  expect(session.grant_expires).toBeNull();
+  const protectedPages = [
+    "/dashboard", "/dashboard/sample", "/dashboard/sample/source", "/approvals", "/approvals/estimate",
+    "/workspaces/" + session.workspaces[0].workspace_id + "/reviews",
+  ];
+  if (process.env.FINANCE_RESEARCH_PILOT === "1") {
+    const root = "/finance-research-plus";
+    protectedPages.push(root, root + "/articles", root + "/articles/fomc-20240918", root + "/global-markets");
+  }
+  for (const path of protectedPages) {
+    const reply = await page.request.get(path, {maxRedirects:0});
+    expect(reply.status()).toBe(307);
+    expect(reply.headers().location).toContain("/account");
+  }
+  const plans = "/api/v1/workspaces/" + session.workspaces[0].workspace_id + "/plans";
+  expect((await page.request.get(plans)).status()).toBe(403);
+  await page.goto("/dashboard");
+  await expect(page.getByText(/Personal access is required/)).toBeVisible();
+  await expect(page.getByRole("link", {name:"Portfolio", exact:true})).toHaveCount(0);
+});
+
+test("demo is off by default and cannot create a sample session", async ({ request }) => {
+  const response = await request.post("/api/qa-demo");
+  expect(response.status()).toBe(404);
+  expect(response.headers()["set-cookie"]).toBeUndefined();
+});
+
+for (const subject of ["fixture-reviewer", "fixture-pilot"]) {
+  test(subject + " needs workspace membership independently of the personal grant", async ({ page }) => {
+    await financeLogin(page, subject);
+    const workspace = "00000000-0000-4000-8000-000000000002";
+    for (const path of ["/dashboard", "/approvals"]) {
+      expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(200);
+    }
+    const expected = subject === "fixture-reviewer" ? 200 : 404;
+    for (const path of ["/workspaces/" + workspace + "/reviews?status=pending",
+                        "/api/v1/workspaces/" + workspace + "/plans"]) {
+      expect((await page.request.get(path, { maxRedirects: 0 })).status(), path).toBe(expected);
+    }
+  });
+}

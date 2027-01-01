@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Braces, ChartPie, ClipboardList, FlaskConical, LayoutGrid, ListChecks, LockKeyhole } from "lucide-react";
 import { GoogleSignIn } from "./google-sign-in";
-import { withDestination } from "@/lib/access";
+import { individualLogin, reviewEntry, withDestination } from "@/lib/access";
 import { notifyAccessChange } from "../session-refresh";
 import styles from "./profile.module.css";
 
@@ -19,11 +19,11 @@ const shortcuts = [
 ];
 
 type Workspace = { workspace_id: string; name: string; role: string };
-type Account = { email: string; display_name: string | null; workspaces: Workspace[] };
+type Account = { grant_expires?: number; email: string; display_name: string | null; workspaces: Workspace[] };
 type View = { kind: "loading" | "unavailable" } | { kind: "guest"; google: boolean; testAdmin: boolean; demo: boolean; beta: boolean }
   | { kind: "member"; account: Account };
 
-export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "account"; next: string; qaDemo?: boolean }) {
+export function AccountPanel({ page, next, financeEnabled = false, qaDemo = false, clearSample = false }: { page: "login" | "account"; next: string; financeEnabled?: boolean; qaDemo?: boolean; clearSample?: boolean }) {
   const demoLogin = page === "login" && qaDemo;
   const [view, setView] = useState<View>(demoLogin
     ? { kind: "guest", google: false, testAdmin: true, demo: true, beta: false }
@@ -38,6 +38,12 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
     const controller = new AbortController();
     async function load() {
       try {
+        if (clearSample) {
+          const cleared = await fetch("/api/qa-demo", {method:"DELETE", signal:controller.signal});
+          if (controller.signal.aborted) return;
+          if (cleared.status !== 204) throw new Error();
+          notifyAccessChange();
+        }
         // The server already checked the guest on the protected QA login page.
         const response = demoLogin ? null : await fetch(qaDemo ? "/api/qa-demo" : "/api/v1/auth/session",
           { cache: "no-store", signal: controller.signal });
@@ -66,7 +72,7 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
     }
     void load();
     return () => controller.abort();
-  }, [page, next, qaDemo, demoLogin]);
+  }, [page, next, qaDemo, demoLogin, clearSample]);
 
   const submit = useCallback(async (path: string, payload?: object) => {
     if (submitting.current) return;
@@ -125,11 +131,21 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
   }
 
   const account = view.kind === "member" ? view.account : null;
+  const entitled = (account?.grant_expires ?? 0) > 0;
+  const queue = account && reviewEntry({ role: "user", entitled,
+    needsSetup: !account.display_name, workspaceIds: account.workspaces.map(w => w.workspace_id) });
+  const links = [
+    ...(financeEnabled ? [{ href: "/finance-research-plus", label: "Finance Research+", icon: FlaskConical }] : []),
+    ...(queue?.href.startsWith("/workspaces/") ? [{ href: queue.href, label: "Pending reviews", icon: ListChecks }] : []),
+    ...(qaDemo ? [{href:"/workspace?status=pending",label:"Pending reviews",icon:ListChecks},
+      {href:"/charts",label:"Paper trading",icon:ChartPie}] : []),
+    ...shortcuts,
+  ];
   const signOut = <button type="button" className="quiet-link" disabled={busy} onClick={() => void submit("logout")}>Sign out</button>;
   return <>
     <div className={`feed-rail ${styles.rail}`}>
       {account?.display_name ? <nav aria-label="Quick links">
-        {shortcuts.map(({ href, label, icon: Icon }) => (
+        {links.filter(link => qaDemo || entitled || !["/dashboard", "/approvals"].includes(link.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href}><Icon size={18} aria-hidden/>{label}</Link>
         ))}
       </nav> : <>
@@ -163,18 +179,18 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
           <h2>Closed beta (CBT)</h2>
           <label htmlFor="beta-code">Invite code</label>
           <input id="beta-code" name="code" type="password" autoComplete="off" disabled={busy} required />
-          <button className="primary-action" disabled={busy}>Open test workspace</button>
+          <button className="primary-action" disabled={busy}>Open test workspace <ArrowRight size={16} aria-hidden="true" /></button>
         </form>}
       </section>}
       {view.testAdmin && <form className="account-card account-form" method="post" onSubmit={signInTestAdmin} aria-labelledby="test-account-heading">
         <h2 id="test-account-heading">{qaDemo ? "QA test account" : view.demo ? "Shared demo workspace" : "Local test account"}</h2>
-        {qaDemo ? <p>Sample data only. These entries stay in this browser.</p> :
-          view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
+        {!qaDemo && view.demo && <p>Anyone using this login can see your changes. Use sample data only.</p>}
         <label htmlFor="test-username">Username</label>
         <input id="test-username" name={qaDemo ? undefined : "username"} autoComplete={qaDemo ? "off" : "username"} disabled={busy} required />
         <label htmlFor="test-password">Password</label>
         <input id="test-password" name={qaDemo ? undefined : "password"} type="password" autoComplete={qaDemo ? "off" : "current-password"} disabled={busy} required />
-        <button className="primary-action" disabled={busy}>Sign in to test workspace</button>
+        {qaDemo && <p id="qa-sign-in-note">Sample data only. Your username and password stay in this browser. A session cookie opens public examples only. Choose individual sign-in to leave the sample workspace.</p>}
+        <button className="primary-action" aria-describedby={qaDemo ? "qa-sign-in-note" : undefined} disabled={busy}>Sign in to test workspace <ArrowRight size={16} aria-hidden="true" /></button>
       </form>}
       {!view.google && !view.testAdmin && !view.beta && <p className="intro">Sign-in is not configured for this site yet.</p>}
       {busy && <p role="status">Signing you in…</p>}
@@ -187,9 +203,13 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
         </div>
         {signOut}
       </header>
+      {qaDemo && <Link prefetch={false} className="account-demo-link" href={individualLogin(next)}>
+        Sign in with an individual account <ArrowRight size={16} aria-hidden="true" />
+      </Link>}
+      {!entitled && !qaDemo && <p>Personal access is required for member pages. Signing in or creating a workspace does not grant access.</p>}
       {account.display_name === null && !settingUp && <section className="account-card">
         <h2>Your first workspace</h2>
-        <p>Create a workspace to access your portfolio and transaction plans.</p>
+        <p>Use a workspace to organize your portfolio and transaction plans.</p>
         <button type="button" className="primary-action" disabled={busy} onClick={() => setSettingUp(true)}>
           Set up workspace <ArrowRight size={16} aria-hidden />
         </button>
@@ -207,15 +227,15 @@ export function AccountPanel({ page, next, qaDemo = false }: { page: "login" | "
           {account.workspaces.map(w => <div key={w.workspace_id} className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
             <div><strong>{w.name}</strong><small>{w.role}</small></div>
-            <Link prefetch={false}
+            {entitled && <Link prefetch={false}
               href={"/workspaces/" + encodeURIComponent(w.workspace_id) + "/reviews"}
-              aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>
+              aria-label={"Review plans for " + w.name}>Review plans <ArrowRight size={16} aria-hidden/></Link>}
           </div>)}
           {qaDemo ? <div className={styles.membership}>
             <span><LockKeyhole size={20} aria-hidden="true" /></span>
             <div><strong>QA workspace</strong><small>Sample data · Browser session</small></div>
             <Link href="/workspace">Review plans <ArrowRight size={16} aria-hidden/></Link>
-          </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships. Ask your team administrator for an invitation.</p>}
+          </div> : account.workspaces.length === 0 && <p>You have no active workspace memberships.</p>}
       </section>}
       <p>Bookmarks, reactions and sample review markers stay in this browser after sign-out.</p>
       {busy && <p role="status">Updating your account…</p>}

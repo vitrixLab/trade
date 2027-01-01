@@ -17,7 +17,7 @@ test("the research page renders the published observation and remembers a review
   await page.getByRole("button", { name: "Mark as reviewed" }).click();
   await page.reload();
   await expect(page.getByRole("button", { name: "Reviewed", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await observations.getByRole("link", { name: "Collection data" }).click();
+  await observations.getByRole("link", { name: "Market feed" }).click();
   await expect(page).toHaveURL("/market/collection");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Market data collection");
   await expect(page.getByText("$2,600.25", {exact:true})).toBeVisible();

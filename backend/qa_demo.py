@@ -11,11 +11,21 @@ import time
 import uvicorn
 
 
+def demo_deadline(value: str, now: float) -> float:
+    if value == "manual":
+        return float("inf")
+    deadline = datetime.fromisoformat(value)
+    if deadline.utcoffset() is None:
+        raise ValueError("Provide QA_DEMO_UNTIL with a UTC offset")
+    effective = deadline.timestamp()
+    if effective <= now:
+        raise ValueError("The QA demo window has ended")
+    return effective
+
+
 @contextmanager
 def demo_app():
-    deadline = datetime.fromisoformat(os.environ["QA_DEMO_UNTIL"])
-    if deadline.tzinfo is None or deadline.timestamp() <= time.time():
-        raise ValueError("Provide a future QA_DEMO_UNTIL with a UTC offset")
+    deadline = demo_deadline(os.environ["QA_DEMO_UNTIL"], time.time())
     origin = os.environ["AUTH_FRONTEND_ORIGIN"]
     password = os.environ["QA_DEMO_PASSWORD"]
     if not password or not os.environ["GOOGLE_CLIENT_ID"].strip():
@@ -42,7 +52,7 @@ def demo_app():
             raise RuntimeError("Start QA in a fresh process with an isolated database")
         try:
             metadata.create_all(engine)
-            app.state.qa_demo_until = deadline.timestamp()
+            app.state.qa_demo_until = deadline
             yield app
         finally:
             app.state.qa_demo_until = 0

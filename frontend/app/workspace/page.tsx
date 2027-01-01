@@ -8,7 +8,10 @@ import { PlanQueue } from "./plan-queue";
 import { CodeXml, FileText, ListFilter, Sparkles, ChartCandlestick } from "lucide-react";
 import styles from "./workspace.module.css";
 
-export const metadata: Metadata = { title: "Team workspace demo — Trade Analysis" };
+export const metadata: Metadata = {
+  title: "Team workspace demo — Trade Analysis",
+  description: "Practice reviewing sample trade plans, checking evidence and recording decisions in this browser tab.",
+};
 
 type Params = { status?: string | string[]; plan?: string | string[] };
 
@@ -27,7 +30,7 @@ export default async function Workspace({ searchParams }: { searchParams: Promis
           <nav className="page-shortcuts" aria-label="Quick links">
             <JumpLink target="plan-filters"><ListFilter/>Filter plans</JumpLink>
             <Link href="/research"><Sparkles/>AI research</Link>
-            <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
+            <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
             <Link href="/api-tester"><CodeXml/>API tester</Link>
             <JumpLink target="pilot-terms"><FileText/>Pilot terms</JumpLink>
           </nav>

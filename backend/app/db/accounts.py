@@ -12,6 +12,14 @@ users = Table(
     Column("email", String(320), nullable=False),
     Column("display_name", String(80)),
 )
+app_grants = Table(
+    "app_grants", metadata,
+    Column("user_id", ForeignKey(users.c.user_id), primary_key=True),
+    Column("kind", String(12), nullable=False),
+    Column("expires", Integer, nullable=False),
+    Column("revoked_at", Integer),
+)
+
 workspaces = Table(
     "workspaces", metadata,
     Column("workspace_id", String(36), primary_key=True),

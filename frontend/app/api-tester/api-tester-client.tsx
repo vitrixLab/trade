@@ -156,7 +156,7 @@ export function ApiTesterClient() {
         <p>{mode === 1 ? "Checks your key with OpenRouter. No generation." :
           custom ? "Use a trusted, read-only endpoint that permits browser requests." : "Preview saved USD quotes without a key."}</p>
         {keyed && <p>Sent directly to <strong>{custom ? url?.origin ?? "the selected provider" : "https://openrouter.ai"}</strong>. Cleared after sending.</p>}
-        <button type="submit" className={s.send} aria-disabled={pending}>
+        <button type="submit" className={s.send} aria-disabled={pending} aria-busy={pending}>
           <Send size={17} aria-hidden/>{keyed ? "Test key" : "Send request"}
         </button>
       </form>

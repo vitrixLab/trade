@@ -12,7 +12,7 @@ export default async function SamplePortfolioPage() {
     <SiteHeader current="/dashboard/sample" access={access} />
     <main id="main" className="feed-layout">
       <div className="feed-rail">
-      <Link className="inline-block py-3 underline" href="/dashboard">← Back to dashboard</Link>
+      <Link className="inline-block py-3 underline" href="/dashboard">← Back to portfolio</Link>
       <header className="space-y-3">
         <p className="text-sm font-semibold uppercase tracking-widest text-[var(--green)]">Illustrative sample · {sample.sourceStatus}</p>
         <h1 className="text-5xl" style={{fontFamily:"var(--display)"}}>{sample.source.name}</h1>

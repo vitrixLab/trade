@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Series } from "@/lib/collection";
 import { minuteChange, MinuteChange } from "../../market-collection";
 import styles from "./feed.module.css";
+import { QuoteFreshness } from "../../quote-freshness";
 
 const usd = new Intl.NumberFormat("en-US", {
   style: "currency", currency: "USD", maximumFractionDigits: 8,
@@ -42,6 +43,7 @@ export function Quote({row}: {row:Series}) {
           <MinuteChange row={row} plain/>
         </div>}
       </div>
+      <QuoteFreshness row={row}/>
       <div className="text-sm">{unit}</div>
     </div>
   );

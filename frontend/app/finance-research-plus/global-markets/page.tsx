@@ -1,3 +1,6 @@
+import marketsData from "./equity-markets.json";
+import snapshot from "./gdp.json";
+import {readAccess} from "@/lib/server-access";
 import {Stocks} from "./stocks";
 import Link from "next/link";
 import {markets,ResearchShell} from "../shell";
@@ -17,6 +20,6 @@ export default async function GlobalMarkets({searchParams}:{searchParams:Promise
         href={id==="gdp" ? markets : markets+"?view="+id}
         aria-current={active===id ? "page" : undefined}>{label}</Link>)}
     </nav>
-    {active==="gdp" ? <Economies/> : active==="exchanges" ? <><Stocks/><Exchanges/></> : <DollarIndex/>}
+    {active==="gdp" ? <Economies snapshot={snapshot}/> : active==="exchanges" ? <><Stocks markets={marketsData} demo={(await readAccess()).role==="demo"}/><Exchanges/></> : <DollarIndex/>}
   </ResearchShell>;
 }

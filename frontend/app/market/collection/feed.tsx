@@ -1,5 +1,6 @@
 "use client";
 
+import { CopyLinkButton } from "../../post-actions";
 import { SkipLink } from "../../skip-link";
 import { marketQuery } from "@/lib/market-return";
 import { RelatedRail } from "@/app/related-rail";
@@ -11,7 +12,7 @@ import { PairLogo, Quote, movementFor } from "./quote";
 import { Skeleton } from "../../ui-skeleton";
 import { Flame } from "lucide-react";
 import { names, useActivity, rankPairs, sorts, views, type Activity } from "./activity";
-import { ArrowLeft, Bookmark, Download, FileText, Link2, Newspaper, RefreshCw } from "lucide-react";
+import { ArrowLeft, Bookmark, Download, FileText, Newspaper, RefreshCw } from "lucide-react";
 import { collectionUrl, useCollection } from "../../market-collection";
 import { displayTime, sourcePath, type Series } from "@/lib/collection";
 import { chartPairs } from "@/lib/chart-data";
@@ -32,16 +33,11 @@ function Post({ filters, row, saved, toggle, activity, hot, activityPending }: {
   const movement = movementFor(row);
   const [copy, setCopy] = useState("");
   const warning = lastAttempt?.status === "error" || lastAttempt?.status === "empty";
-  async function share() {
+  function shareUrl() {
     const href = new URL(window.location.href);
     href.search = "";
     href.hash = symbol;
-    try {
-      await navigator.clipboard.writeText(href.href);
-      setCopy("Link copied");
-    } catch {
-      setCopy(href.href);
-    }
+    return href.href;
   }
 
   return <article tabIndex={-1} id={symbol} aria-labelledby={symbol + "-title"} data-movement={movement}
@@ -52,7 +48,7 @@ function Post({ filters, row, saved, toggle, activity, hot, activityPending }: {
         <h2 id={symbol + "-title"}>{symbol.slice(0,-3)} / USD{hot && <span className={styles.hot}><Flame aria-hidden="true" size={15}/>Hot</span>}</h2>
         <p>{observation?.provider ?? provider} · {kind}</p>
       </div>
-      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/evidence/"+symbol.toLowerCase()+filters} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
+      {chartPairs.some(p => p.symbol === symbol) && <Link className="ml-auto underline" href={"/charts/"+symbol.toLowerCase()+filters} prefetch={false} aria-label={"Chart for "+symbol}>Chart</Link>}
     </div>
     <Quote row={row}/>
     {warning && <p className={styles.warning}>
@@ -76,7 +72,7 @@ function Post({ filters, row, saved, toggle, activity, hot, activityPending }: {
         <Bookmark size={17} fill={saved ? "currentColor" : "none"} />{saved ? "Saved" : "Save"}
       </button>
       <Link prefetch={false} href={sourcePath(symbol) + filters}><FileText size={17} />Source<span className="sr-only"> for {symbol}</span></Link>
-      <button onClick={share}><Link2 size={17} />Copy link<span className="sr-only"> for {symbol}</span></button>
+      <CopyLinkButton url={shareUrl} report={setCopy} success="Link copied" suffix={" for " + symbol}/>
     </div>
     <p aria-live="polite" className="break-all px-5 pb-4 text-sm empty:p-0">{copy}</p>
   </article>;
@@ -124,6 +120,7 @@ export function CollectionFeed() {
     setTarget("");
   }
   const [target,setTarget] = useState("");
+  const [bookmarkMessage, setBookmarkMessage] = useState("");
   const [temporary, setTemporary] = useState(false);
   const savedFilter = useRef<HTMLButtonElement>(null);
   const ready = Boolean(series?.length);
@@ -153,8 +150,15 @@ export function CollectionFeed() {
     // Removing a card from the Saved view also removes its focused button.
     if (onlySaved) savedFilter.current?.focus();
     setSaved(next);
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); }
-    catch { setTemporary(true); }
+    const action = next.includes(symbol) ? "Saved " + symbol : "Removed " + symbol + " from Saved";
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next));
+      setTemporary(false);
+      setBookmarkMessage(action + " on this browser.");
+    } catch {
+      setTemporary(true);
+      setBookmarkMessage(action + " for this visit only.");
+    }
   }
   const filters = marketQuery(Object.fromEntries(
     Array.from(query).filter(([key]) => query.getAll(key).length === 1)
@@ -184,13 +188,14 @@ export function CollectionFeed() {
     <div className={styles.sidebar}>
       <Link href="/research"><ArrowLeft />Research</Link>
       <h1>Market data collection</h1>
-      <Link className="mb-2 px-3 underline" href="/evidence">Pair charts</Link>
+      <Link className="mb-2 px-3 underline" href="/charts">Pair charts</Link>
       <Link className="mb-2 px-3 underline" href="/market/source">All sources</Link>
       <div className={styles.filters}>
         <button aria-pressed={!onlySaved} onClick={() => navigate(1,false)}><Newspaper />Feed</button>
         <button ref={savedFilter} aria-pressed={onlySaved} onClick={() => navigate(1,true)}><Bookmark />Saved</button>
         <button type="button" onClick={downloadCollection}><Download />Raw JSON</button>
       </div>
+      <span className="sr-only" role="status">{bookmarkMessage}</span>
       <p>Bookmarks follow instruments {temporary ? "for this visit only" : "on this browser"}.</p>
     </div>
     <section aria-label="Market updates" className="min-w-0 space-y-4">
@@ -200,7 +205,7 @@ export function CollectionFeed() {
           <p role="status">{loading ? "Reading storage…" : failed ? "Storage unavailable. " + (ready ? "Showing the previous snapshot." : "Try refreshing.") :
             !ready ? "No observations collected yet." : `${posts.length} ${posts.length === 1 ? "pair" : "pairs"} · Updates every minute`}</p>
         </div>
-        <button disabled={loading} onClick={()=>{ refresh(); retry(); }}><RefreshCw size={16}/> Refresh</button>
+        <button aria-busy={loading} disabled={loading} onClick={()=>{ refresh(); retry(); }}><RefreshCw size={16}/> Refresh</button>
       </div>
       <div className={styles.controls}>
         <div className={styles.inputs}>

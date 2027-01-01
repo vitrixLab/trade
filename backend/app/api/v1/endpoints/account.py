@@ -5,10 +5,11 @@ import secrets
 import time
 from typing import Annotated
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 from jwt.exceptions import PyJWKClientConnectionError, PyJWTError
 from pydantic import BaseModel, SecretStr, StringConstraints
 from sqlalchemy import delete, insert, select, update
@@ -16,6 +17,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.paper_access import grant_secret
+from app.grants import MANUAL_DEMO, expiry
 from app.db.accounts import blog_entitlements, blog_recovery, blog_submissions, challenges, members, sessions, users, workspaces
 from app.db.session import get_db
 
@@ -115,13 +118,33 @@ def active_session(request: Request, db: Session):
     raise HTTPException(401, "Sign in to continue.")
 
 
+class PaperAccessRequest(BaseModel):
+    owner_id: UUID
+
+
+@router.post("/internal/paper-access", include_in_schema=False)
+def paper_access(body: PaperAccessRequest, request: Request, db: Session = Depends(get_db)):
+    # Browser sessions, bot JWTs and public demo cookies cannot authorize this check.
+    headers = {"Cache-Control": "no-store"}
+    supplied = request.headers.get("authorization", "")
+    if not secrets.compare_digest(supplied.encode(), ("Bearer " + grant_secret()).encode()):
+        return Response(status_code=401, headers=headers)
+    owner = str(body.owner_id)
+    if not expiry(db, owner):
+        return Response(status_code=403, headers=headers)
+    return JSONResponse({"owner_id": owner, "active": True}, headers=headers)
+
+
 @router.get("/session")
 def read_session(request: Request, response: Response, db: Session = Depends(get_db)):
     session = active_session(request, db)
     if LEGACY_SESSION in request.cookies and SESSION not in request.cookies:
         set_cookie(response, SESSION, request.cookies[LEGACY_SESSION], max(0, session.expires - int(time.time())))
         response.delete_cookie(LEGACY_SESSION, path=COOKIE_PATH)
-    return {**account_view(db, session.user_id), "access_role": "user", "expires_at": session.expires}
+    end = expiry(db, session.user_id)
+    # Bound the browser's access window to this login even for manual grants.
+    return {**account_view(db, session.user_id), "user_id": session.user_id,
+            "grant_expires": session.expires if end == MANUAL_DEMO else end, "access_role": "user", "expires_at": session.expires}
 
 
 def browser_session_digests(request: Request):

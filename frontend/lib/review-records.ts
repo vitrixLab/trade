@@ -13,7 +13,7 @@ export const reviewRecords = [
     nextStep: "Gold is quoted per troy ounce. The ECB publishes a daily reference rate, while Binance reports individual trades. Open the collection data to check when each was retrieved.",
     evidenceTitle: "Saved observations",
     facts: [],
-    source: { name: "Collection data", href: "/api/market/collection" },
+    source: { name: "Market data (JSON)", href: "/api/market/collection" },
   },
   {
     section: "Transaction plans",

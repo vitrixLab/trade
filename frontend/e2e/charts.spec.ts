@@ -21,7 +21,7 @@ test("inspect crypto candles, change interval and recover from missing history",
     const bars = [0,1,2].map(i=>({time:1700000000+i*3600,open:100,high:104,low:98,close:101+i,volume:120}));
     return route.fulfill({json:{symbol:"BTCUSD",interval,bars}});
   });
-  await page.goto("/evidence/btcusd");
+  await page.goto("/charts/btcusd");
   const chart = page.getByRole("region",{name:"BTCUSD chart"});
   await expect(chart.locator("canvas").first()).toBeVisible();
   await expect(chart.getByText("103.00")).toBeVisible();

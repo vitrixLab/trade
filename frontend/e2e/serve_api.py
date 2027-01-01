@@ -29,9 +29,36 @@ def main():
         from app.db.accounts import engine
         from app.db.plans import metadata  # Includes account tables and the workspace review queue.
         metadata.create_all(engine)
-        if "TRADE_E2E_PUBLIC_JWK" in os.environ:
+        preview = os.getenv("TRADE_LOCAL_MEMBER_PREVIEW") == "1"
+        if preview or "TRADE_E2E_PUBLIC_JWK" in os.environ:
             from app.api.v1.endpoints.account import google_keys, settings
 
+            # Only individual synthetic Google identities receive member access.
+            from app.db.accounts import users, app_grants, members, workspaces
+            from sqlalchemy import insert
+            import time
+            with engine.begin() as db:
+                for uid, name in (("fixture-user", None), ("fixture-member", "Member"),
+                                  ("fixture-reviewer", "Reviewer"), ("fixture-pilot", "Pilot")):
+                    db.execute(insert(users).values(user_id=uid, google_subject=uid,
+                        email=uid+"@example.test", display_name=name))
+                    db.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=int(time.time())+86400))
+                workspace = "00000000-0000-4000-8000-000000000002"
+                db.execute(insert(workspaces).values(workspace_id=workspace, name="Member workspace"))
+                db.execute(insert(members).values(workspace_id=workspace, user_id="fixture-member", role="owner", status="active"))
+                db.execute(insert(members).values(workspace_id=workspace, user_id="fixture-reviewer",
+                                                  role="reviewer", status="active"))
+            if preview:
+                # Only this disposable loopback fixture can sign in as the seeded member.
+                # Keep the real shared admin and default denial tests unentitled.
+                from app.api.v1.endpoints import account
+                if (settings.ENVIRONMENT != "development"
+                        or settings.AUTH_FRONTEND_ORIGIN != "http://127.0.0.1:3000"
+                        or engine.url.database != str(directory / "research.sqlite")):
+                    raise RuntimeError("Member preview requires the isolated local QA database.")
+                with patch.object(account, "TEST_ADMIN_SUBJECT", "fixture-member"):
+                    uvicorn.run("app.main:app", host="127.0.0.1", port=int(os.environ["TRADE_TEST_PORT"]))
+                return
             keys = {"keys": [json.loads(os.environ["TRADE_E2E_PUBLIC_JWK"])]}
             with (patch.object(settings, "GOOGLE_CLIENT_ID", "test-web-client"),
                   patch.object(google_keys, "fetch_data", return_value=keys)):

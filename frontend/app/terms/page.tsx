@@ -11,7 +11,9 @@ export default function Page() {
       <section><h2>Research and simulation</h2>
         <p>Use this preview to study markets and review sample plans. Prices may be delayed or incomplete. A simulated decision does not submit an order. Check price, timestamp and provider independently before relying on a result.</p></section>
       <section id="paper-trading" className="scroll-mt-24"><h2>Paper trading</h2>
-        <p>Each exercise uses a price you enter. A buy uses that price. A bid fills only if the example price is at or below your limit. Unfilled bids expire immediately. The simulation assumes exact fills, a 0.10% fee and a separate $10,000 cap per exercise.</p>
+        <p>Solo practice uses one purchase and sale at your chosen prices. The $10,000 entry cap includes fees. Each side costs 0.10%, rounded to cents. A saved quote may differ from the chart. Practice positions and receipts are saved per pair in this browser. A demo order ticket records a separate example without changing your practice position.</p>
+        <h3>Workspace review</h3>
+        <p>Each exercise uses a price you enter. A buy uses that price. A bid simulates buying when the example price is at or below your limit. An ask simulates selling when the example price is at or above your limit. The fee increases the purchase cost or reduces sale proceeds. Unfilled bids and asks expire immediately without a fee. The simulation assumes exact fills, a 0.10% fee and a separate $10,000 cap per exercise.</p>
         <p>Only the author can replay the latest version once, after a different reviewer approves it and within 24 hours of submission. Your workspace retains the analysis, decision and replay record. Bot drafts remain inactive. No broker connection, live order or background monitoring is provided.</p>
       </section>
       <section><h2>Accounts and responsible use</h2>
@@ -25,7 +27,9 @@ export default function Page() {
       <section id="market-data" className="scroll-mt-24"><h2>Market data and attribution</h2>
         <p>Charts and prices identify their providers. Keep attribution with research exports and check provider permissions before redistribution. The copyright notice covers the site’s original material. Third-party data, software and marks belong to their respective owners.</p>
         <p><SourceLink href="https://www.tradingview.com/policies/">TradingView</SourceLink> controls the interactive charts for XAU/USD and EUR/USD. Each saved price is a separate observation and does not represent the history shown in the chart.</p>
-        <p>Crypto charts use TradingView Lightweight Charts™ and Binance.US market data.</p></section>
+        <p>Crypto charts use Binance.US prices in USD. When updates are enabled, prices refresh once a minute. The latest bar may still change.</p>
+        <p><SourceLink href="https://www.tradingview.com/">TradingView Lightweight Charts™ Copyright (с) 2025 TradingView, Inc.</SourceLink></p>
+      </section>
       <section><h2>Financial sources</h2>
         <p>Market sources include Binance.US, Gold API, Frankfurter, the European Central Bank and OANDA through TradingView.
           World Bank indicators appear under <SourceLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</SourceLink>. We format and compare the figures for display.</p>

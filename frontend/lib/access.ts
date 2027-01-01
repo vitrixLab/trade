@@ -14,23 +14,27 @@ export const siteLinks = [
   { path: "/account", label: "Account", access: "user" },
 ] as const;
 
-export function canOpen(access: { role: AccessRole; needsSetup?: boolean }, path: string) {
+export function canOpen(access: { role: AccessRole; entitled?: boolean; needsSetup?: boolean }, path: string) {
   const link = siteLinks.find(item => item.path === path);
   if (!link) return false;
-  if (path.startsWith("/finance-research-plus")) {
-    return process.env.FINANCE_RESEARCH_PILOT === "1" && (access.role === "user" || access.role === "demo");
-  }
   if (link.access === "public") return true;
-  // Only these routes have an isolated sample view. New user pages stay closed.
-  if (access.role === "demo") return ["/account", "/dashboard", "/approvals"].includes(path);
-  return access.role === "user" && (!access.needsSetup || link.path === "/account");
+  if (path === "/account") return access.role !== "public";
+  // These pages render bundled examples. A demo never receives a user grant.
+  if (access.role === "demo") return path === "/dashboard" || path === "/approvals" ||
+    (path.startsWith("/finance-research-plus") && process.env.FINANCE_RESEARCH_PILOT === "1");
+  if (access.role !== "user" || access.entitled !== true) return false;
+  if (path.startsWith("/finance-research-plus")) {
+    return process.env.FINANCE_RESEARCH_PILOT === "1";
+  }
+  return !access.needsSetup;
 }
 
 const queuePath = /^\/workspaces\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\/reviews(?:\?status=(?:pending|decided))?$/;
 
-export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; workspaceIds?: string[] }) {
-  if (access.role === "demo") return { href: "/workspace", label: "Sample reviews" };
+export function reviewEntry(access: { role: AccessRole; entitled?: boolean; needsSetup?: boolean; workspaceIds?: string[] }) {
+  if (access.role === "demo") return { href: "/workspace?status=pending", label: "Pending reviews" };
   if (access.role !== "user") return null;
+  if (!access.entitled) return null;
   if (access.needsSetup) return { href: "/account", label: "Finish setup" };
   const ids = access.workspaceIds ?? [];
   const href = "/workspaces/" + ids[0] + "/reviews?status=pending";
@@ -39,7 +43,12 @@ export function reviewEntry(access: { role: AccessRole; needsSetup?: boolean; wo
 }
 
 export function returnPath(value: unknown) {
-  if (chartPairs.some(pair=>value==="/evidence?pair="+pair.symbol) && typeof value==="string") return value;
+  if (value === "/charts" || value === "/evidence") return "/charts";
+  for (const { symbol } of chartPairs) {
+    if (value === "/charts?pair=" + symbol || value === "/evidence?pair=" + symbol) {
+      return "/charts?pair=" + symbol;
+    }
+  }
   if (typeof value === "string" && (queuePath.test(value) ||
     ["/approvals/estimate", "/dashboard/sample/source", "/dashboard/sample", "/blog/write", "/research#journal-title"].includes(value))) return value;
   return siteLinks.find(link => link.path === value && link.access === "user")?.path ?? "/account";
@@ -47,4 +56,9 @@ export function returnPath(value: unknown) {
 
 export function withDestination(path: "/login" | "/account", next: string) {
   return next === "/account" ? path : path + "?next=" + encodeURIComponent(returnPath(next));
+}
+
+export function individualLogin(next: string) {
+  const path = withDestination("/login", returnPath(next));
+  return path + (path.includes("?") ? "&" : "?") + "member=1";
 }

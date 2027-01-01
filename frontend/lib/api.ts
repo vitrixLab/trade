@@ -51,18 +51,6 @@ export const transactionPlans = {
 };
 
 export const workspacePlans = {
-  invite: (workspaceId: string, body: unknown) =>
-    apiRequest(`/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations`, {
-      method: "POST",
-      body: JSON.stringify(body),
-    }),
-  accept: (workspaceId: string, token: string) =>
-    apiRequest(
-      `/v1/workspaces/${encodeURIComponent(workspaceId)}/invitations/${encodeURIComponent(
-        token
-      )}/accept`,
-      { method: "POST" }
-    ),
   list: (workspaceId: string, params?: Record<string, string>) => {
     const search = params ? `?${new URLSearchParams(params)}` : "";
     return apiRequest(

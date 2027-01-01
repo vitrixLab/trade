@@ -97,9 +97,9 @@ function HistoryList({ progress }: { progress: PlanProgress }) {
 }
 
 // Public simulations only. A fresh tab gets its own map, even from an opener.
-type Note = {message:string; outcome:Decision["outcome"]};
+type Note = {message:string; outcome?:Decision["outcome"]};
 const notes = new Map<string, Note>();
-const blank:Note = {message:"",outcome:"approved"};
+const blank:Note = {message:""};
 
 function ActionForm({ plan, progress, ready, record }: {
   plan: DemoPlan; progress: PlanProgress; ready: boolean; record: (event: DemoEvent) => void;
@@ -109,7 +109,7 @@ function ActionForm({ plan, progress, ready, record }: {
   const [note,setNote] = useState<Note>(()=>notes.get(key) ?? blank);
   const {message,outcome} = note;
   function change(next:Note) {
-    if (!next.message && next.outcome === "approved") notes.delete(key);
+    if (!next.message && !next.outcome) notes.delete(key);
     else notes.set(key,next);
     setNote(next);
   }
@@ -117,10 +117,10 @@ function ActionForm({ plan, progress, ready, record }: {
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!message.trim()) return;
+    if (!message.trim() || (!draft && !outcome)) return;
     const base = { plan: plan.id, at: new Date().toISOString() };
-    record(draft ? { ...base, kind: "submitted", note: message.trim() } :
-      { ...base, kind: outcome, reason: message.trim() });
+    if (draft) record({ ...base, kind: "submitted", note: message.trim() });
+    else if (outcome) record({ ...base, kind: outcome, reason: message.trim() });
   }
 
   return (
@@ -131,7 +131,7 @@ function ActionForm({ plan, progress, ready, record }: {
         <legend>Decision</legend>
         {(["approved", "rejected"] as const).map(value => (
           <label className="min-h-11" key={value}>
-            <input type="radio" name="outcome" value={value} checked={outcome === value}
+            <input type="radio" required name="outcome" value={value} checked={outcome === value}
               onChange={() => change({...note,outcome:value})} />
             {value === "approved" ? "Approve" : "Reject"}
           </label>
@@ -143,12 +143,12 @@ function ActionForm({ plan, progress, ready, record }: {
         onChange={e => change({...note,message:e.target.value})}
         placeholder={draft ? "What should the reviewer check?" : "What did the evidence show?"} />
       <p className="field-hint" id="plan-hint">Required · {message.length} of 600 characters</p>
-      {(message || outcome !== "approved") && <button type="button" className="min-h-11 underline"
+      {(message || outcome) && <button type="button" className="min-h-11 underline"
         onClick={()=>{
           change(blank);
           document.getElementById("plan-message")?.focus();
         }}>Discard draft</button>}
-      <button className="primary-action" disabled={!ready || !message.trim()} type="submit">
+      <button className="primary-action" disabled={!ready || !message.trim() || (!draft && !outcome)} type="submit">
         {draft ? "Submit for review" : "Record decision"} <ArrowRight size={16} aria-hidden="true" />
       </button>
     </form>

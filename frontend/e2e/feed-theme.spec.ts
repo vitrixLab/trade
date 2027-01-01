@@ -4,7 +4,7 @@ test("the overview keeps its landing layout while interior feeds reflow", async 
   await page.goto("/");
   await expect(page.locator(".feed-layout")).toHaveCount(0);
   await expect(page.locator(".workspace-entry")).toBeVisible();
-  for (const path of ["/market/collection", "/research", "/api-tester", "/workspace", "/login", "/evidence/usgold"]) {
+  for (const path of ["/market/collection", "/research", "/api-tester", "/workspace", "/login", "/charts/usgold"]) {
     await page.goto(path);
     const layout = page.locator(".feed-layout");
     for (const width of [1200, 360]) {

@@ -6,12 +6,15 @@ const config = {
     "/api/news": ["./.news-photo-key"],
     "/api/news-photo/**/*": ["./.news-photo-key"],
   },
+  async redirects() {
+    return [{ source: "/evidence/:path*", destination: "/charts/:path*", permanent: true }];
+  },
   async rewrites() {
     const { backendOrigin, aiBackendOrigin } = await import("./lib/backend-origin.mjs");
     const { demoCookie, demoPreview } = await import("./lib/qa-demo.mjs");
     if (process.env.QA_DEMO_ENABLED && process.env.VERCEL_ENV === "preview") {
       const sample = demoPreview(process.env.VERCEL_BRANCH_URL);
-      console.info(sample ? "QA sample view enabled for " + sample.origin + " without a deadline"
+      console.info(sample ? "QA sample view enabled for " + sample.origin + " within the configured demo window"
         : "QA sample view inactive for this build.");
     }
     const { origin } = backendOrigin();

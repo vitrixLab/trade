@@ -1,5 +1,6 @@
+import { memoSession } from "@/lib/memo-session";
 import { aiBackendOrigin } from "@/lib/backend-origin.mjs";
-import { readAccess } from "@/lib/server-access";
+import { paperHeaders, readAccess } from "@/lib/server-access";
 
 export const maxDuration = 90;
 
@@ -18,14 +19,15 @@ async function handle(request: Request) {
   if (access.unavailable) return reply(null, 503);
   if (!access.paperPilot) return reply(null, access.role === "user" ? 403 : 401);
 
+  if (request.headers.get("x-memo-scope") !== (await memoSession()).scope) return reply(null, 403);
   const offset = url.searchParams.get("offset") ?? "0";
   const action = url.searchParams.get("action") ?? "reuse";
   if (!/^\d{1,8}$/.test(offset) || !["reuse", "refresh"].includes(action)) return reply(null, 400);
   const query = post ? (action === "refresh" ? "?refresh=true" : "") : "?limit=5&offset=" + offset;
   try {
-    const result = await fetch(aiBackendOrigin() + "/api/v1/ai/mock-trades" + query, {
+    const result = await fetch(aiBackendOrigin() + "/api/v1/ai/paper/mock-trades" + query, {
       method: request.method, redirect: "error", cache: "no-store",
-      headers: { Authorization: "Bearer " + process.env.PAPER_RESEARCH_TOKEN },
+      headers: paperHeaders(access),
       signal: AbortSignal.timeout(post ? 80000 : 10000),
     });
     if (!result.ok) return reply(null, result.status === 429 ? 429 : 502);

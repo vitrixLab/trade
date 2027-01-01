@@ -1,0 +1,6 @@
+get /api/v1/ai/mock-trades 401
+post /api/v1/ai/chat 401
+post /api/v1/ai/mock-trades 401
+post /api/v1/ai/research 401
+post /api/v1/ai/signal 401
+post /api/v1/ai/summarize 401

@@ -1,0 +1,8 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "review-141-access-audit": false,
+      "qa/claude-live-audit-20261229": false
+    }
+  }
+}

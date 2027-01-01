@@ -42,7 +42,7 @@ test("switching pairs keeps journal examples separate and updates chart links", 
     await journal.getByRole("button", { name: "Run or reuse" }).click();
     const result = page.getByRole("dialog");
     await expect(result).toContainText(symbol.slice(0, -3) + "/USD");
-    await expect(result.locator("a").filter({ hasText: "chart" }).first()).toHaveAttribute("href", "/evidence/" + symbol.toLowerCase());
+    await expect(result.locator("a").filter({ hasText: "chart" }).first()).toHaveAttribute("href", "/charts/" + symbol.toLowerCase());
     await page.keyboard.press("Escape");
     await expect(result).toBeHidden();
   }

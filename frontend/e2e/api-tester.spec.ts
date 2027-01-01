@@ -13,10 +13,10 @@ for (const path of ["/", "/workspace"]) {
     }
     const scenarioLink = page.getByRole("link", { name: "Gold paper scenario" });
 
-    await expect(scenarioLink).toHaveAttribute("href", "/evidence/usgold");
+    await expect(scenarioLink).toHaveAttribute("href", "/charts/usgold");
     await expect(page.locator('a[href*="usgold-paper.sample.json"]')).toHaveCount(0);
     await scenarioLink.click();
-    await expect(page).toHaveURL("/evidence/usgold");
+    await expect(page).toHaveURL("/charts/usgold");
     await page.goto(path);
     await nav.getByRole("link", { name: "API tester" }).click();
     await expect(page).toHaveURL("/api-tester");

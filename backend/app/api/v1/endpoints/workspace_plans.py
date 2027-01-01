@@ -3,8 +3,6 @@
 Implements the private contracts from docs/saas/plan.md ("Backend for frontend
 integration") and the schema from docs/saas/multi-tenant-database.md:
 
-* ``POST /invitations``               owner invites a reviewer
-* ``POST /invitations/{token}/accept`` invitee consumes an invitation and gains membership
 * ``GET /plans``                      bounded pending/decided queue with cursor
 * ``POST /plans``                     analyst submits dated evidence (idempotent)
 * ``GET /plans/{plan_id}``            inspect plan and any decision
@@ -28,7 +26,7 @@ from sqlalchemy import and_, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.db.accounts import members, sessions, users, workspaces
+from app.db.accounts import members
 from app.db.plans import (
     audit_events,
     evidence_editions,
@@ -36,9 +34,9 @@ from app.db.plans import (
     plan_decisions,
     plan_evidence,
     transaction_plans,
-    workspace_invitations,
 )
 from app.db.session import get_db
+from app.grants import expiry
 from app.api.v1.endpoints.account import SESSION, active_session, from_frontend
 
 router = APIRouter()
@@ -59,6 +57,8 @@ def get_workspace_member(
     # Validate the session (excluding test-admin sessions outside their
     # permitted environment).
     user_id, _expires = active_session(request, db)
+    if not expiry(db, user_id):
+        raise HTTPException(403, "Individual access required.")
 
     membership = db.execute(
         select(members.c.role, members.c.status).where(
@@ -88,18 +88,6 @@ def require_roles(*allowed: str):
 
 
 # ---------------------------------------------------------------- requests
-
-class InvitationCreate(BaseModel):
-    invited_email: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-    role: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
-        default="reviewer",
-        pattern="^(owner|analyst|reviewer|viewer)$",
-    )
-
-
-class InvitationAccept(BaseModel):
-    pass
-
 
 class PlanCreate(BaseModel):
     evidence_edition_ids: List[str] = Field(default_factory=list)
@@ -138,21 +126,6 @@ class PlanEvidence(EvidenceResponse):
 
 
 # ---------------------------------------------------------------- responses
-
-class InvitationResponse(BaseModel):
-    invitation_id: str
-    workspace_id: str
-    token: str
-    invited_email: str
-    role: str
-
-
-class MembershipResponse(BaseModel):
-    workspace_id: str
-    user_id: str
-    role: str
-    status: str
-
 
 class PlanResponse(BaseModel):
     plan_id: str
@@ -324,118 +297,6 @@ def _validate_editions(db: Session, workspace_id: str, edition_ids: List[str]) -
 
 
 # ---------------------------------------------------------------- endpoints
-
-@router.post(
-    "/workspaces/{workspace_id}/invitations",
-    response_model=InvitationResponse,
-    status_code=status.HTTP_201_CREATED,
-    summary="Invite a reviewer (or member) to a workspace",
-)
-def invite_member(
-    workspace_id: str,
-    body: InvitationCreate,
-    request: Request,
-    member: dict = Depends(get_workspace_member),
-    db: Session = Depends(get_db),
-):
-    from_frontend(request)
-    if member["role"] != "owner":
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "Only the workspace owner can invite members."
-        )
-    token = str(uuid4()).replace("-", "")
-    now = int(time.time())
-    invitation_id = str(uuid4())
-    db.execute(
-        insert(workspace_invitations).values(
-            invitation_id=invitation_id,
-            workspace_id=workspace_id,
-            invited_email=body.invited_email,
-            role=body.role,
-            token=token,
-            expires=now + 7 * 24 * 60 * 60,
-            created_by=member["user_id"],
-        )
-    )
-    db.commit()
-    return InvitationResponse(
-        invitation_id=invitation_id,
-        workspace_id=workspace_id,
-        token=token,
-        invited_email=body.invited_email,
-        role=body.role,
-    )
-
-
-@router.post(
-    "/workspaces/{workspace_id}/invitations/{token}/accept",
-    response_model=MembershipResponse,
-    summary="Consume an invitation and gain workspace membership",
-)
-def accept_invitation(
-    workspace_id: str,
-    token: str,
-    request: Request,
-    db: Session = Depends(get_db),
-):
-    from_frontend(request)
-    # Invitation acceptance grants membership, so we validate the session
-    # without requiring prior workspace membership.
-    user_id, _expires = active_session(request, db)
-    now = int(time.time())
-    invitation = db.execute(
-        select(workspace_invitations).where(
-            workspace_invitations.c.token == token,
-            workspace_invitations.c.workspace_id == workspace_id,
-            workspace_invitations.c.consumed_at.is_(None),
-            workspace_invitations.c.expires > now,
-        )
-    ).one_or_none()
-    if invitation is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Invitation not found or already consumed.")
-
-    # The signed-in recipient must be the invited party.
-    user = db.execute(
-        select(users.c.email).where(users.c.user_id == user_id)
-    ).one_or_none()
-    if user is None or user.email != invitation.invited_email:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN, "This invitation was issued to a different email address."
-        )
-
-    # Idempotent: a membership already granted is not recreated.
-    try:
-        db.execute(
-            insert(members).values(
-                workspace_id=workspace_id,
-                user_id=user_id,
-                role=invitation.role,
-                status="active",
-            )
-        )
-    except IntegrityError:
-        existing = db.execute(
-            select(members.c.status).where(
-                members.c.workspace_id == workspace_id,
-                members.c.user_id == user_id,
-            )
-        ).one_or_none()
-        if existing is None or existing.status != "active":
-            raise
-
-    db.execute(
-        update(workspace_invitations)
-        .where(workspace_invitations.c.token == token)
-        .values(consumed_at=_now())
-    )
-    db.commit()
-    return MembershipResponse(
-        workspace_id=workspace_id,
-        user_id=user_id,
-        role=invitation.role,
-        status="active",
-    )
-
 
 @router.get(
     "/workspaces/{workspace_id}/plans",

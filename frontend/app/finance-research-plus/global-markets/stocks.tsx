@@ -7,7 +7,7 @@ import { Skeleton } from "@/app/ui-skeleton";
 import { SourceLink } from "@/app/source-link";
 import {useEffect, useState} from "react";
 import {quoteSources, usStocks, type SpotSnapshot} from "@/lib/spot-prices";
-import markets from "./equity-markets.json";
+import type marketData from "./equity-markets.json";
 import styles from "./markets.module.css";
 
 const usd = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"});
@@ -19,9 +19,9 @@ const benchmarks = [
 ] as const;
 type Close = {level:number;date:string};
 
-export function Stocks() {
+export function Stocks({markets,demo}:{markets: typeof marketData;demo:boolean}) {
   const [extra,setExtra] = useState<Record<string,Close|null>>();
-  const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">("loading");
+  const [indexStatus,setIndexStatus] = useState<"loading"|"ready"|"failed">(demo?"ready":"loading");
   const [snapshot,setSnapshot] = useState<SpotSnapshot>();
   const [status,setStatus] = useState<"loading"|"ready"|"failed">("loading");
   const [revision,reload] = useState(0);
@@ -43,7 +43,7 @@ export function Stocks() {
         if (active) setStatus("failed");
       }
     }
-    const indexes = fetch("/api/market/indexes",{signal:controller.signal,cache:"no-store"})
+    const indexes = demo ? Promise.resolve() : fetch("/api/market/indexes",{signal:controller.signal,cache:"no-store"})
       .then(response=>{if (!response.ok) throw Error(); return response.json();})
       .then(data=>{
         if (!active) return;
@@ -54,7 +54,7 @@ export function Stocks() {
       .catch(()=>{if (active) setIndexStatus("failed");});
     void Promise.all([indexes,load()]).finally(()=>clearTimeout(timeout));
     return ()=>{active=false; clearTimeout(timeout);controller.abort();};
-  },[revision]);
+  },[revision,demo]);
 
 
   const pending = indexStatus==="loading"
@@ -67,7 +67,7 @@ export function Stocks() {
       <div className={styles.top}>
         <h2>US stock indices</h2>
         <button className={styles.reset} disabled={status==="loading" || indexStatus==="loading"}
-          onClick={()=>{setStatus("loading");setIndexStatus("loading");reload(n=>n+1);}}>Refresh</button>
+          onClick={()=>{setStatus("loading");if(!demo) setIndexStatus("loading");reload(n=>n+1);}}>Refresh</button>
       </div>
       <small>Daily closing levels in index points · FRED data cached for up to one hour</small>
       <div role="status">
@@ -76,7 +76,8 @@ export function Stocks() {
         {status==="failed" && <p>Stock price request failed. {snapshot ? "Showing the last snapshot." : "Try refreshing."}</p>}
       </div>
       <div>
-        {benchmarks.map(([id,name])=>{
+        {demo && <p>Demo includes the Nasdaq Composite. Additional indices require individual access.</p>}
+        {benchmarks.filter(([id])=>!demo || id==="NASDAQCOM").map(([id,name])=>{
           const composite = id==="NASDAQCOM";
           const close = composite ? snapshot?.nasdaq : extra?.[id];
           const loading = (composite ? status : indexStatus)==="loading";
@@ -91,7 +92,7 @@ export function Stocks() {
         })}
       </div>
     </section>
-    <WorldMarkets/>
+    <WorldMarkets markets={markets}/>
     <section className={`trade-scallops ${styles.metric}`}>
       <h2>US equities</h2>
       <small>USD per share · Delayed quotes and dated fund holdings. These are not live prices.</small>
@@ -116,7 +117,7 @@ function display(value:number|null) {
   return value == null ? "N/A" : shortUsd.format(value);
 }
 
-function WorldMarkets() {
+function WorldMarkets({markets}:{markets: typeof marketData}) {
   const params=useSearchParams();
   const sort=params.get("rank")==="traded"?"traded":"cap";
   const expanded=params.get("all")==="1";

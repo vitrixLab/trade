@@ -9,6 +9,7 @@ import s from "./tester.module.css";
 
 export const metadata: Metadata = {
   title: "API tester — Trade Analysis",
+  description: "Send a market data request or test an external HTTPS endpoint and inspect the response in your browser.",
 };
 
 export default async function ApiTesterPage() {
@@ -18,7 +19,7 @@ export default async function ApiTesterPage() {
     <SiteHeader current="/api-tester" access={access} />
     <main id="main" className={`feed-layout ${feed.layout}`}>
       <nav className={`feed-rail ${feed.nav}`} aria-label="Tester navigation">
-        <Link href="/workspace"><ArrowLeft/>Plan reviews</Link>
+        <Link href="/workspace"><ArrowLeft/>Review demo</Link>
         <Link href="/api-tester" aria-current="page"><KeyRound/>API tester</Link>
       </nav>
       <div className={`feed-stream ${s.stream}`}>

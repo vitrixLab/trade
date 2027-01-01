@@ -5,6 +5,10 @@ import { reviewEntry } from "@/lib/access";
 import { ReviewHome } from "./review-workspace";
 import { SiteHeader } from "./site-header";
 
+export const metadata = {
+  description: "Explore market prices, follow finance news and review sample trade plans in the Trade Analysis workspace.",
+};
+
 export default async function Home() {
   const access = await readAccess();
   return <>

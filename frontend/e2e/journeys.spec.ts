@@ -1,3 +1,4 @@
+import { installGoogleFixture } from "./finance-login";
 import { expect, test } from "@playwright/test";
 import { reviewEntry, returnPath } from "../lib/access";
 import { marketQuery } from "../lib/market-return";
@@ -7,7 +8,8 @@ const reviews = "/workspaces/" + id + "/reviews";
 
 test("review entry follows membership and setup", () => {
   expect(reviewEntry({role:"public"})).toBeNull();
-  const user = {role:"user"} as const;
+  expect(reviewEntry({role:"user", workspaceIds:[id]})).toBeNull();
+  const user = {role:"user", entitled:true} as const;
   expect(reviewEntry({...user,needsSetup:true})?.href).toBe("/account");
   expect(reviewEntry(user)?.label).toBe("Workspace access");
   expect(reviewEntry({...user,workspaceIds:[id]})?.href).toBe(reviews+"?status=pending");
@@ -29,11 +31,9 @@ test("a second tab can log in and out without clearing the public note", async (
   const note = page.locator("#plan-message");
   await note.fill("Keep this draft");
   const other = await context.newPage();
+  await installGoogleFixture(other);
   await other.goto("/dashboard/sample");
-  const form = other.getByRole("form",{name:"Local test account"});
-  await form.getByLabel("Username").fill("admin");
-  await form.getByLabel("Password").fill("admin");
-  await form.getByRole("button").click();
+  await other.getByRole("button", {name:"Use test Google account"}).click();
   await expect(other).toHaveURL("/dashboard/sample");
   await expect(page.locator('header a[href="/account"]')).toBeAttached();
   await expect(note).toHaveValue("Keep this draft");
@@ -64,7 +64,7 @@ test("mobile source returns focus and preserves filtered results", async ({page}
   await expect(page).toHaveURL(path+"#BTCUSD");
   await expect(page.locator("#BTCUSD")).toBeFocused();
   await page.getByRole("link",{name:"Chart for BTCUSD"}).click();
-  await expect(page).toHaveURL("/evidence/btcusd?q=BTC&sort=name");
+  await expect(page).toHaveURL("/charts/btcusd?q=BTC&sort=name");
   await page.getByRole("link",{name:"Market feed"}).click();
   await expect(page.locator("#BTCUSD")).toBeFocused();
   series.shift();

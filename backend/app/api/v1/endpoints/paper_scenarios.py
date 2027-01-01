@@ -29,7 +29,7 @@ CENT = Decimal("0.01")
 
 class Scenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: Literal["buy", "bid", "bot"]
+    action: Literal["buy", "bid", "ask", "bot"]
     analysis: Annotated[str, StringConstraints(strip_whitespace=True, min_length=8, max_length=500)]
     quantity: Amount
     price: Amount
@@ -38,7 +38,7 @@ class Scenario(BaseModel):
     @model_validator(mode="after")
     def validate_terms(self):
         if (self.action == "buy") != (self.limit is None):
-            raise ValueError("Only bids and bots need a limit.")
+            raise ValueError("Bids, asks and bot drafts require a limit.")
         for price in [self.price, self.limit or self.price]:
             cost = Decimal(price) * Decimal(self.quantity)
             if cost < CENT or cost * Decimal("1.001") > 10000:
@@ -116,12 +116,19 @@ def snapshot(workspace_id, symbol, member, db):
         state = "expired"
     elif decision and decision["reviewer_id"] != member["user_id"]:
         state = decision["outcome"]
-    result = "bot_draft" if terms.action == "bot" else (
-        "unfilled" if terms.limit and Decimal(terms.limit) < Decimal(terms.price) else "filled")
-    cost = Decimal(terms.price) * Decimal(terms.quantity) if result == "filled" else Decimal(0)
-    fee = (cost / 1000).quantize(CENT, rounding=ROUND_HALF_UP)
+    price = Decimal(terms.price)
+    result = "filled"
+    if terms.action == "bot":
+        result = "bot_draft"
+    elif terms.limit is not None:
+        limit = Decimal(terms.limit)
+        if (terms.action == "bid" and price > limit) or (terms.action == "ask" and price < limit):
+            result = "unfilled"
+    gross = price * Decimal(terms.quantity) if result == "filled" else Decimal(0)
+    fee = (gross / 1000).quantize(CENT, rounding=ROUND_HALF_UP)
+    total = gross.quantize(CENT, rounding=ROUND_HALF_UP) + (-fee if terms.action == "ask" else fee)
     return dict(plan_id=row.plan_id, status=state, expires=expires, terms=terms,
-                result=result, fee=str(fee), total=str(cost.quantize(CENT, rounding=ROUND_HALF_UP)+fee),
+                result=result, fee=str(fee), total=str(total),
                 event_id=event)
 
 

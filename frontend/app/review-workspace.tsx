@@ -64,17 +64,22 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
       <main className="frame" id="main">
         <section className="workspace-entry" aria-labelledby="workspace-title">
           <div>
-            <div className="eyebrow"><span className="short-rule" /> {team ? "Team reviews" : "Team workspace demo"}</div>
-            <h1 id="workspace-title">Research <em>workspace</em></h1>
-            <p className="intro">{team ? "Open your team queue or practice with a simulated plan." : "Follow a sample plan from dated evidence to a reviewer’s decision."}</p>
+            <div className="eyebrow"><span className="short-rule" /> {team ? "Team reviews" : "Simulation"}</div>
+            <h1 id="workspace-title">{team ? <>Research <em>workspace</em></> : <>Practice <em>trading</em></>}</h1>
+            <p className="intro">{team ? "Open your team queue or practice with a simulated plan." : "Try a trade without real money. Choose a market, enter example prices and see what you keep after fees."}</p>
             <nav className="entry-actions page-shortcuts" aria-label="Quick links">
-              <Link href={team?.href ?? "/workspace?status=pending"} className="primary-action">
-                {team?.label ?? "Try review demo"} <ArrowRight size={17} aria-hidden="true" />
-              </Link>
-              {team && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
+              {team && <Link href={team.href} className="primary-action">
+                {team.label} <ArrowRight size={17} aria-hidden="true" />
+              </Link>}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Native fragment navigation focuses the panel. Next Link leaves focus on body. */}
+              <a href="/charts#paper-trading" className={team ? "quiet-link gap-2" : "primary-action"}>
+                <ChartCandlestick size={17} aria-hidden="true" /> Try paper trading
+                {!team && <ArrowRight size={17} aria-hidden="true" />}
+              </a>
+              {team?.href !== "/workspace?status=pending" && <Link className="quiet-link" href="/workspace?status=pending">Try review demo</Link>}
               <JumpLink target="spot-heading" className="quiet-link">Market prices</JumpLink>
               <JumpLink target="list-title" className="quiet-link">Review list</JumpLink>
-              <Link href="/market/collection" className="quiet-link">Collection data</Link>
+              <Link href="/market/collection" className="quiet-link">Market feed</Link>
               <Link href="/api-tester" className="quiet-link">API tester</Link>
             </nav>
           </div>
@@ -85,7 +90,10 @@ export function ReviewHome({ records, team }: { team: { href: string; label: str
         <section className="brief" aria-labelledby="brief-title">
           <div className="brief-copy">
             <div className="eyebrow"><span className="short-rule" /> Research brief</div>
-            <h2 className="brief-title" id="brief-title">Since your<br /><em>last review</em></h2>
+            <h2 className="brief-title" id="brief-title">
+              {!reviewed.length ? <>Start your <em>review</em></> :
+                next ? <>Continue your <em>review</em></> : <>Your review <em>summary</em></>}
+            </h2>
             <p className="intro">{next ? next.summary : "You’ve reviewed every record in this brief. You can revisit the sources below."}</p>
             {next && (
               <Link href={next.path} className="primary-action">
@@ -151,8 +159,8 @@ export function ReviewDetail({ record, paperPilot, signedIn }: {
       <nav className={`feed-rail ${research.nav}`} aria-label="Research navigation">
         <Link href="/"><ArrowLeft/>Overview</Link>
         <Link href="/research" aria-current="page"><Sparkles/>AI research</Link>
-        <Link href="/market/collection"><ChartCandlestick/>Market collection</Link>
-        <Link href={"/evidence/" + pair.toLowerCase()}><TrendingUp/>{simulation.label} chart</Link>
+        <Link href="/market/collection"><ChartCandlestick/>Market feed</Link>
+        <Link href={"/charts/" + pair.toLowerCase()}><TrendingUp/>{simulation.label} chart</Link>
       </nav>
       <div className={`feed-stream ${research.stream}`}>
         <h1 className="sr-only">AI research</h1>

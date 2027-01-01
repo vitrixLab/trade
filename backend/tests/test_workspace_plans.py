@@ -108,6 +108,9 @@ class WorkspacePlansTests(unittest.TestCase):
                     display_name="Invitee",
                 )
             )
+            from app.db.accounts import app_grants
+            for uid in db.scalars(select(users.c.user_id)).all():
+                db.execute(insert(app_grants).values(user_id=uid, kind="invited", expires=2147483647))
             db.execute(
                 insert(workspaces).values(
                     workspace_id="ws-alpha", name="Alpha workspace"
@@ -209,12 +212,14 @@ class WorkspacePlansTests(unittest.TestCase):
         other = self._as("user-analyst")
         terms = dict(action="buy", price="45000", quantity="0.01", analysis="Test the prior close.")
         for bad in [dict(quantity="0"), dict(price="NaN"), dict(quantity="1"),
-                    dict(action="bot"), dict(approved=True), dict(limit="2")]:
+                    dict(action="bot"), dict(action="ask"), dict(approved=True), dict(limit="2")]:
             self.assertEqual(self._post(self.client, path, terms | bad).status_code, 422)
         self.assertEqual(self._post(reviewer, path, terms).status_code, 403)
         self.assertEqual(self.client.get(path.replace("ws-alpha", "other")).status_code, 404)
         for action, limit, result in [("buy", None, "filled"), ("bid", "44000", "unfilled"),
-                                       ("bid", "46000", "filled"), ("bot", "44000", "bot_draft")]:
+                                       ("bid", "45000", "filled"), ("bid", "46000", "filled"),
+                                       ("ask", "44000", "filled"), ("ask", "45000", "filled"),
+                                       ("ask", "46000", "unfilled"), ("bot", "44000", "bot_draft")]:
             proposed = self._post(self.client, path, terms | dict(action=action, limit=limit))
             self.assertEqual(proposed.status_code, 201, proposed.text)
             pid = proposed.json()["plan_id"]
@@ -233,7 +238,9 @@ class WorkspacePlansTests(unittest.TestCase):
             replay = self._post(self.client, confirm, body)
             self.assertEqual(replay.status_code, 200, replay.text)
             self.assertEqual(replay.json()["result"], result)
-            self.assertEqual(replay.json()["total"], "450.45" if result=="filled" else "0.00")
+            filled_total = "449.55" if action == "ask" else "450.45"
+            self.assertEqual(replay.json()["total"], filled_total if result == "filled" else "0.00")
+            self.assertEqual(replay.json()["fee"], "0.45" if result == "filled" else "0.00")
             self.assertEqual(self._post(self.client, confirm, body).status_code, 409)
             self.assertEqual(self.client.get(path).json()["status"], "recorded")
 
@@ -772,85 +779,156 @@ class WorkspacePlansTests(unittest.TestCase):
                 retry = self._post(returning_reviewer, path, json=original, headers=headers)
                 self.assertEqual(retry.status_code, 409, retry.text)
 
-    # ---------------------------------------------------------------- invite
+    def test_grants_scope_and_expire_during_session(self):
+        from app.grants import manage, summary
+        from app.db.accounts import app_grants
+        path = "/api/v1/workspaces/ws-alpha/plans"
+        self.assertEqual(TestClient(app).get(path).status_code, 401)
+        self.assertEqual(self._as("user-invitee").get(path).status_code, 404)
+        with self.Session.begin() as db:
+            manage(db, "revoke", "user-owner")
+            manage(db, "revoke", "user-owner")
+            self.assertEqual(summary(db)["revoked"], 1)
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self._post(self.client, "/api/v1/workspaces/ws-alpha/invitations",
+                                   json={"invited_email":"nobody@example.test","role":"reviewer"}).status_code, 404)
+        self.assertIsNone(self.client.get("/api/v1/auth/session").json()["grant_expires"])
+        with self.Session.begin() as db:
+            db.execute(app_grants.delete().where(app_grants.c.user_id == "user-owner"))
+        self.assertEqual(self.client.get(path).status_code, 403)
+        with self.Session.begin() as db:
+            end = int(time.time()) + 300
+            manage(db, "grant", "user-owner", end, "paid")
+            manage(db, "grant", "user-owner", end, "paid")
+            self.assertEqual(summary(db)["active"], 5)
+        self.assertEqual(self.client.get(path).status_code, 200)
+        with self.Session.begin() as db:
+            db.execute(update(app_grants).where(app_grants.c.user_id == "user-owner").values(expires=int(time.time())))
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertEqual(self._as("user-reviewer").get(path).status_code, 200)
 
-    def test_invite_owner(self):
-        response = self._post(
-            self.client,
-            "/api/v1/workspaces/ws-alpha/invitations",
-            json={"invited_email": "new@example.test", "role": "reviewer"},
-        )
-        self.assertEqual(response.status_code, 201, response.text)
-        body = response.json()
-        self.assertEqual(body["role"], "reviewer")
-        self.assertEqual(body["invited_email"], "new@example.test")
-        return body["invitation_id"]
+    def test_manual_demo_grant_survives_until_revoked(self):
+        from app.grants import manage, summary, expiry, MANUAL_DEMO
+        from unittest.mock import patch
+        with self.Session.begin() as db:
+            with self.assertRaises(ValueError):
+                manage(db, "grant", "user-owner", kind="demo")
+            manage(db, "revoke", "user-owner")
+            manage(db, "grant", "user-owner", kind="demo")
+            with patch("app.grants.time.time", return_value=4102444800):
+                self.assertEqual(expiry(db, "user-owner"), MANUAL_DEMO)
+                self.assertEqual(summary(db)["demo"], 1)
+            for kind in ("paid", "invited"):
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", kind=kind)
+        session = self.client.get("/api/v1/auth/session").json()
+        self.assertEqual(session["grant_expires"], session["expires_at"])
+        path = "/api/v1/workspaces/ws-alpha/plans"
+        self.assertEqual(self.client.get(path).status_code, 200)
+        with self.Session.begin() as db:
+            manage(db, "revoke", "user-owner")
+        self.assertEqual(self.client.get(path).status_code, 403)
+        self.assertIsNone(self.client.get("/api/v1/auth/session").json()["grant_expires"])
 
-    def test_invite_analyst_forbidden(self):
-        analyst = self._as("user-analyst")
-        response = self._post(
-            analyst,
-            "/api/v1/workspaces/ws-alpha/invitations",
-            json={"invited_email": "new@example.test", "role": "reviewer"},
-        )
-        self.assertEqual(response.status_code, 403)
+    def test_shared_identities_cannot_receive_grants(self):
+        from app.grants import manage, expiry
+        with self.Session.begin() as db:
+            for subject in ("", "beta:synthetic"):
+                db.execute(update(users).where(users.c.user_id == "user-owner").values(google_subject=subject))
+                self.assertIsNone(expiry(db, "user-owner"))
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", int(time.time()) + 600)
+                with self.assertRaises(ValueError):
+                    manage(db, "grant", "user-owner", kind="demo")
 
-    # ---------------------------------------------------------------- accept invitation
+    def test_grant_schema_preparation_is_additive_and_repeatable(self):
+        from app.grants import prepare_schema
+        from app.db.accounts import app_grants
+        from sqlalchemy import inspect
+        with self.engine.begin() as connection:
+            original = connection.execute(select(app_grants)).all()
+            self.assertEqual(prepare_schema(connection, apply=True), "ready")
+            self.assertEqual(connection.execute(select(app_grants)).all(), original)
+        # Simulate the pre-grant release in a second disposable database.
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+            users.create(connection)
+            connection.execute(insert(users).values(user_id="local", google_subject="individual",
+                                                    email="local@example.test"))
+            self.assertEqual(prepare_schema(connection), "missing")
+            self.assertEqual(inspect(connection).get_table_names(), ["users"])
+            for _ in range(2):
+                self.assertEqual(prepare_schema(connection, apply=True), "ready")
+            self.assertEqual(inspect(connection).get_table_names(), ["app_grants", "users"])
+            self.assertEqual(connection.scalar(select(users.c.user_id)), "local")
+            self.assertEqual(connection.execute(select(app_grants)).all(), [])
 
-    def test_accept_invitation_grants_membership(self):
+    def test_grant_preparation_refuses_incompatible_accounts_without_ddl(self):
+        from app.grants import prepare_schema
+        from sqlalchemy import inspect
+        sql = ("CREATE TABLE users (user_id VARCHAR(36) NOT NULL PRIMARY KEY, "
+               "google_subject VARCHAR(255) NOT NULL UNIQUE, email VARCHAR(320) NOT NULL, "
+               "display_name VARCHAR(80))")
+        for wrong in (sql.replace("VARCHAR(36)", "INTEGER"), sql.replace(" UNIQUE", ""),
+                      sql.replace("VARCHAR(255)", "INTEGER"), sql.replace(" NOT NULL UNIQUE", " UNIQUE"),
+                      sql.replace("VARCHAR(320) NOT NULL", "VARCHAR(320)")):
+            with self.subTest(schema=wrong):
+                legacy = create_engine("sqlite://")
+                self.addCleanup(legacy.dispose)
+                with legacy.begin() as connection:
+                    connection.execute(text(wrong))
+                    with self.assertRaises(ValueError):
+                        prepare_schema(connection, apply=True)
+                    self.assertEqual(inspect(connection).get_table_names(), ["users"])
+
+    def test_grant_preparation_refuses_narrow_grant_columns(self):
+        from app.grants import prepare_schema
+        from app.db.accounts import app_grants
+        from sqlalchemy.schema import CreateTable
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            users.create(connection)
+            ddl = str(CreateTable(app_grants).compile(dialect=legacy.dialect))
+            connection.execute(text(ddl.replace("VARCHAR(12)", "VARCHAR(3)")))
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+
+    def test_grant_schema_rejects_incompatible_existing_table(self):
+        from app.grants import prepare_schema
+        legacy = create_engine("sqlite://")
+        self.addCleanup(legacy.dispose)
+        with legacy.begin() as connection:
+            users.create(connection)
+            connection.execute(text("CREATE TABLE app_grants (legacy INTEGER)"))
+            connection.execute(text("INSERT INTO app_grants VALUES (7)"))
+            with self.assertRaises(ValueError):
+                prepare_schema(connection, apply=True)
+            self.assertEqual(connection.scalar(text("SELECT legacy FROM app_grants")), 7)
+
+    def test_workspace_invites_retired_without_changing_records(self):
+        from app.db.accounts import app_grants
+        path = "/api/v1/workspaces/ws-alpha/invitations"
+        with self.Session.begin() as db:
+            db.execute(insert(workspace_invitations).values(
+                invitation_id="legacy", workspace_id="ws-alpha", invited_email="invitee@example.test",
+                role="reviewer", token="legacy", expires=int(time.time()) + 3600, created_by="user-owner"))
+            memberships = set(db.execute(select(members)).all())
+            grants = set(db.execute(select(app_grants)).all())
+            invites = db.execute(select(workspace_invitations)).all()
+        for role in ("owner", "analyst"):
+            self.assertEqual(self._post(self._as("user-" + role), path, json={
+                "invited_email": "invitee@example.test", "role": "reviewer"}).status_code, 404)
+        for token in ("legacy", "unknown"):
+            self.assertEqual(self._post(self._as("user-invitee"), path + "/" + token + "/accept").status_code, 404)
         with self.Session() as db:
-            token = "accept-me-token"
-            db.execute(
-                insert(workspace_invitations).values(
-                    invitation_id="inv-accept",
-                    workspace_id="ws-alpha",
-                    invited_email="invitee@example.test",
-                    role="reviewer",
-                    token=token,
-                    expires=int(time.time()) + 3600,
-                    created_by="user-owner",
-                )
-            )
-            db.commit()
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
-        )
-        self.assertEqual(response.status_code, 200, response.text)
-        body = response.json()
-        self.assertEqual(body["role"], "reviewer")
-        self.assertEqual(body["status"], "active")
-
-    def test_accept_wrong_email_forbidden(self):
-        with self.Session() as db:
-            token = "accept-wrong-token"
-            db.execute(
-                insert(workspace_invitations).values(
-                    invitation_id="inv-accept-wrong",
-                    workspace_id="ws-alpha",
-                    invited_email="other@example.test",
-                    role="reviewer",
-                    token=token,
-                    expires=int(time.time()) + 3600,
-                    created_by="user-owner",
-                )
-            )
-            db.commit()
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            f"/api/v1/workspaces/ws-alpha/invitations/{token}/accept",
-        )
-        self.assertEqual(response.status_code, 403)
-
-    def test_accept_unknown_token_404(self):
-        invitee = self._as("user-invitee")
-        response = self._post(
-            invitee,
-            "/api/v1/workspaces/ws-alpha/invitations/no-such-token/accept",
-        )
-        self.assertEqual(response.status_code, 404)
+            self.assertEqual(set(db.execute(select(members)).all()), memberships)
+            self.assertEqual(set(db.execute(select(app_grants)).all()), grants)
+            self.assertEqual(db.execute(select(workspace_invitations)).all(), invites)
+        self.assertFalse(any("/invitations" in route for route in app.openapi()["paths"]))
 
     # ---------------------------------------------------------------- evidence
 

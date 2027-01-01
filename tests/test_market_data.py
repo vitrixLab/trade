@@ -20,6 +20,41 @@ class MarketDataTest(unittest.TestCase):
         with patch.object(market, "urlopen", side_effect=lambda *args, **kw: io.BytesIO(json.dumps(payload).encode())):
             return market.collect(symbols, self.directory)
 
+    def test_watchdog_failure_deduplication_stale_and_recovery(self):
+        from datetime import datetime, timedelta, timezone
+        from backend.app.collection_health import monitor
+        now = datetime.now(timezone.utc)
+        rate = {"base":"EUR", "quote":"USD", "rate":1.1234, "date":now.date().isoformat()}
+        events = []
+        def inspect(seconds):
+            row = next(item for item in market.read_snapshot(self.directory)["series"]
+                       if item["symbol"] == "EURUSD")
+            # The recovery fetch may finish well after the start of the test.
+            retrieved = datetime.fromisoformat(row["lastAttempt"]["retrievedAt"].replace("Z", "+00:00"))
+            at = retrieved + timedelta(seconds=seconds)
+            return monitor(self.directory, self.directory / "alerts.sqlite", "EURUSD",
+                           at, 600, 6 * 86400, events.append)
+        self.fetch(["EURUSD"], rate)
+        self.assertEqual(inspect(5), "healthy")
+        with patch.object(market, "urlopen", side_effect=OSError("private diagnostic")):
+            market.collect(["EURUSD"], self.directory)
+        for _ in range(2):
+            self.assertEqual(inspect(6), "retrieval-failed")
+        self.assertEqual(len(events), 1)
+        self.assertNotIn("private diagnostic", str(events))
+        self.assertEqual(market.read_snapshot(self.directory)["series"][1]["observation"]["observedAt"], rate["date"])
+        self.fetch(["EURUSD"], rate)
+        self.assertEqual(inspect(10), "healthy")
+        self.assertEqual(events[-1]["status"], "healthy")
+        self.assertEqual(inspect(600), "healthy")
+        self.assertEqual(inspect(601), "attempt-overdue-or-invalid")
+        with tempfile.TemporaryDirectory() as old:
+            old = Path(old)
+            self.directory, original = old, self.directory
+            self.fetch(["EURUSD"], dict(rate, date="2000-01-01"))
+            self.assertEqual(inspect(15), "observation-stale-or-invalid")
+            self.directory = original
+
     def test_retry_revision_and_failed_retrieval_preserve_evidence(self):
         rate = {"base": "EUR", "quote": "USD", "rate": 1.1234, "date": "2025-01-02"}
         self.assertEqual(self.fetch(["EURUSD"], rate)[0]["status"], "saved")
