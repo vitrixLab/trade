@@ -1,0 +1,17 @@
+nav.nav {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:0 clamp(14px, 2.4vw, 36px);
+}
+nav.nav a { white-space:normal; overflow-wrap:anywhere; }
+nav.nav a[aria-current="page"], nav.nav a:hover {
+  color:var(--ink);
+  text-decoration:underline;
+}
+@media (max-width:760px) {
+  nav.nav { column-gap:14px; }
+}
+@media (max-width:500px) {
+  nav.nav { margin-top:8px; justify-content:flex-start; }
+}

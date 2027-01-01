@@ -43,9 +43,7 @@ body {
 .masthead {
   border-bottom: 1px solid var(--line);
 }
-.masthead-inner, .masthead nav, .spot-heading { flex-wrap: wrap; }
-.masthead nav { row-gap: 0; }
-.masthead nav a { white-space: normal; overflow-wrap: anywhere; }
+.masthead-inner, .spot-heading { flex-wrap: wrap; }
 .masthead-inner {
   position: relative;
   min-height: 84px;
@@ -90,10 +88,6 @@ body {
   font-size: 14px;
   text-underline-offset: 8px;
   white-space: nowrap;
-}
-.masthead nav a[aria-current="page"], .masthead nav a:hover {
-  color: var(--ink);
-  text-decoration: underline;
 }
 
 .spot-prices {
@@ -499,9 +493,6 @@ h1 em {
     gap: 0 20px;
     padding-block: 14px 4px;
   }
-  .masthead nav {
-    gap: 18px;
-  }
   .brief {
     grid-template-columns: 1fr;
     gap: 32px;
@@ -536,11 +527,6 @@ h1 em {
   }
   .masthead-inner {
     display: block;
-  }
-  .masthead nav {
-    margin-top: 8px;
-    justify-content: space-between;
-    gap: 6px;
   }
   nav a {
     font-size: 12px;
@@ -682,13 +668,11 @@ h1 em {
 @media (max-width: 760px) {
   .workspace-entry, .queue-body { grid-template-columns: 1fr; }
   .workspace-entry h1 { max-width: none; }
-  .masthead nav { flex-wrap: wrap; gap: 0 14px; }
   .queue-list ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr)); gap: 8px; }
   .queue-list li a { height: 100%; margin: 0; }
   .queue-list h2 { margin-bottom: 10px; }
 }
 @media (max-width: 500px) {
-  .masthead nav { justify-content: flex-start; }
   .workspace-entry h1 { font-size: clamp(55px, 14vw, 70px); }
   .queue-filters a { padding-inline: 7px; }
 }
@@ -740,7 +724,6 @@ h1 em {
 .account-feedback { margin-top: 16px; }
 @media (min-width: 761px) and (max-width: 980px) {
   .masthead-inner { flex-wrap: wrap; gap: 0 16px; padding-block: 10px; }
-  .masthead nav { flex-wrap: wrap; }
 }
 
 

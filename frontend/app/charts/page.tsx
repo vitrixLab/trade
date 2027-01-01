@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { chartPairs } from "@/lib/chart-data";
 import { PaperPanel } from "./paper-panel";
+import { WorkspaceReview } from "./workspace-review";
 import { readAccess } from "@/lib/server-access";
 import { SiteHeader } from "../site-header";
 import s from "./paper.module.css";
@@ -19,8 +20,9 @@ export default async function PairCharts({searchParams}: {
   const market = chartPairs.find(item => typeof pair === "string" && item.symbol === pair.toUpperCase());
   if (!market) notFound();
   const {symbol, label} = market;
+  const access=await readAccess();
   return <>
-    <SiteHeader current="/charts" access={await readAccess()} />
+    <SiteHeader current="/charts" access={access} />
     <main id="main" className="feed-layout">
       <div className={"feed-rail "+s.toolbar}>
         <Link className="inline-block py-3 underline" href="/market/collection">← Market feed</Link>
@@ -39,9 +41,11 @@ export default async function PairCharts({searchParams}: {
           <h2 className="text-2xl font-semibold">{symbol==="XAUUSD"?"Gold ":null}{label}</h2>
           <Link className="inline-block py-3 text-sm underline" href={"/charts/"+symbol.toLowerCase()}>Pair details →</Link>
         </header>
-        <PairChart symbol={symbol}/>
+        <PairChart symbol={symbol}>
+          <WorkspaceReview access={access} symbol={symbol}/>
+        </PairChart>
       </div>
-      <PaperPanel symbol={symbol}><RelatedRail topic="charts"/></PaperPanel>
+      <PaperPanel access={access} symbol={symbol}><RelatedRail topic="charts"/></PaperPanel>
     </main>
   </>;
 }

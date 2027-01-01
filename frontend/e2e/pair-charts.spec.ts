@@ -3,6 +3,17 @@ import {chartPairs} from "../lib/chart-data";
 
 test.describe.configure({mode:"parallel"});
 
+test("crypto chart credits and update guidance live in Terms of use",async ({page})=>{
+  await page.goto("/charts/btcusd");
+  await expect(page.getByText(/The latest bar may still change/)).toHaveCount(0);
+  await expect(page.getByText(/Lightweight Charts™ Copyright/)).toHaveCount(0);
+  await page.getByRole("contentinfo").getByRole("link",{name:"Terms of use"}).click();
+  const credits=page.locator("#market-data");
+  await expect(credits).toContainText("Binance.US prices in USD");
+  await expect(credits).toContainText("The latest bar may still change.");
+  await expect(credits.getByRole("link",{name:/Lightweight Charts™ Copyright/})).toHaveAttribute("href","https://www.tradingview.com/");
+});
+
 for (const {symbol} of chartPairs) {
   test(symbol+" loads the chart on the picker and pair detail",async ({page})=>{
     await page.emulateMedia({reducedMotion:"no-preference"});
@@ -31,9 +42,9 @@ for (const {symbol} of chartPairs) {
         await expect(chart.getByText("Chart provided by TradingView.",{exact:true})).toBeVisible();
         await expect(chart.locator('a[href*="tradingview.com"]')).toHaveCount(0);
         await expect(chart.locator("iframe")).not.toHaveAttribute("sandbox",/allow-popups/);
-        await expect(chart.getByText(/Loading TradingView chart|Drawing chart/)).toBeVisible();
+        await expect(chart.frameLocator("iframe").getByText("Embedded chart")).toBeVisible();
       } else {
-        await expect(chart.getByText("Drawing chart")).toBeVisible();
+        await expect(chart.getByText("Drawing chart")).toHaveCount(0);
         await expect(chart.getByRole("group",{name:"Bar interval"})).toBeVisible();
         await expect(chart.getByText("103.00")).toBeVisible();
         const host=chart.getByRole("group",{name:/Price and volume/});

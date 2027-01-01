@@ -1,4 +1,7 @@
+import { ChartCandlestick, ListFilter, Activity } from "lucide-react";
+import rail from "./quote-rail.module.css";
 import { PaperPanel } from "../paper-panel";
+import { WorkspaceReview } from "../workspace-review";
 import { RelatedRail } from "@/app/related-rail";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,7 +21,7 @@ export async function generateMetadata({ params }: Props) {
   const symbol = (await params).symbol.toUpperCase();
   const sample = demoPlans.find(plan => plan.evidence.symbol === symbol)?.evidence;
   return {
-    title: (sample ? symbol + " paper scenario" : (pairs.find(pair => pair.symbol === symbol)?.label ?? symbol) + " chart and details") + " — Trade Analysis",
+    title: (sample ? symbol + " paper scenario" : (pairs.find(pair => pair.symbol === symbol)?.label ?? symbol) + " chart and details") + " â€” Trade Analysis",
     description: sample
       ? `Review the synthetic ${sample.name} sample and the evidence behind its practice trade plan.`
       : `Explore the ${symbol} chart and check the source of its market observations.`,
@@ -36,26 +39,29 @@ export default async function EvidencePage({ params, searchParams }: Props) {
     <SiteHeader current={"/charts/" + symbol} access={await readAccess()} />
     <GoldEvidence plan={plan}/>
   </>;
+  const access=await readAccess();
   return <>
-    <SiteHeader current={"/charts/" + symbol} access={await readAccess()} />
+    <SiteHeader current={"/charts/" + symbol} access={access} />
     <main id="main" className="feed-layout">
-      <div className="feed-rail">
-      <p className="text-sm font-semibold uppercase tracking-widest text-[var(--green)]">
-        {sample ? "Synthetic evidence" : "Market quote"} · {sample?.symbol ?? pair?.symbol}
-      </p>
-      <h1 className="my-4 text-5xl sm:text-6xl" style={{fontFamily:"var(--display)"}}>{sample?.name ?? pair?.label}</h1>
-      <Link className="mr-4 inline-block py-3 underline" href={pair ? "/charts?pair="+pair.symbol : "/charts"}>Pair charts</Link>
-      {pair && <>
-        <Link className="inline-block py-3 underline" href={"/market/collection" + filters + (pair ? "#" + pair.symbol : "")}>Market feed</Link>
-        {pair.symbol !== "EURUSD" && <PairQuote key={pair.symbol} symbol={pair.symbol} />}
-      </>}
+      <div className={"feed-rail "+rail.rail}>
+        <header>
+          <p className={rail.kicker}><Activity size={15} aria-hidden="true"/>
+            {sample ? "Synthetic evidence" : "Market quote"} &middot; {sample?.symbol ?? pair?.symbol}
+          </p>
+          <h1>{sample?.name ?? pair?.label}</h1>
+        </header>
+        <nav aria-label="Pair shortcuts" className={rail.links}>
+          <Link href={pair ? "/charts?pair="+pair.symbol : "/charts"}><ChartCandlestick size={16} aria-hidden="true"/>Pair charts</Link>
+          {pair && <Link href={"/market/collection"+filters+"#"+pair.symbol}><ListFilter size={16} aria-hidden="true"/>Market feed</Link>}
+        </nav>
+        {pair && pair.symbol !== "EURUSD" && <PairQuote key={pair.symbol} symbol={pair.symbol} />}
       </div>
       <div className="feed-stream">
       {plan && sample ? <>
         <p>{plan.thesis}</p>
         <section aria-label="Paper replay" className="paper-check my-6 text-[var(--green)]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold">Paper replay · {sample.symbol}</h2>
+            <h2 className="font-semibold">Paper replay Â· {sample.symbol}</h2>
             <time className="text-sm" dateTime={sample.observedAt}>{formatDemoTime(sample.observedAt)}</time>
           </div>
           <dl className="mt-5 flex flex-wrap gap-6">
@@ -76,7 +82,9 @@ export default async function EvidencePage({ params, searchParams }: Props) {
           <Link className="py-3 underline" href="/api-tester">API tester</Link>
         </div>
       </> : pair && <>
-        <PairChart symbol={pair.symbol}/>
+        <PairChart symbol={pair.symbol}>
+          <WorkspaceReview access={access} symbol={pair.symbol}/>
+        </PairChart>
       </>}
       {[
         {title:"Synthetic samples", items:demoPlans.map(p => p.evidence)},
@@ -93,7 +101,7 @@ export default async function EvidencePage({ params, searchParams }: Props) {
         })}</ul>
       </section>)}
     </div>
-      {pair ? <PaperPanel symbol={pair.symbol}><RelatedRail topic="charts"/></PaperPanel> : <RelatedRail topic="charts"/>}
+      {pair ? <PaperPanel access={access} symbol={pair.symbol}><RelatedRail topic="charts"/></PaperPanel> : <RelatedRail topic="charts"/>}
     </main>
   </>;
 }

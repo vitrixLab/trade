@@ -1,6 +1,6 @@
 import {test,expect} from "@playwright/test";
 
-test("gold solo practice uses both fees, keeps the selected pair and clears on navigation", async ({page})=>{
+test("gold solo practice uses both fees, keeps the selected pair and separates pair histories", async ({page})=>{
   await page.route("https://www.tradingview-widget.com/**", route=>route.abort());
   await page.route("**/api/market/collection",route=>route.fulfill({json:{currency:"USD",series:[
     {symbol:"XAUUSD",unit:"USD per troy ounce",provider:"Gold API",observation:{
@@ -111,7 +111,7 @@ test("a keyboard guest can reach practice and explain a loss on a rising price",
   await page.keyboard.press("Enter");
   await expect(panel.getByText(/Closed.*Loss -\$4.00/)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(panel.locator("summary")).toBeFocused();
+  await expect(panel.getByRole("region",{name:"Practice history"}).locator(":scope > details > summary")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(panel.getByText("Before fees $1.00")).toBeVisible();
   await expect(panel.getByText("Fees $5.00 (entry $2.50, exit $2.50)")).toBeVisible();

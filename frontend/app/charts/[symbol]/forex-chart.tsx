@@ -3,7 +3,7 @@ import {ChartFrame} from "./chart-frame";
 import { PaperCheck } from "./paper-check";
 import styles from "./chart.module.css";
 
-export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
+export function ForexChart({symbol,children}:{children?:React.ReactNode;symbol:"XAUUSD"|"EURUSD"}) {
   const config = {
     symbol:"OANDA:"+symbol, interval:"60", timezone:"Etc/UTC", theme:"light",
     style:"1", width:"100%", height:"100%", autosize:true, allow_symbol_change:false, hide_side_toolbar:false,
@@ -18,5 +18,6 @@ export function ForexChart({symbol}:{symbol:"XAUUSD"|"EURUSD"}) {
     <ChartFrame key={symbol} title={symbol+" interactive candlestick chart"}
       src={"https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#"+encodeURIComponent(JSON.stringify(config))} />
     <p id="after-chart" tabIndex={-1} className={styles.note}>Chart provided by TradingView.</p>
+    {children}
   </section>;
 }

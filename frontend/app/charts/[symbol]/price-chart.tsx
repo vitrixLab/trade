@@ -1,8 +1,7 @@
 "use client";
-import {ChartLoading,ChartReveal} from "@/app/chart-loading";
+import {PlotLoading} from "./plot-loading";
 import { Skeleton } from "../../ui-skeleton";
 
-import { SourceLink } from "@/app/source-link";
 import { useEffect, useRef, useState } from "react";
 import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, type UTCTimestamp } from "lightweight-charts";
 import { CandlestickChart, ChartLine, Scan } from "lucide-react";
@@ -80,7 +79,6 @@ function Plot({bars, line}: {bars:Bar[]; line:boolean}) {
         <div key={key}><dt>{key}</dt><dd>{key==="volume"?number.format(selected.volume):price(selected[key])}</dd></div>)}
     </dl>
     <p aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
-    <ChartReveal shape={line?"line":"candles"}>
     <div className={styles.plot} ref={host} tabIndex={0} role="group" aria-label="Price and volume. Use left and right arrows to inspect bars."
       onKeyDown={event => {
         if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
@@ -89,13 +87,16 @@ function Plot({bars, line}: {bars:Bar[]; line:boolean}) {
         const index = event.key === "Home" ? 0 : event.key === "End" ? bars.length-1 : next;
         if (bars[index]) inspect.current(index);
       }} />
-    </ChartReveal>
-    <div className={styles.legend}>
+    <PlotHelp reset={() => {setCursor(undefined); announce("Latest bar selected"); setReset(n => n+1);}}/>
+  </>;
+}
+
+function PlotHelp({reset}:{reset?:()=>void}) {
+  return <div className={styles.legend}>
       <span>Drag to pan · Scroll or pinch to zoom</span>
       <span>Arrow keys inspect bars. Home and End jump to the first and latest.</span>
-      <button onClick={() => {setCursor(undefined); announce("Latest bar selected"); setReset(n => n+1);}}><Scan size={16}/> Reset view</button>
-    </div>
-  </>;
+      <button disabled={!reset} onClick={reset}><Scan size={16}/> Reset view</button>
+    </div>;
 }
 
 function History({symbol,interval,line}:{symbol:string;interval:Interval;line:boolean}) {
@@ -126,11 +127,11 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
     return () => {controller.abort();clearTimeout(timer);};
   },[symbol,interval,retry,paused]);
   return <>
-    {failed && <p role="alert" className={styles.warning}>History unavailable. {bars.length>0 && "Showing previous bars."} <button onClick={()=>{setPaused(false);setRetry(n=>n+1);}}>Retry</button></p>}
-    {bars.length > 0 && <>
+    {failed && <p role="alert" className={styles.warning}>History unavailable. {bars.length>0 && "Showing previous bars."} <button onClick={()=>{if(!bars.length) setFailed(false);setPaused(false);setRetry(n=>n+1);}}>Retry</button></p>}
+    {(bars.length > 0 || !failed) && <>
       <div className={styles.tools}>
-        <button aria-pressed={table} onClick={()=>setTable(!table)}>{table ? "Back to chart" : "Data table"}</button>
-        <button onClick={()=>setPaused(!paused)}>{paused ? "Resume updates" : "Pause updates"}</button>
+        <button disabled={!bars.length} aria-pressed={table} onClick={()=>setTable(!table)}>{table ? "Back to chart" : "Data table"}</button>
+        <button disabled={!bars.length} onClick={()=>setPaused(!paused)}>{paused ? "Resume updates" : "Pause updates"}</button>
       </div>
       <PaperCheck symbol={symbol} interval={interval}>
         {paused ? <ResearchTools symbol={symbol} interval={interval} bars={bars} capturedAt={capturedAt}/>
@@ -149,14 +150,15 @@ function History({symbol,interval,line}:{symbol:string;interval:Interval;line:bo
     </>}
     {bars.length ? !table && <Plot key={String(line)} bars={bars} line={line}/> : !failed &&
       <div role="group" aria-label="Loading chart" aria-busy="true">
-        <div className={styles.legend}><Skeleton width="56%"/><Skeleton width="25%"/></div>
-        <ChartLoading shape={line?"line":"candles"} label="Fetching price history" className={styles.plot}/>
-        <div className={styles.legend}><Skeleton width="70%"/></div>
+        <div className={styles.legend}><Skeleton width="42%" height={18}/><Skeleton width="25%" height={18}/></div>
+        <div className={styles.values} aria-hidden="true">{[0,1,2,3,4].map(i=><div key={i} className={styles.metric}><Skeleton width="72%" height={7}/><Skeleton width="100%" height={10}/></div>)}</div>
+        <div className={styles.plot}><PlotLoading line={line} label="Fetching price history"/></div>
+        <PlotHelp/>
       </div>}
   </>;
 }
 
-export function PriceChart({symbol}:{symbol:string}) {
+export function PriceChart({symbol,children}:{children?:React.ReactNode;symbol:string}) {
   const [interval,setInterval] = useState<Interval>("1h");
   const [line,setLine] = useState(false);
   return <section className={styles.panel} aria-label={symbol+" chart"}>
@@ -168,7 +170,6 @@ export function PriceChart({symbol}:{symbol:string}) {
       </div>
     </div>
     <History key={symbol+interval} symbol={symbol} interval={interval} line={line}/>
-    <p className={styles.note}>Binance.US · USD · One-minute updates when enabled. The latest bar may still change.</p>
-    <SourceLink className={styles.note} href="https://www.tradingview.com/">TradingView Lightweight Charts™ Copyright (с) 2025 TradingView, Inc.</SourceLink>
+    {children}
   </section>;
 }

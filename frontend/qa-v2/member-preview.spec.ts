@@ -19,7 +19,7 @@ test("local member preview restores account links and both limit tickets", async
   await page.setViewportSize({ width:320, height:800 });
   await page.goto("/evidence?pair=ETHUSD");
   await expect(page).toHaveURL("/charts?pair=ETHUSD");
-  const panel = page.getByRole("complementary", { name: "Paper trading" });
+  const panel = page.getByRole("region", { name: "Workspace review" });
   for (const mode of ["Bid", "Ask"]) {
     await panel.getByRole("button", {name:mode, exact:true}).click();
     await expect(panel.getByLabel(mode + " limit")).toBeEditable();

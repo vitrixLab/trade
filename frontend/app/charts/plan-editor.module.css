@@ -1,0 +1,42 @@
+.plan,.version {
+  --card-surface:#f5faf8;
+  --scallop:#c4dfd1;
+  --scallop-wash:linear-gradient(120deg,#f5faf8fa,#f5faf8cf);
+  padding:10px;
+  border:1px solid #bcd8ca;
+  border-radius:12px;
+  color:#153d35;
+  font-variant-numeric:tabular-nums;
+}
+.plan,.fields,.version {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:7px;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.plan button {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  background:white;
+  color:#115847;
+}
+.plan button.save:enabled {
+  background:linear-gradient(110deg,#105541,#0a7056);
+  border-color:#105541;
+  color:white;
+}
+.plan textarea { width:100%; resize:vertical; font-size:16px; }
+.plan svg { flex:none; }
+.plan p,.history { margin:0; font-size:13px; }
+.history { min-width:0; overflow-wrap:anywhere; }
+.history summary { font-weight:600; min-height:44px; }
+.version { margin:6px 0; gap:3px; }
+.version time { font-size:12px; }
+.notes { white-space:pre-wrap; }
+@media (forced-colors:active) {
+  .plan,.version { border-color:CanvasText; }
+  .plan button.save:enabled { border-color:ButtonText; }
+}

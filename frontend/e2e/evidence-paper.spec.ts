@@ -25,11 +25,13 @@ test("guests see a locked exercise and internal terms on both evidence routes",a
   await page.route("**/api/market/**",route=>route.fulfill({json:{quotes:[]}}));
   for(const path of ["/charts","/charts/btcusd"]){
     await page.goto(path);
-    const panel=page.getByRole("complementary",{name:"Paper trading"});
-    for (const name of ["Buy","Bid","Ask","Bot"]) await expect(panel.getByRole("button",{name,exact:true})).toBeDisabled();
+    const panel=page.getByRole("region",{name:"Workspace review"});
+    await expect(panel.getByRole("heading",{name:"Workspace review"})).toBeVisible();
+    await expect(panel.locator("xpath=..")).toHaveAttribute("aria-label",/ chart$/);
+    await expect(panel.getByRole("link")).toBeVisible();
     await expect(panel.getByRole("link",{name:"Sign in for workspace review"})).toHaveAttribute("href","/login?next=%2Fcharts%3Fpair%3D"+(path==="/charts"?"XAUUSD":"BTCUSD"));
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await panel.getByRole("link",{name:"Paper rules"}).click();
+    await page.getByRole("complementary",{name:"Paper trading"}).getByRole("link",{name:"Paper rules"}).click();
     await expect(page.locator("#paper-trading")).toBeVisible();
     await expect(page.locator("#market-data")).toBeVisible();
   }
@@ -43,7 +45,7 @@ test("two isolated pilot accounts review and replay a paper bid",async ({page,co
   await signIn(author!);
   await page.route("**/api/market/**",route=>route.fulfill({json:{quotes:[]}}));
   await page.goto("/charts?pair=ETHUSD");
-  const panel=page.getByRole("complementary",{name:"Paper trading"});
+  const panel=page.getByRole("region",{name:"Workspace review"});
   await panel.getByRole("button",{name:"Ask",exact:true}).click();
   await expect(panel.getByLabel("Ask limit")).toBeEnabled();
   await expect(panel.getByText(/Simulate selling/)).toBeVisible();

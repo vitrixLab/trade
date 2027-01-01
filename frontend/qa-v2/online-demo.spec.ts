@@ -201,6 +201,14 @@ test("the QA form keeps both fields in the browser and signs out across tabs", a
       await simulate.click();
       await expect(panel.getByText(action==="Bid"?/Total \$200.20/:/Net proceeds \$199.80/)).toBeVisible();
     }
+    const receipts=panel.getByRole("region",{name:"Demo order receipts"});
+    await expect(receipts.locator("summary")).toHaveCount(6);
+    for(const outcome of ["Unfilled","Rejected","Filled"]) {
+      await expect(receipts.getByText(outcome,{exact:true})).toHaveCount(2);
+    }
+    await expect(panel.getByRole("button",{name:"Simulate ask"})).toBeDisabled();
+    await page.goto(origin + "/charts");
+    await expect(receipts.locator("summary")).toHaveCount(6);
     await page.goto(origin + "/account");
     await expect(page.getByText("QA workspace")).toBeVisible();
     const account = await context.newPage();
@@ -265,4 +273,36 @@ test("account switch waits for successful demo removal before individual request
     await expect(page.getByRole("form", {name:"Closed beta"})).toBeVisible();
     await expect(page).toHaveURL(origin + "/login?member=1");
   }, true);
+});
+
+test("standalone demo ticket covers all four modes without workspace writes",async ({page,context})=>{
+  const requests:string[]=[];
+  page.on("request",r=>{
+    if(r.url().includes("/api/v1/workspaces/")) requests.push(r.method());
+  });
+  await withPreview(context,async origin=>{
+    await page.setViewportSize({width:320,height:760});
+    const login=await context.request.post(origin+"/api/qa-demo",{headers:{origin}});
+    expect(login.status()).toBe(200);
+    await page.goto(origin+"/charts");
+    await expect(page.getByRole("region",{name:"Workspace review"})).toHaveCount(0);
+    const group=page.getByRole("group",{name:"Try an example order"});
+    await group.getByLabel("Quantity",{exact:true}).fill("2");
+    await group.getByLabel("Example price").fill("100");
+    for(const mode of ["Buy","Bid","Ask","Bot"]){
+      const choice=group.getByRole("button",{name:mode,exact:true});
+      await choice.click();
+      await expect(choice).toHaveAttribute("aria-pressed","true");
+      expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      if(mode!=="Buy") await group.locator('[name="limit"]').fill(mode==="Bid"?"99":"101");
+      else await expect(group.locator('[name="limit"]')).toHaveCount(0);
+      const action=group.getByRole("button",{name:mode==="Bot"?"Preview draft":"Simulate "+mode.toLowerCase()});
+      await action.click();
+      await expect(group.getByRole("status")).toContainText(mode==="Buy"?"Total $200.20":mode==="Bot"?"Bot draft only":"No simulated fill or fee");
+      await expect(action).toBeDisabled();
+      expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+    await expect(page.getByRole("region",{name:"Demo order receipts"}).locator("summary")).toHaveCount(4);
+    expect(requests).toEqual([]);
+  });
 });

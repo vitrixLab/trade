@@ -9,7 +9,7 @@ export const metadata = {
 export default function Page() {
   return <SiteNotice title="Privacy policy">
       <section><h2>QA test account</h2>
-        <p>Your browser checks the demo username and password locally. It sends an empty sign-in request to this site, which sets a session cookie for sample pages. This opens public examples only and creates no member account or workspace membership. Signing out clears the demo cookie.</p></section>
+        <p>Your browser checks the demo username and password locally. It sends an empty sign-in request to this site, which sets a session cookie for sample pages. This opens public examples only and creates no member account or workspace membership. Signing out clears the demo cookie. Practice positions and test order receipts are stored in this browser, separately for guests, shared demos and individual sessions. Others using this browser profile can see shared examples. Clear site data to remove local records. Plan notes and earlier versions stay in browser storage. Local QA can copy order events and plan prices to a separate SQLite database on the test machine. Notes are omitted from that copy.</p></section>
       <section><h2>Member accounts and workspace data</h2>
         <p>Member sign-in uses a separate session cookie. Protected features require an individual grant that can expire or be revoked. The service processes account identifiers, email, display name and workspace membership to provide access. Submitted plans and review decisions in member workspaces are sent to the research backend. Signing out ends access through the session and does not delete server records.</p></section>
       <section><h2>On this device</h2>

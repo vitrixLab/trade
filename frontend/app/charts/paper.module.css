@@ -124,3 +124,24 @@
   .toolbar form > div { flex-direction:row; flex-wrap:wrap; }
   .toolbar form select { min-width:min(100%,130px); }
 }
+
+.review { container-type:inline-size; margin-top:4px; border-top:1px solid var(--feed-border); }
+.reviewRow { display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:8px; align-items:center; padding:4px 0; font-size:14px; font-weight:600; line-height:20px; color:#285549; }
+.reviewRow h3 { font:inherit; margin:0; }
+.reviewRow p { grid-column:1; margin:0; font-size:13px; line-height:17px; font-weight:400; color:#486159; }
+.reviewRow a { grid-column:2; grid-row:1/3; display:inline-flex; align-items:center; gap:4px; min-height:44px; text-underline-offset:3px; }
+.review > .panel { padding:0; border:0; border-radius:0; box-shadow:none; gap:6px; }
+.review .panel fieldset { gap:8px; }
+.review .panel .actions button { display:flex; align-items:center; justify-content:center; padding:4px 2px; }
+.review .panel .actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+@container (min-width:24rem) {
+  .review .panel .actions { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .review .panel fieldset { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .review .panel fieldset > :not(label), .review .panel label:has(textarea) { grid-column:1/-1; }
+}
+@container (min-width:30rem) {
+  .reviewRow { grid-template-columns:auto minmax(0,1fr) auto; padding:0; min-height:36px; column-gap:12px; }
+  .reviewRow p { grid-column:2; }
+  .reviewRow a { grid-column:3; grid-row:1; }
+  .review .panel fieldset:has(input[name="limit"]) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
