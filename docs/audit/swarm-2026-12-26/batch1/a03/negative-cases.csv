@@ -1,0 +1,13 @@
+﻿case,field,value,digest_updated,expected,actual_checker,independent_semantic_check,disposition
+control,linked_issues,#77,False,pass,pass,pass,as expected
+stale digest,linked_issues,#999999,False,reject,reject,missing,as expected
+missing,linked_issues,#999999,True,reject,pass,missing,P2 gap
+wrong kind,linked_issues,#85,True,reject,pass,wrong kind,P2 gap
+wrong branch,linked_issues,#51,True,reject,pass,wrong branch,P2 gap
+duplicate,linked_issues,#77 #77,True,reject,pass,duplicate,P2 gap
+format,linked_issues,77,True,reject,pass,format,P2 gap
+missing,pr_heads,#999999,True,reject,pass,missing,P2 gap
+wrong kind,pr_heads,#77,True,reject,pass,wrong kind,P2 gap
+wrong branch,pr_heads,#47,True,reject,pass,wrong branch,P2 gap
+duplicate,pr_heads,#85 #85,True,reject,pass,duplicate,P2 gap
+format,pr_heads,85,True,reject,pass,format,P2 gap

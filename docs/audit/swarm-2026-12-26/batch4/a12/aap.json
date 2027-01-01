@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.2.2",
+  "namespace": "vitrixLab/trade",
+  "id": "QA-TRACE-B4-A12-20261226",
+  "title": "A12 paper trading and market data",
+  "description": "Draft review of approval boundaries, synthetic replay and quote provenance on QA v2.",
+  "type": "audit",
+  "lifecycle_status": "DRAFT",
+  "claim_status": "INFERRED",
+  "revision": "6308ab21a3982bd859aa91b75ea820c349a5f285",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/issues/135",
+    "persistence_class": "P3",
+    "authority": "ORIGINATING",
+    "revision": "a0b0e0d3e04f76ac087cd5fd41772d8051531de0"
+  },
+  "relationships": [
+    {
+      "type": "derives_from",
+      "target_id": "QA-TRACE-SWARM-20261226"
+    },
+    {
+      "type": "references",
+      "target_id": "QA-TRACE-20261226"
+    },
+    {
+      "type": "references",
+      "target_id": "EP-PLAN-129"
+    }
+  ],
+  "updated_at": "2026-12-26T06:10:31Z",
+  "conformance_level": "L1"
+}

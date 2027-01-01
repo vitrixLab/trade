@@ -1,0 +1,7 @@
+﻿pr,checks_url,head,context,disposition,next_action
+65,https://github.com/vitrixLab/trade/pull/65/checks,f04cf45a68c8be987248ec0bc0723c1aaafffc63,Vercel,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.
+109,https://github.com/vitrixLab/trade/pull/109/checks,2dcbb7fc010d3af1848052c0fe88d1ed9cb55100,Header rules - trade-analysis-dev,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.
+109,https://github.com/vitrixLab/trade/pull/109/checks,2dcbb7fc010d3af1848052c0fe88d1ed9cb55100,Pages changed - trade-analysis-dev,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.
+109,https://github.com/vitrixLab/trade/pull/109/checks,2dcbb7fc010d3af1848052c0fe88d1ed9cb55100,Redirect rules - trade-analysis-dev,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.
+109,https://github.com/vitrixLab/trade/pull/109/checks,2dcbb7fc010d3af1848052c0fe88d1ed9cb55100,netlify/trade-analysis-dev/deploy-preview,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.
+118,https://github.com/vitrixLab/trade/pull/118/checks,0e51dd32a5fa92956ef43d251dd35b87c6594b7b,Vercel,hosting failure,Ask the hosting owner for the failed preview log and a new run at the intended head.

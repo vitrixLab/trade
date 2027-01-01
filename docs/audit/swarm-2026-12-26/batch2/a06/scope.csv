@@ -1,0 +1,37 @@
+﻿occurrence_id,canonical_task_id,source_url,source_line,historical_claim,captured_assignee,working_disposition,next_action
+OBS-840ca23f6c82031e,TRADE-132-T005,https://github.com/vitrixLab/trade/issues/132,15,unchecked,vitrixLab,Partial,Git rollback passed. Retry failed with 128. Reproduce and repair under #112.
+OBS-8bca019429775c66,,https://github.com/vitrixLab/trade/issues/112,29,checked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-16a7206e94841cbe,,https://github.com/vitrixLab/trade/issues/112,33,unchecked,vitrixLab,Unverified,Operator or CI evidence required at approved revision. Historical claims remain pending.
+OBS-086039a934869969,,https://github.com/vitrixLab/trade/issues/112,34,checked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-b1cfc65ed65ab3e5,,https://github.com/vitrixLab/trade/issues/112,35,checked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-833b30a46acb1600,,https://github.com/vitrixLab/trade/issues/112,36,unchecked,vitrixLab,Unverified,Operator or CI evidence required at approved revision. Historical claims remain pending.
+OBS-277652cdeb60686a,,https://github.com/vitrixLab/trade/issues/112,37,checked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-2f70c86402ad013d,,https://github.com/vitrixLab/trade/issues/112,38,unchecked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-18e27cff53dcc289,,https://github.com/vitrixLab/trade/issues/112,43,checked,vitrixLab,Unverified,Operator or CI evidence required at approved revision. Historical claims remain pending.
+OBS-5fc407a4177fe26b,,https://github.com/vitrixLab/trade/issues/112,44,checked,vitrixLab,Unverified,Operator or CI evidence required at approved revision. Historical claims remain pending.
+OBS-72da2ebc66e4c371,,https://github.com/vitrixLab/trade/issues/112,53,checked,vitrixLab,Unverified,Operator or CI evidence required at approved revision. Historical claims remain pending.
+OBS-7ba11fb45a4a5cdf,,https://github.com/vitrixLab/trade/issues/112,54,unchecked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-8599d80f545c27b9,,https://github.com/vitrixLab/trade/issues/112,55,checked,vitrixLab,Partial,Runbook or configuration inspected. Recheck post-rollback update and deployed routing.
+OBS-9a392704c8e8d061,,https://github.com/vitrixLab/trade/issues/111,41,unchecked,vitrixLab,Partial,QA tracked paths counted. Confirm all cleanup scopes.
+OBS-3593c927f165f80c,,https://github.com/vitrixLab/trade/issues/111,42,unchecked,vitrixLab,Partial,Classify every remaining match before cleanup.
+OBS-b2ae87ce09a29c80,,https://github.com/vitrixLab/trade/issues/111,43,unchecked,vitrixLab,Partial,Captured #31 and #56 inspected. Refresh live heads.
+OBS-4b37ca2ac693d446,,https://github.com/vitrixLab/trade/issues/111,44,unchecked,vitrixLab,Missing,Primary ZIP script and installation paths still active.
+OBS-835b9ee0d3e76ea9,,https://github.com/vitrixLab/trade/issues/111,45,unchecked,vitrixLab,Partial,Reconcile primary and second-server Git guidance.
+OBS-3070ef2ce95f1867,,https://github.com/vitrixLab/trade/issues/111,46,unchecked,vitrixLab,Unverified,Retest unrelated archives after cleanup.
+OBS-bd533ad7aaf92e80,,https://github.com/vitrixLab/trade/issues/111,47,unchecked,vitrixLab,Missing,Active ZIP matches remain. Rescan after cleanup.
+OBS-d06546abaef5ff23,,https://github.com/vitrixLab/trade/issues/111,48,unchecked,vitrixLab,Partial,Local fixture and routing results only. Test the cleanup revision.
+OBS-fdadacfef0c8900e,,https://github.com/vitrixLab/trade/issues/111,49,unchecked,vitrixLab,Partial,Product and reported deployment distinguished. Cleanup pending.
+OBS-e59a343804d424d1,,https://github.com/vitrixLab/trade/issues/108,5,unchecked,vitrixLab,Unverified,Require operator evidence or a reviewed backend-only publication. Local Git and SQLite fixtures only.
+OBS-8d65aca8f03cb968,,https://github.com/vitrixLab/trade/issues/108,6,unchecked,vitrixLab,Partial,Require operator evidence or a reviewed backend-only publication. Local Git and SQLite fixtures only.
+OBS-35097ebbf22725dd,,https://github.com/vitrixLab/trade/issues/108,7,unchecked,vitrixLab,Unverified,Require operator evidence or a reviewed backend-only publication. Local Git and SQLite fixtures only.
+OBS-36bcb77c9ca20dac,,https://github.com/vitrixLab/trade/issues/108,8,unchecked,vitrixLab,Partial,Require operator evidence or a reviewed backend-only publication. Local Git and SQLite fixtures only.
+OBS-ccaa47e41471c8da,,https://github.com/vitrixLab/trade/issues/108,11,unchecked,vitrixLab,Unverified,Require operator evidence or a reviewed backend-only publication. Local Git and SQLite fixtures only.
+OBS-6ae3581c5b7fd5b5,TRADE-132-T005,https://github.com/vitrixLab/trade/pull/133,15,unchecked,vitrixLab,Partial,Git rollback passed. Retry failed with 128. Reproduce and repair under #112.
+OBS-b1bc6cd672bd888a,,https://github.com/vitrixLab/trade/pull/56,24,checked,vitrixLab,Unverified,Historical comparison predates captured head. Recheck inventory and CI.
+OBS-0683d46c01075be7,,https://github.com/vitrixLab/trade/pull/56,25,checked,vitrixLab,Partial,Routing to #25 captured. Independent owner verification pending.
+OBS-44122d4e6219f814,,https://github.com/vitrixLab/trade/pull/56,26,unchecked,vitrixLab,Unverified,Operator to reconcile #65 and supply deployed identity evidence under #25.
+OBS-a3c75054f7e5d0b5,,https://github.com/vitrixLab/trade/pull/56,27,unchecked,vitrixLab,Unverified,Track independent dependency review under #60.
+OBS-37d30e200764c023,,https://github.com/vitrixLab/trade/pull/31,36,checked,vitrixLab,Unverified,Historical comparison predates captured head. Recheck inventory and CI.
+OBS-e660fed2fc622317,,https://github.com/vitrixLab/trade/pull/31,37,checked,vitrixLab,Partial,Routing to #25 captured. Independent owner verification pending.
+OBS-6d4eaeca035d1cec,,https://github.com/vitrixLab/trade/pull/31,38,unchecked,vitrixLab,Unverified,Operator to reconcile #65 and supply deployed identity evidence under #25.
+OBS-313fbe4627d6e041,,https://github.com/vitrixLab/trade/pull/31,39,unchecked,vitrixLab,Unverified,Track independent dependency review under #60.

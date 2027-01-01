@@ -1,0 +1,39 @@
+Python 3.12.5 httpx 0.29.0 FastAPI 0.165.0 SQLAlchemy 2.0.58
+test_ai_research 21 passed 0 skipped
+  test_ai_endpoints_require_researcher_authentication
+  test_chat_rejects_missing_or_blank_subject
+  test_chat_uses_submitter_scoped_history_and_context
+  test_console_verifies_signed_api_replay_and_history
+  test_invalid_model_output_returns_502_without_persisting
+  test_mock_trade_cache_history_and_owner_boundary
+  test_mock_trade_requires_authentication
+  test_provider_errors_are_returned_safely
+  test_request_size_limits_are_enforced_before_provider_call
+  test_research_memo_calls_openrouter_and_persists_generation_metadata
+  test_signal_remains_deterministic_without_openrouter
+  test_summarize_returns_validated_summary_and_metadata
+  test_unconfigured_provider_fails_closed_and_saves_nothing
+  test_completion_sends_expected_request_and_sanitizes_usage
+  test_input_guard_rejects_oversized_prompts_before_network
+  test_missing_configuration_fails_closed_without_network
+  test_per_subject_and_worker_limits_expire
+  test_retry_consumes_budget_before_network
+  test_settings_validate_endpoints_and_mask_the_secret
+  test_transient_failure_is_retried_then_succeeds
+  test_upstream_failures_map_to_safe_errors
+cold race 1: 2 same-subject same-key POSTs, 2 identical mock requests, 2 uncached 200s, 2 saved IDs, total history 2, warm replay +0
+cold race 2: 2 same-subject same-key POSTs, 2 identical mock requests, 2 uncached 200s, 2 saved IDs, total history 4, warm replay +0
+cold race 3: 2 same-subject same-key POSTs, 2 identical mock requests, 2 uncached 200s, 2 saved IDs, total history 6, warm replay +0
+refresh: 1 new attempt, 7 persisted samples, filtered usage, cache newest first
+failed refresh 401: API 502, mock attempts 1, unchanged history and replay, sanitized error
+failed refresh 402: API 502, mock attempts 1, unchanged history and replay, sanitized error
+failed refresh 403: API 502, mock attempts 1, unchanged history and replay, sanitized error
+failed refresh 429: API 503, mock attempts 2, unchanged history and replay, sanitized error
+failed refresh 503: API 502, mock attempts 2, unchanged history and replay, sanitized error
+failed refresh timeout: API 504, mock attempts 2, unchanged history and replay, sanitized error
+failed refresh bad_json: API 502, mock attempts 1, unchanged history and replay, sanitized error
+failed refresh invalid_memo: API 502, mock attempts 1, unchanged history and replay, sanitized error
+retry delays [0.5, 0.5, 0.5]
+market research: 2 identical sequential POSTs, 2 attempts, 2 memo rows, 0 new mock-trade history entries
+synthetic contact marker included in chat prompt, retained verbatim in SQLite, included in same-subject follow-up prompt
+worker limiter rejected subject attempt 11 and worker attempt 121

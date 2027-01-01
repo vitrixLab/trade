@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.2.2",
+  "namespace": "vitrixLab/trade",
+  "id": "QA-TRACE-20261226",
+  "title": "Repository traceability rollout",
+  "description": "Reconcile issue, PR, task and review evidence from the 26 December inventory.",
+  "type": "plan",
+  "lifecycle_status": "DRAFT",
+  "claim_status": "PLANNED",
+  "source": {
+    "reference": "https://github.com/vitrixLab/trade/issues/135",
+    "persistence_class": "P3",
+    "authority": "ORIGINATING",
+    "revision": "6308ab21a3982bd859aa91b75ea820c349a5f285"
+  },
+  "revision": "6308ab21a3982bd859aa91b75ea820c349a5f285",
+  "relationships": [
+    {
+      "type": "references",
+      "target_id": "QA-V2-CONSOLIDATION-20261225"
+    },
+    {
+      "type": "references",
+      "target_id": "QA-V2-PR-INVENTORY-20261225"
+    },
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/51"
+    },
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/63"
+    },
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/86"
+    },
+    {
+      "type": "references",
+      "target_id": "https://github.com/vitrixLab/trade/issues/132"
+    }
+  ],
+  "updated_at": "2026-12-25T20:30:02Z",
+  "conformance_level": "L1"
+}

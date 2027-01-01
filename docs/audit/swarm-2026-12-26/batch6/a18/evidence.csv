@@ -1,0 +1,46 @@
+﻿case_id,probe,expected,adfe5c0,a0b0e0d,working_copy,reference
+A18-01,Dated capture,pass,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-02,Stale manifest after branch edit,reject,reject,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-03,Branch 77 / linked_issues / missing / #999999,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-04,Branch 77 / linked_issues / wrong kind / #85,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-05,Branch 77 / linked_issues / wrong branch / #51,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-06,Branch 77 / linked_issues / duplicate / #77 #77,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-07,Branch 77 / linked_issues / format / 77,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-08,Branch 77 / pr_heads / missing / #999999,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-09,Branch 77 / pr_heads / wrong kind / #77,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-10,Branch 77 / pr_heads / wrong branch / #47,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-11,Branch 77 / pr_heads / duplicate / #85 #85,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-12,Branch 77 / pr_heads / format / 85,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-13,Clear issue #77,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-14,Clear PR #85,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-15,Add fork #65 to main,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-16,Add fork #118 to QA v1,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-17,Issue tag #077,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-18,PR tag with non-ASCII digits,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-19,Remove shared historical head #12,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-20,Repeat #85 separated by tab,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-21,Delete development branch from #77 only,reject,pass,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-22,Omit each of 92 branch references individually,reject,not applicable,92 rejected,92 rejected,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-23,Repeat development branch on #77,reject,pass,pass,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-24,Repeat head on #85,reject,pass,pass,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-25,Remove head and reciprocal link for #85,reject,pass,pass,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-26,Append main and reciprocal link for #85,reject,pass,pass,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-27,Add distinct reciprocal issue link on main for #77,pass,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-28,Remove OBS-dcee82cedb31afb0,reject,reject,reject,reject,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-29,Remove optional issue #77 branch from both registers,compare with independent source,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-30,Replace non-QA tip with forty zeros,compare with independent source,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-31,Substitute OBS-0000000000000000,compare with independent source,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-32,Set first OBS line to 999999,compare with independent source,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-33,Change first mention to a closing relationship,compare with independent source,pass,pass,pass,https://github.com/vitrixLab/trade/pull/136#discussion_r5057157068
+A18-34,PR #66 / 6 sources / 0 OBS,#132,n/a,n/a,#132,https://github.com/vitrixLab/trade/pull/66
+A18-35,PR #67 / 9 sources / 0 OBS,#132,n/a,n/a,#132,https://github.com/vitrixLab/trade/pull/67
+A18-36,PR #70 / 5 sources / 0 OBS,#132,n/a,n/a,#132,https://github.com/vitrixLab/trade/pull/70
+A18-37,PR #50 / 23 sources / 4 OBS,#53,n/a,n/a,#53,https://github.com/vitrixLab/trade/pull/50
+A18-38,PR #76 / 23 sources / 15 OBS,#74,n/a,n/a,#74,https://github.com/vitrixLab/trade/pull/76
+A18-39,PR #91 / 29 sources / 22 OBS,#92,n/a,n/a,#92,https://github.com/vitrixLab/trade/pull/91
+A18-40,PR #103 / 13 sources / 16 OBS,#101,n/a,n/a,#101,https://github.com/vitrixLab/trade/pull/103
+A18-41,coverage.csv,SHA-256 of tested bytes,n/a,n/a,26b525dba8df04305ad7b42ba338df6d2977c1ebc0398b563372b163480f4175,https://github.com/vitrixLab/trade/pull/136
+A18-42,sources.csv,SHA-256 of tested bytes,n/a,n/a,4bb4b587bb7d2dc31b0a4018dbdfde9f1a1c43d264202a94fc6c823d13871dac,https://github.com/vitrixLab/trade/pull/136
+A18-43,pr-routes.csv,SHA-256 of tested bytes,n/a,n/a,b3e4c04850950183783a9204536e87c8fa5f0038f05712a64d83dd1b4920fc7f,https://github.com/vitrixLab/trade/pull/136
+A18-44,check_snapshot.py,SHA-256 of tested bytes,n/a,n/a,2720d3662eca136919af0ba26ac988d012ae138a76abd1961914993dd20ad461,https://github.com/vitrixLab/trade/pull/136
+A18-45,test_check_snapshot.py,SHA-256 of tested bytes,n/a,n/a,ea9ad761844f17bf03a291370f1ee9bf51f8c78196898dd6f59480b8a6f5dedb,https://github.com/vitrixLab/trade/pull/136
